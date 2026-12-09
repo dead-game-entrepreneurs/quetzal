@@ -1,4 +1,4 @@
-package quazal
+package rendezvous
 
 import (
 	"errors"

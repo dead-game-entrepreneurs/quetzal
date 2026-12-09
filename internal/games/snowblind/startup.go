@@ -4,16 +4,18 @@ import (
 	"errors"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/ranking"
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 type startup struct {
-	ranking  *quazal.RankingStore
+	ranking  *ranking.Store
 	sessions *sessions
-	accounts *quazal.Store
+	accounts *accounts.Store
 	clans    *clanStore
 	friends  *friendStore
 	stats    *statsStore

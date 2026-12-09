@@ -14,13 +14,15 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/game"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, connectivity ...RelayConfig) (game.Definition, error) {
-	store, err := quazal.OpenStore(filepath.Join(stateDir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(stateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, err
 	}
@@ -28,7 +30,7 @@ func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerb
 	if err != nil {
 		return game.Definition{}, err
 	}
-	options := quazal.Options{Role: quazal.Auth, PublicIP: publicIP, SecurePort: 30121, ServerPID: 2, PrincipalKey: key, Store: store, Log: log, ValidateAccountData: ValidateAccountData, SingleRegistration: true}
+	options := rendezvous.Options{Role: rendezvous.Auth, PublicIP: publicIP, SecurePort: 30121, ServerPID: 2, PrincipalKey: key, Store: store, Tickets: rendezvous.NewTickets(), Log: log, ValidateAccountData: ValidateAccountData, SingleRegistration: true}
 	sessions := newSessions()
 	sessions.log = log
 	var auxiliary []game.UDPService
@@ -61,7 +63,7 @@ func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerb
 	sessions.name = community.accountName
 	// The transport drains instructions on idle ticks even in direct mode;
 	// use that lifecycle hook to expire abandoned migration vacancies too.
-	options.GameProbeInstructions = func() []quazal.ProbeInstruction {
+	options.GameProbeInstructions = func() []rendezvous.ProbeInstruction {
 		if err := community.settleExpiredRatings(); err != nil {
 			log.Error("rating settlement failed", "err", err)
 		}
@@ -118,12 +120,12 @@ func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerb
 		}
 		return ranking.handle(pid, request)
 	}
-	auth, err := quazal.New(options)
+	auth, err := rendezvous.New(options)
 	if err != nil {
 		return game.Definition{}, err
 	}
-	options.Role = quazal.Secure
-	secure, err := quazal.New(options)
+	options.Role = rendezvous.Secure
+	secure, err := rendezvous.New(options)
 	if err != nil {
 		return game.Definition{}, err
 	}

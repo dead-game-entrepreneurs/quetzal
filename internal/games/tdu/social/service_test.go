@@ -8,16 +8,16 @@ import (
 	"os"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
-type accounts map[uint32]quazal.Account
+type fakeAccounts map[uint32]accounts.Account
 
-func (a accounts) LookupPID(pid uint32) (quazal.Account, bool) { v, ok := a[pid]; return v, ok }
-func testAccounts() accounts {
-	return accounts{1000: {PID: 1000, Name: "Ace"}, 0x11223344: {PID: 0x11223344, Name: "Bee"}}
+func (a fakeAccounts) LookupPID(pid uint32) (accounts.Account, bool) { v, ok := a[pid]; return v, ok }
+func testAccounts() fakeAccounts {
+	return fakeAccounts{1000: {PID: 1000, Name: "Ace"}, 0x11223344: {PID: 0x11223344, Name: "Bee"}}
 }
 func request(args []byte) rmc.Request { return rmc.Request{Protocol: 20, Method: 10, Args: args} }
 func mustHex(t *testing.T, s string) []byte {
@@ -89,7 +89,7 @@ func TestRejectsMalformedRequestAndUnprovedOperations(t *testing.T) {
 			t.Fatal("malformed request accepted", args, err)
 		}
 	}
-	for _, pid := range []uint32{0, quazal.GuestPID, 999} {
+	for _, pid := range []uint32{0, accounts.GuestPID, 999} {
 		if _, err := s.Handle(pid, request([]byte{0, 0})); !errors.Is(err, ErrAccount) {
 			t.Fatal("unknown/guest principal accepted", pid, err)
 		}
@@ -114,7 +114,7 @@ func TestRejectsMalformedRequestAndUnprovedOperations(t *testing.T) {
 
 func TestRosterBoundsAndTenantAccounts(t *testing.T) {
 	for _, rows := range [][]Friend{
-		{{PID: 1000}}, {{PID: quazal.GuestPID}}, {{PID: 999}}, {{PID: 0x11223344}, {PID: 0x11223344}}, {{PID: 0x11223344, Status: "embedded\x00NUL"}}, {{PID: 0x11223344, Status: string(bytes.Repeat([]byte{'s'}, 256))}}, make([]Friend, MaxFriends+1),
+		{{PID: 1000}}, {{PID: accounts.GuestPID}}, {{PID: 999}}, {{PID: 0x11223344}, {PID: 0x11223344}}, {{PID: 0x11223344, Status: "embedded\x00NUL"}}, {{PID: 0x11223344, Status: string(bytes.Repeat([]byte{'s'}, 256))}}, make([]Friend, MaxFriends+1),
 	} {
 		s, _ := New(testAccounts(), func(uint32, Query) ([]Friend, error) { return rows, nil })
 		if b, err := s.Handle(1000, request([]byte{0, 0})); !errors.Is(err, ErrRoster) || b != nil {
@@ -125,7 +125,7 @@ func TestRosterBoundsAndTenantAccounts(t *testing.T) {
 	rows := make([]Friend, MaxFriends)
 	for i := range rows {
 		pid := uint32(2000 + i)
-		all[pid] = quazal.Account{PID: pid, Name: "Driver"}
+		all[pid] = accounts.Account{PID: pid, Name: "Driver"}
 		rows[i] = Friend{PID: pid, Status: string(bytes.Repeat([]byte{0xff}, 255))}
 	}
 	s, _ := New(all, func(uint32, Query) ([]Friend, error) { return rows, nil })

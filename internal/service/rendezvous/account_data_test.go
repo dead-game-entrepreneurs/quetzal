@@ -1,18 +1,17 @@
-package quazal
+package rendezvous
 
 import (
 	"bytes"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func TestContactUpdateRequiresOwnProofAndCommitsBeforeSuccess(t *testing.T) {
@@ -41,7 +40,7 @@ func TestContactUpdateRequiresOwnProofAndCommitsBeforeSuccess(t *testing.T) {
 	if !got.Success || !bytes.Equal(got.Payload, []byte{1, 0, 1, 0}) {
 		t.Fatal("contact update qResult")
 	}
-	loaded, err := OpenStore(f.path)
+	loaded, err := accounts.Open(f.path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,14 +54,14 @@ func TestContactUpdateRequiresOwnProofAndCommitsBeforeSuccess(t *testing.T) {
 			t.Fatal("malformed contact accepted")
 		}
 	}
-	guestPID, guestTicket := startAuth(t, f, authPeer(3), "guest", kerberos.PasswordKey([]byte(guestPassword), GuestPID))
+	guestPID, guestTicket := startAuth(t, f, authPeer(3), "guest", kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID))
 	startSecure(t, f, securePeer(4), guestPID, guestTicket, 13)
 	registerPeer(t, f, securePeer(4))
 	if rpc(t, f.secure, securePeer(4), 25, 12, 21, args).Success {
 		t.Fatal("guest changed contact")
 	}
 	// A failed disk write must not publish the new value in memory.
-	f.store.path = filepath.Join(t.TempDir(), "missing", "accounts.json")
+	readOnlyStore(t, f)
 	if err := f.store.UpdateContact(a.PID, "failed@example.test"); err == nil {
 		t.Fatal("failed persistence reported success")
 	}
@@ -74,7 +73,7 @@ func TestContactUpdateRequiresOwnProofAndCommitsBeforeSuccess(t *testing.T) {
 
 func TestStatusHasNoApplicationOutput(t *testing.T) {
 	f := newFixture(t)
-	key := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
+	key := kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID)
 	pid, ticket := startAuth(t, f, authPeer(1), "guest", key)
 	startSecure(t, f, securePeer(2), pid, ticket, 11)
 	args := arguments(func(w *ddl.Writer) { w.String("Online") })
@@ -119,7 +118,7 @@ func TestProfileUpdateBindsProofAndPersistsExactly(t *testing.T) {
 	if !got.Success || !bytes.Equal(got.Payload, []byte{1, 0, 1, 0}) {
 		t.Fatal("profile update qResult")
 	}
-	loaded, err := OpenStore(f.path)
+	loaded, err := accounts.Open(f.path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +138,7 @@ func TestProfileUpdateBindsProofAndPersistsExactly(t *testing.T) {
 	if rpc(t, f.secure, securePeer(2), 25, 13, 22, append(args, 0)).Success {
 		t.Fatal("profile trailing data accepted")
 	}
-	guestPID, guestTicket := startAuth(t, f, authPeer(3), "guest", kerberos.PasswordKey([]byte(guestPassword), GuestPID))
+	guestPID, guestTicket := startAuth(t, f, authPeer(3), "guest", kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID))
 	startSecure(t, f, securePeer(4), guestPID, guestTicket, 13)
 	registerPeer(t, f, securePeer(4))
 	if rpc(t, f.secure, securePeer(4), 25, 13, 21, args).Success {
@@ -147,42 +146,9 @@ func TestProfileUpdateBindsProofAndPersistsExactly(t *testing.T) {
 	}
 }
 
-func TestLegacyAccountMigrationPreservesCredentials(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "accounts.json")
-	key := kerberos.Key{7}
-	disk := diskStore{Version: 1, NextPID: 1001, Accounts: []diskAccount{{Name: "Legacy", PID: 1000, InitialHash: hex.EncodeToString(key[:])}}}
-	b, _ := json.Marshal(disk)
-	if err := os.WriteFile(path, b, 0600); err != nil {
-		t.Fatal(err)
-	}
-	store, err := OpenStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = store.UpdateData(1000, ddl.AnyData{Type: "Public", Payload: []byte{1}}, ddl.AnyData{Type: "Private", Payload: []byte{2}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	reloaded, err := OpenStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, _ := reloaded.Lookup("Legacy")
-	if a.PID != 1000 || a.InitialKey != key {
-		t.Fatal("migration changed identity or password hash")
-	}
-	b, err = os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(b, &disk); err != nil || disk.Version != 2 {
-		t.Fatal("migration did not write version 2")
-	}
-}
-
 func TestSignupWithDataNeedsSchemaAndStoresRecordsAtomically(t *testing.T) {
 	f := newFixture(t)
-	pid, ticket := startAuth(t, f, authPeer(1), "guest", kerberos.PasswordKey([]byte(guestPassword), GuestPID))
+	pid, ticket := startAuth(t, f, authPeer(1), "guest", kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID))
 	startSecure(t, f, securePeer(2), pid, ticket, 11)
 	registerPeer(t, f, securePeer(2))
 	initial := kerberos.InitialKey([]byte("synthetic-password"))
@@ -213,7 +179,7 @@ func TestSignupWithDataNeedsSchemaAndStoresRecordsAtomically(t *testing.T) {
 	if !got.Success || len(got.Payload) != 0 {
 		t.Fatal("25/21 reply must have no application fields")
 	}
-	loaded, err := OpenStore(f.path)
+	loaded, err := accounts.Open(f.path)
 	if err != nil {
 		t.Fatal(err)
 	}

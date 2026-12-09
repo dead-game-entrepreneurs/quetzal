@@ -9,10 +9,10 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 // Native 0x229a98 preserves these values; 0x1f7ed0 and the Friends UI use
@@ -46,13 +46,13 @@ type friendDisk struct {
 type friendStore struct {
 	mu       sync.Mutex
 	path     string
-	accounts *quazal.Store
+	accounts *accounts.Store
 	state    friendDisk
 	online   func(uint32) bool
 	clan     func(uint32) string
 }
 
-func openFriends(path string, accounts *quazal.Store) (*friendStore, error) {
+func openFriends(path string, accounts *accounts.Store) (*friendStore, error) {
 	if path == "" || accounts == nil {
 		return nil, errors.New("Snowblind friend path and account store are required")
 	}
@@ -205,7 +205,7 @@ func (s *friendStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 		}
 		next.Edges = append(next.Edges[:index], next.Edges[index+1:]...)
 	}
-	if err := saveState(s.path, ".friends-*", next, maxFriendStateBytes); err != nil {
+	if err := saveState(s.path, next, maxFriendStateBytes); err != nil {
 		return nil, err
 	}
 	s.state = next

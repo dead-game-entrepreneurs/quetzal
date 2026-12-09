@@ -1,6 +1,10 @@
-// Package quazal provides shared Rendez-Vous authentication and secure services.
-// Title-specific RPCs and endpoint policies are supplied through Options.
-package quazal
+// Package rendezvous is the Quazal Rendez-Vous core every title shares: the
+// authentication server (TicketGranting, protocol 10) and the secure server
+// (SecureConnection 11, AccountManagement 25 and NATTraversal 3), with the
+// connection table, Kerberos ticket proofs, per-connection reply cache and
+// server-initiated calls. Titles plug their own protocols in through
+// Options.GameRPC (a service.Router) and lifecycle hooks; see internal/title.
+package rendezvous
 
 import (
 	"context"
@@ -18,6 +22,7 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
@@ -31,12 +36,14 @@ const (
 )
 
 type Options struct {
-	Role                Role
-	PublicIP            netip.Addr
-	SecurePort          uint16
-	ServerPID           uint32
-	PrincipalKey        kerberos.Key
-	Store               *Store
+	Role         Role
+	PublicIP     netip.Addr
+	SecurePort   uint16
+	ServerPID    uint32
+	PrincipalKey kerberos.Key
+	Store        *accounts.Store
+	// Tickets is shared by the tenant's auth and secure roles (NewTickets).
+	Tickets             *Tickets
 	Log                 *slog.Logger
 	Random              io.Reader
 	Now                 func() time.Time
@@ -120,6 +127,9 @@ type issuedTicket struct {
 
 // Service implements the authentication or secure-RDV role without binding sockets.
 // Both roles must share one Store and the same backend service-principal key.
+// The stock SDK bootstrap value embedded in the retail client, not an operator secret.
+const guestPassword = "h7fyctiuucf"
+
 type Service struct {
 	mu        sync.Mutex
 	options   Options
@@ -132,7 +142,7 @@ type Service struct {
 var _ prudp.Handler = (*Service)(nil)
 
 func New(options Options) (*Service, error) {
-	policy := SignupPolicy{Name: guestName, Password: guestPassword, Parameter: 0x20}
+	policy := SignupPolicy{Name: accounts.GuestName, Password: guestPassword, Parameter: 0x20}
 	if options.Signup != nil {
 		policy = *options.Signup
 	}
@@ -169,7 +179,10 @@ func New(options Options) (*Service, error) {
 	if options.Store == nil || options.PrincipalKey == (kerberos.Key{}) {
 		return nil, errors.New("quazal: shared account store and nonzero principal key required")
 	}
-	if err := options.Store.reservePID(options.ServerPID); err != nil {
+	if options.Tickets == nil {
+		return nil, errors.New("quazal: shared ticket book required")
+	}
+	if err := options.Store.ReservePID(options.ServerPID); err != nil {
 		return nil, err
 	}
 	if options.Log == nil {
@@ -187,7 +200,7 @@ func New(options Options) (*Service, error) {
 	if options.TicketTTL < 0 || options.TicketTTL > 24*time.Hour {
 		return nil, errors.New("quazal: ticket lifetime must be positive and at most 24 hours")
 	}
-	return &Service{options: options, peers: make(map[peerID]*peerState), guestKey: kerberos.PasswordKey([]byte(policy.Password), GuestPID)}, nil
+	return &Service{options: options, peers: make(map[peerID]*peerState), guestKey: kerberos.PasswordKey([]byte(policy.Password), accounts.GuestPID)}, nil
 }
 
 func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (prudp.ConnectResult, error) {
@@ -221,21 +234,21 @@ func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (p
 		if err != nil {
 			return prudp.ConnectResult{}, err
 		}
-		store := s.options.Store
-		store.mu.Lock()
+		book := s.options.Tickets
+		book.mu.Lock()
 		now := s.options.Now()
 		s.purgeTicketsLocked(now)
-		issued := store.tickets[ticket.SessionKey]
-		if issued == nil || issued.pid != ticket.PrincipalID || issued.destination != s.options.ServerPID || issued.digest != sha256.Sum256(request.Ticket) || issued.credentialVersion != store.credentialVersions[issued.pid] {
-			store.mu.Unlock()
+		issued := book.issued[ticket.SessionKey]
+		if issued == nil || issued.pid != ticket.PrincipalID || issued.destination != s.options.ServerPID || issued.digest != sha256.Sum256(request.Ticket) || issued.credentialVersion != book.versions[issued.pid] {
+			book.mu.Unlock()
 			return prudp.ConnectResult{}, errors.New("quazal: ticket was not issued by this runtime")
 		}
 		if old, seen := issued.nonces[challenge.Nonce]; seen && old != key {
-			store.mu.Unlock()
+			book.mu.Unlock()
 			return prudp.ConnectResult{}, errors.New("quazal: replayed CONNECT challenge")
 		}
 		if len(issued.nonces) >= 64 {
-			store.mu.Unlock()
+			book.mu.Unlock()
 			return prudp.ConnectResult{}, errors.New("quazal: ticket connection limit reached")
 		}
 		issued.nonces[challenge.Nonce] = key
@@ -243,7 +256,7 @@ func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (p
 		state.guest = issued.guest
 		state.proof = true
 		state.credentialVersion = issued.credentialVersion
-		store.mu.Unlock()
+		book.mu.Unlock()
 		state.connectReply = kerberos.ConnectReply(challenge.Nonce)
 	}
 	s.peers[key] = state
@@ -383,11 +396,11 @@ func (s *Service) login(state *peerState, args []byte) ([]byte, error) {
 		return nil, ddl.ErrMalformed
 	}
 	guest := strings.EqualFold(name, s.options.Signup.Name)
-	_, err := s.options.Store.canonicalName(name)
+	_, err := s.options.Store.Canonical(name)
 	if !guest && err != nil {
-		return nil, ErrAccountName
+		return nil, accounts.ErrAccountName
 	}
-	pid := GuestPID
+	pid := accounts.GuestPID
 	key := s.guestKey
 	if !guest {
 		account, ok := s.options.Store.Lookup(name)
@@ -419,9 +432,9 @@ func (s *Service) login(state *peerState, args []byte) ([]byte, error) {
 }
 
 func (s *Service) purgeTicketsLocked(now time.Time) {
-	for key, issued := range s.options.Store.tickets {
+	for key, issued := range s.options.Tickets.issued {
 		if !now.Before(issued.expires) {
-			delete(s.options.Store.tickets, key)
+			delete(s.options.Tickets.issued, key)
 		}
 	}
 }
@@ -432,25 +445,19 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 	if !r.Done() || state.pid == 0 || source != state.pid || destination != s.options.ServerPID {
 		return nil, errors.New("ticket request is not bound to the selected account and service")
 	}
-	store := s.options.Store
-	store.mu.Lock()
-	defer store.mu.Unlock()
+	book := s.options.Tickets
+	book.mu.Lock()
+	defer book.mu.Unlock()
 	clientKey := s.guestKey
 	if !state.guest {
-		found := false
-		for _, account := range store.accounts {
-			if account.PID == state.pid {
-				clientKey = kerberos.ExtendInitial(account.InitialKey, account.PID)
-				found = true
-				break
-			}
-		}
+		account, found := s.options.Store.LookupPID(state.pid)
 		if !found {
 			return nil, errors.New("account unavailable")
 		}
+		clientKey = kerberos.ExtendInitial(account.InitialKey, account.PID)
 	}
 	s.purgeTicketsLocked(s.options.Now())
-	if len(store.tickets) >= 65536 {
+	if len(book.issued) >= 65536 {
 		return nil, errors.New("ticket capacity reached")
 	}
 	var sessionKey kerberos.Key
@@ -459,7 +466,7 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 		if _, err := io.ReadFull(s.options.Random, sessionKey[:]); err != nil {
 			return nil, errors.New("session randomness unavailable")
 		}
-		if sessionKey != (kerberos.Key{}) && store.tickets[sessionKey] == nil {
+		if sessionKey != (kerberos.Key{}) && book.issued[sessionKey] == nil {
 			unique = true
 			break
 		}
@@ -475,7 +482,7 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	store.tickets[sessionKey] = &issuedTicket{pid: source, destination: destination, guest: state.guest, digest: sha256.Sum256(envelope.Ticket), expires: s.options.Now().Add(s.options.TicketTTL), nonces: make(map[uint32]peerID), credentialVersion: store.credentialVersions[source]}
+	book.issued[sessionKey] = &issuedTicket{pid: source, destination: destination, guest: state.guest, digest: sha256.Sum256(envelope.Ticket), expires: s.options.Now().Add(s.options.TicketTTL), nonces: make(map[uint32]peerID), credentialVersion: book.versions[source]}
 	w := &ddl.Writer{}
 	w.U32(rmc.Success)
 	w.Buffer(sealed)

@@ -8,10 +8,11 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func statsArgs(selector byte, name string, count uint32) []byte {
@@ -19,15 +20,15 @@ func statsArgs(selector byte, name string, count uint32) []byte {
 }
 
 func TestStatsMenusReturnEmptyStateAndKnownPlayerBaseline(t *testing.T) {
-	accounts, err := quazal.OpenStore(filepath.Join(t.TempDir(), "accounts.json"))
+	store, err := accounts.Open(filepath.Join(t.TempDir(), "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	account, err := accounts.Create("Synthetic", kerberos.Key{1})
+	account, err := store.Create("Synthetic", kerberos.Key{1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &startup{accounts: accounts}
+	s := &startup{accounts: store}
 	call := func(args []byte) []byte {
 		t.Helper()
 		b, err := s.handle(prudp.Peer{}, account.PID, rmc.Request{Protocol: 101, Method: 2, Args: args})
@@ -54,7 +55,7 @@ func TestStatsMenusReturnEmptyStateAndKnownPlayerBaseline(t *testing.T) {
 		t.Fatal("trailing reply fields")
 	}
 	request := rmc.Request{Protocol: 101, Method: 2, Args: statsArgs(1, "", 15)}
-	if _, err := s.handle(prudp.Peer{}, quazal.GuestPID, request); err == nil {
+	if _, err := s.handle(prudp.Peer{}, accounts.GuestPID, request); err == nil {
 		t.Fatal("guest stats query")
 	}
 }

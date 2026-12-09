@@ -1,5 +1,9 @@
 // Adapted from sibling tdu-server; title differences are documented in docs/games/25tolife/analysis.md.
-package quazal
+
+// Package accounts persists a tenant's Quazal accounts in a versioned private
+// JSON file: names, PIDs, initial password hashes (never raw passwords),
+// contact fields and the optional public/private account data records.
+package accounts
 
 import (
 	"encoding/hex"
@@ -16,13 +20,15 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/jsonfile"
 )
 
+// GuestPID is the SDK guest's PID, reserved in every store.
 const GuestPID uint32 = 100
-const guestName = "guest"
 
-// The stock SDK bootstrap value embedded in the retail client, not an operator secret.
-const guestPassword = "h7fyctiuucf"
+// GuestName is the SDK's guest principal; no account may take it.
+const GuestName = "guest"
 
 var (
 	ErrAccountExists = errors.New("quazal: account already exists")
@@ -52,17 +58,15 @@ type diskStore struct {
 	Accounts []diskAccount `json:"accounts"`
 }
 
-// Store owns shared accounts and transient issued-ticket state for both roles.
-// Use one Store instance per account file; two independent writers are unsupported.
+// Store owns one tenant's accounts. Use one Store instance per account file;
+// two independent writers are unsupported.
 type Store struct {
-	mu                 sync.Mutex
-	path               string
-	nextPID            uint32
-	accounts           map[string]Account
-	reserved           map[uint32]bool
-	tickets            map[kerberos.Key]*issuedTicket
-	credentialVersions map[uint32]uint64
-	names              NamePolicy
+	mu       sync.Mutex
+	path     string
+	nextPID  uint32
+	accounts map[string]Account
+	reserved map[uint32]bool
+	names    NamePolicy
 }
 
 // NamePolicy is a title's account-name rule. The zero value is the original
@@ -92,20 +96,20 @@ func (p NamePolicy) canonical(name string) (string, error) {
 	return strings.ToLower(name), nil
 }
 
-// canonicalName applies this store's title name policy.
-func (s *Store) canonicalName(name string) (string, error) { return s.names.canonical(name) }
+// Canonical applies this store's title name policy and returns the lookup key.
+func (s *Store) Canonical(name string) (string, error) { return s.names.canonical(name) }
 
-// OpenStore loads or creates a versioned JSON account file with mode 0600,
+// Open loads or creates a versioned JSON account file with mode 0600,
 // using the default account-name rule.
-func OpenStore(path string) (*Store, error) { return OpenStoreWithNames(path, NamePolicy{}) }
+func Open(path string) (*Store, error) { return OpenWithNames(path, NamePolicy{}) }
 
-// OpenStoreWithNames is OpenStore with a title-specific account-name rule.
+// OpenWithNames is Open with a title-specific account-name rule.
 // The rule also validates names already stored in the file.
-func OpenStoreWithNames(path string, names NamePolicy) (*Store, error) {
+func OpenWithNames(path string, names NamePolicy) (*Store, error) {
 	if path == "" {
 		return nil, errors.New("quazal: account store path is required")
 	}
-	s := &Store{path: path, nextPID: 1000, accounts: make(map[string]Account), reserved: map[uint32]bool{0: true, GuestPID: true}, tickets: make(map[kerberos.Key]*issuedTicket), credentialVersions: make(map[uint32]uint64), names: names}
+	s := &Store{path: path, nextPID: 1000, accounts: make(map[string]Account), reserved: map[uint32]bool{0: true, GuestPID: true}, names: names}
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -145,8 +149,8 @@ func OpenStoreWithNames(path string, names NamePolicy) (*Store, error) {
 	}
 	used := map[uint32]bool{0: true, GuestPID: true}
 	for _, row := range disk.Accounts {
-		name, err := s.canonicalName(row.Name)
-		if err != nil || name == guestName || row.PID < 1000 || used[row.PID] || row.PID >= disk.NextPID {
+		name, err := s.Canonical(row.Name)
+		if err != nil || name == GuestName || row.PID < 1000 || used[row.PID] || row.PID >= disk.NextPID {
 			return nil, errors.New("quazal: invalid account identity in store")
 		}
 		if _, exists := s.accounts[name]; exists {
@@ -159,7 +163,7 @@ func OpenStoreWithNames(path string, names NamePolicy) (*Store, error) {
 		var initial kerberos.Key
 		copy(initial[:], key)
 		if row.PublicData != nil || row.PrivateData != nil {
-			if !validData(row.PublicData) || !validData(row.PrivateData) {
+			if !ValidData(row.PublicData) || !ValidData(row.PrivateData) {
 				return nil, errors.New("quazal: invalid stored account data")
 			}
 		}
@@ -184,36 +188,11 @@ func (s *Store) persist(accounts map[string]Account, next uint32) error {
 		return err
 	}
 	data = append(data, '\n')
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".accounts-*")
-	if err != nil {
-		return err
-	}
-	temporaryName := temporary.Name()
-	defer os.Remove(temporaryName)
-	fail := func(err error) error { _ = temporary.Close(); return err }
-	if err := temporary.Chmod(0600); err != nil {
-		return fail(err)
-	}
-	if _, err := temporary.Write(data); err != nil {
-		return fail(err)
-	}
-	if err := temporary.Sync(); err != nil {
-		return fail(err)
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(temporaryName, s.path); err != nil {
-		return err
-	}
-	if dir, err := os.Open(filepath.Dir(s.path)); err == nil {
-		_ = dir.Sync()
-		_ = dir.Close()
-	}
-	return nil
+	return jsonfile.Replace(s.path, data)
 }
 
-func (s *Store) reservePID(pid uint32) error {
+// ReservePID keeps a server principal's PID from ever being issued to a player.
+func (s *Store) ReservePID(pid uint32) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if pid == 0 || pid == GuestPID {
@@ -229,7 +208,7 @@ func (s *Store) reservePID(pid uint32) error {
 }
 
 func (s *Store) Lookup(name string) (Account, bool) {
-	canonical, err := s.canonicalName(name)
+	canonical, err := s.Canonical(name)
 	if err != nil {
 		return Account{}, false
 	}
@@ -256,7 +235,7 @@ func (s *Store) LookupPID(pid uint32) (Account, bool) {
 }
 
 func (s *Store) UpdateData(pid uint32, public, private ddl.AnyData) error {
-	if !validData(&public) || !validData(&private) {
+	if !ValidData(&public) || !ValidData(&private) {
 		return errors.New("quazal: invalid account data")
 	}
 	s.mu.Lock()
@@ -316,7 +295,7 @@ func (s *Store) CreateWithContact(name string, initial kerberos.Key, contact str
 // CreateWithData creates an account and its public/private records in one
 // write, for titles whose signup carries the profile (AccountManagement 25/21).
 func (s *Store) CreateWithData(name string, initial kerberos.Key, contact string, public, private ddl.AnyData) (Account, error) {
-	if !validData(&public) || !validData(&private) {
+	if !ValidData(&public) || !ValidData(&private) {
 		return Account{}, errors.New("quazal: invalid account data")
 	}
 	return s.create(name, initial, contact, &public, &private)
@@ -326,8 +305,8 @@ func (s *Store) create(name string, initial kerberos.Key, contact string, public
 	if len(contact) > 255 || strings.IndexByte(contact, 0) >= 0 {
 		return Account{}, errors.New("quazal: invalid contact")
 	}
-	canonical, err := s.canonicalName(name)
-	if err != nil || canonical == guestName {
+	canonical, err := s.Canonical(name)
+	if err != nil || canonical == GuestName {
 		return Account{}, ErrAccountName
 	}
 	s.mu.Lock()

@@ -9,10 +9,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 const (
@@ -53,14 +53,14 @@ type clanDisk struct {
 type clanStore struct {
 	mu          sync.Mutex
 	path        string
-	accounts    *quazal.Store
+	accounts    *accounts.Store
 	records     []clanRecord
 	online      func(uint32) bool
 	invitations []clanInvitation
 	declined    []uint32
 }
 
-func openClans(path string, accounts *quazal.Store) (*clanStore, error) {
+func openClans(path string, accounts *accounts.Store) (*clanStore, error) {
 	if accounts == nil || path == "" {
 		return nil, errors.New("Snowblind clan path and account store are required")
 	}
@@ -198,7 +198,7 @@ func (s *clanStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 				pending = append(pending, inv)
 			}
 		}
-		if err := saveState(s.path, ".clans-*", clanDisk{Version: 1, Clans: next, Invitations: pending, Declined: s.declined}, maxClanStateBytes); err != nil {
+		if err := saveState(s.path, clanDisk{Version: 1, Clans: next, Invitations: pending, Declined: s.declined}, maxClanStateBytes); err != nil {
 			return nil, err
 		}
 		s.records, s.invitations = next, pending
@@ -298,5 +298,5 @@ func (s *clanStore) abbreviation(pid uint32) string {
 }
 
 func (s *clanStore) save(records []clanRecord) error {
-	return saveState(s.path, ".clans-*", clanDisk{Version: 1, Clans: records, Invitations: s.invitations, Declined: s.declined}, maxClanStateBytes)
+	return saveState(s.path, clanDisk{Version: 1, Clans: records, Invitations: s.invitations, Declined: s.declined}, maxClanStateBytes)
 }

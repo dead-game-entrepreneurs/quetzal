@@ -14,7 +14,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/game"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 // Loopback is the bind and public address used by tenant tests.
@@ -34,7 +35,7 @@ func Accounts(t testing.TB, stateDir string, names ...string) {
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	store, err := quazal.OpenStore(filepath.Join(stateDir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(stateDir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
 )
 
 type Config struct {

@@ -8,10 +8,11 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func args(build func(*ddl.Writer)) []byte {
@@ -218,7 +219,7 @@ func TestAdmissionBoundsMalformedRequestsAndProbeTargets(t *testing.T) {
 	if _, err = s.handle(testPeer(50), 1000, rmc.Request{Protocol: 21, Method: 13, Args: roomArgs(id)}); err == nil {
 		t.Fatal("unregistered generation used PID authority")
 	}
-	if _, err = s.handle(host, quazal.GuestPID, rmc.Request{Protocol: 21, Method: 13, Args: roomArgs(id)}); err == nil {
+	if _, err = s.handle(host, accounts.GuestPID, rmc.Request{Protocol: 21, Method: 13, Args: roomArgs(id)}); err == nil {
 		t.Fatal("guest used matchmaking")
 	}
 	s.disconnect(joiner, 1001)

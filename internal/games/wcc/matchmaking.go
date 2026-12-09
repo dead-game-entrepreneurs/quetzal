@@ -11,10 +11,11 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
 )
 
 // Gathering classes declared by the title's DDL metadata (namespace WCCPS2).
@@ -78,8 +79,8 @@ type registry struct {
 	live       map[connection]liveConnection
 	// Server-initiated NAT probes (3/2) and other calls (14/1 notification
 	// events) queued for the secure transport.
-	probes    []quazal.ProbeInstruction
-	calls     []quazal.ServerCall
+	probes    []rendezvous.ProbeInstruction
+	calls     []rendezvous.ServerCall
 	lastProbe map[[2]connection]time.Time
 }
 
@@ -553,13 +554,13 @@ func (s *registry) notifyOwnershipLocked(g *gathering, caller connection, gid, o
 		if mc == caller || !ok || len(s.calls) >= maxProbes {
 			continue
 		}
-		s.calls = append(s.calls, quazal.ServerCall{Peer: live.peer, Protocol: 14, Method: 1, Args: args})
+		s.calls = append(s.calls, rendezvous.ServerCall{Peer: live.peer, Protocol: 14, Method: 1, Args: args})
 		s.log.Info("wcc ownership notification queued", "gid", gid, "to", mc.pid, "owner", owner)
 	}
 }
 
 // serverCalls is drained by the secure transport with probe instructions.
-func (s *registry) serverCalls() []quazal.ServerCall {
+func (s *registry) serverCalls() []rendezvous.ServerCall {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.calls
@@ -747,12 +748,12 @@ func (s *registry) queueProbeLocked(prober, toward connection) {
 		return
 	}
 	s.lastProbe[key] = now
-	s.probes = append(s.probes, quazal.ProbeInstruction{Peer: source.peer, URL: target.url + ";RVCID=" + cid})
+	s.probes = append(s.probes, rendezvous.ProbeInstruction{Peer: source.peer, URL: target.url + ";RVCID=" + cid})
 	s.log.Info("wcc probe queued", "prober", prober.pid, "toward", toward.pid)
 }
 
 // probeInstructions is drained by the secure transport, including on idle ticks.
-func (s *registry) probeInstructions() []quazal.ProbeInstruction {
+func (s *registry) probeInstructions() []rendezvous.ProbeInstruction {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.probes

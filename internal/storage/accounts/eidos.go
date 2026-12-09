@@ -1,4 +1,4 @@
-package quazal
+package accounts
 
 import (
 	"bytes"
@@ -8,10 +8,11 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
-// The 25 to Life method-13 capture and the Eidos DDL agree: country u32 in public;
+// ValidateEidos checks the Eidos publisher's account records, shared by 25 to
+// Life and Project: Snowblind. The 25 to Life method-13 capture and the Eidos DDL agree: country u32 in public;
 // flags u8, postal-code String and 8-byte date in private. Each Data record has
 // its own u32 body length inside the ddl.AnyData buffer.
-func ValidateEidosAccountData(public, private ddl.AnyData) error {
+func ValidateEidos(public, private ddl.AnyData) error {
 	bad := errors.New("invalid Eidos account data")
 	if public.Type != "EidosAccountPublic" || private.Type != "EidosAccountPrivate" {
 		return bad

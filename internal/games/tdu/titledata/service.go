@@ -7,13 +7,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 type Accounts interface {
-	LookupPID(uint32) (quazal.Account, bool)
+	LookupPID(uint32) (accounts.Account, bool)
 }
 type Service struct {
 	store    *Store
@@ -39,7 +39,7 @@ func (s *Service) Handle(pid uint32, q rmc.Request) ([]byte, error) {
 	}
 	return nil, errors.New("unsupported title data protocol")
 }
-func (s *Service) stats(a quazal.Account, q rmc.Request) ([]byte, error) {
+func (s *Service) stats(a accounts.Account, q rmc.Request) ([]byte, error) {
 	r := reader{b: q.Args}
 	switch q.Method {
 	case 1:
@@ -234,7 +234,7 @@ func slicePage[T any](rows []T, start, count uint32) []T {
 	end := min(uint64(len(rows)), uint64(start)+uint64(count))
 	return rows[int(start):int(end)]
 }
-func (s *Service) challenge(a quazal.Account, q rmc.Request) ([]byte, error) {
+func (s *Service) challenge(a accounts.Account, q rmc.Request) ([]byte, error) {
 	r := reader{b: q.Args}
 	switch q.Method {
 	case 1:

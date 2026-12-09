@@ -1,18 +1,21 @@
 // Adapted from sibling tdu-server; title differences are documented in docs/games/25tolife/analysis.md.
-package quazal
+package accounts
 
 import (
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 )
 
 func TestStorePrivateAtomicAndValidation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "accounts.json")
-	store, err := OpenStore(path)
+	store, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +32,7 @@ func TestStorePrivateAtomicAndValidation(t *testing.T) {
 	if _, err := store.Create("DRIVER", key); !errors.Is(err, ErrAccountExists) {
 		t.Fatal("case duplicate")
 	}
-	if err := store.reservePID(1001); err != nil {
+	if err := store.ReservePID(1001); err != nil {
 		t.Fatal(err)
 	}
 	second, err := store.Create("Second", key)
@@ -43,14 +46,14 @@ func TestStorePrivateAtomicAndValidation(t *testing.T) {
 	if err := os.Chmod(path, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenStore(path); err == nil {
+	if _, err := Open(path); err == nil {
 		t.Fatal("loaded world-readable account hashes")
 	}
 }
 func TestStoreFailedWriteDoesNotPublishAccount(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "accounts.json")
-	store, err := OpenStore(path)
+	store, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +80,7 @@ func TestStoreRejectsCorruptionAndLinks(t *testing.T) {
 		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := OpenStore(path); err == nil {
+		if _, err := Open(path); err == nil {
 			t.Fatal("loaded corrupt account store")
 		}
 	}
@@ -85,14 +88,14 @@ func TestStoreRejectsCorruptionAndLinks(t *testing.T) {
 	if err := os.Symlink(path, link); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenStore(link); err == nil {
+	if _, err := Open(link); err == nil {
 		t.Fatal("followed account symlink")
 	}
 }
 
 func TestContactAndPIDLookupPreserveProfileIsolation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "accounts.json")
-	store, err := OpenStore(path)
+	store, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +103,7 @@ func TestContactAndPIDLookupPreserveProfileIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := OpenStore(path)
+	loaded, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +115,7 @@ func TestContactAndPIDLookupPreserveProfileIsolation(t *testing.T) {
 
 func TestInnerSpaceNamePolicy(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "accounts.json")
-	store, err := OpenStoreWithNames(path, NamePolicy{InnerSpaces: true})
+	store, err := OpenWithNames(path, NamePolicy{InnerSpaces: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,14 +137,47 @@ func TestInnerSpaceNamePolicy(t *testing.T) {
 		t.Fatal("lookup of a name with a space")
 	}
 	// The policy also governs names loaded from disk.
-	reopened, err := OpenStoreWithNames(path, NamePolicy{InnerSpaces: true})
+	reopened, err := OpenWithNames(path, NamePolicy{InnerSpaces: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := reopened.Lookup("Card Shark"); !ok {
 		t.Fatal("stored name lost on reopen")
 	}
-	if _, err := OpenStore(path); err == nil {
+	if _, err := Open(path); err == nil {
 		t.Fatal("default policy accepted a stored name with a space")
+	}
+}
+
+func TestLegacyAccountMigrationPreservesCredentials(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "accounts.json")
+	key := kerberos.Key{7}
+	disk := diskStore{Version: 1, NextPID: 1001, Accounts: []diskAccount{{Name: "Legacy", PID: 1000, InitialHash: hex.EncodeToString(key[:])}}}
+	b, _ := json.Marshal(disk)
+	if err := os.WriteFile(path, b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.UpdateData(1000, ddl.AnyData{Type: "Public", Payload: []byte{1}}, ddl.AnyData{Type: "Private", Payload: []byte{2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := reloaded.Lookup("Legacy")
+	if a.PID != 1000 || a.InitialKey != key {
+		t.Fatal("migration changed identity or password hash")
+	}
+	b, err = os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &disk); err != nil || disk.Version != 2 {
+		t.Fatal("migration did not write version 2")
 	}
 }

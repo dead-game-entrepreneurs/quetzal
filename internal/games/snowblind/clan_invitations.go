@@ -269,7 +269,7 @@ func (s *clanStore) invitationRPC(pid uint32, request rmc.Request) ([]byte, erro
 			invitations[found].Seen = true
 		}
 	}
-	if err := saveState(s.path, ".clans-*", clanDisk{Version: 1, Clans: records, Invitations: invitations, Declined: declined}, maxClanStateBytes); err != nil {
+	if err := saveState(s.path, clanDisk{Version: 1, Clans: records, Invitations: invitations, Declined: declined}, maxClanStateBytes); err != nil {
 		return nil, err
 	}
 	s.records, s.invitations, s.declined = records, invitations, declined

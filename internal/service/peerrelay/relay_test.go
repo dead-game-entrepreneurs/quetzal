@@ -14,7 +14,8 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
 )
 
 func relaySocket(t *testing.T, ip string) *net.UDPConn {
@@ -167,7 +168,7 @@ func TestAdaptiveRelayDirectSilenceAndProvenOpaqueFallback(t *testing.T) {
 	a.WriteToUDPAddrPort(probePacket(1, ai.CID, wrong), from)
 	relayQuiet(t, b)
 	a.WriteToUDPAddrPort(probePacket(1, ai.CID, packet.Payload[5:]), from)
-	var intro []quazal.ProbeInstruction
+	var intro []rendezvous.ProbeInstruction
 	deadline := time.Now().Add(time.Second)
 	for len(intro) == 0 && time.Now().Before(deadline) {
 		intro = r.DrainInstructions()

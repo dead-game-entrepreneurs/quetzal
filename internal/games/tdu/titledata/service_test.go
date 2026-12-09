@@ -12,9 +12,10 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func TestRecordGoldensAndBoundaries(t *testing.T) {
@@ -66,21 +67,21 @@ func TestRecordGoldensAndBoundaries(t *testing.T) {
 type fixture struct {
 	store    *Store
 	service  *Service
-	ace, bee quazal.Account
+	ace, bee accounts.Account
 }
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	dir := t.TempDir()
-	accounts, err := quazal.OpenStore(filepath.Join(dir, "accounts.json"))
+	players, err := accounts.Open(filepath.Join(dir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ace, err := accounts.Create("Ace", kerberos.InitialKey([]byte("synthetic ace")))
+	ace, err := players.Create("Ace", kerberos.InitialKey([]byte("synthetic ace")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	bee, err := accounts.Create("Bee", kerberos.InitialKey([]byte("synthetic bee")))
+	bee, err := players.Create("Bee", kerberos.InitialKey([]byte("synthetic bee")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +89,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := New(store, accounts)
+	service, err := New(store, players)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,8 +12,10 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/game"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 const signupPrincipal = "**CuentaCrearCSFv1**"
@@ -25,7 +27,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if key == (kerberos.Key{}) {
 		return game.Definition{}, errors.New("Commandos principal key must not be zero")
 	}
-	store, err := quazal.OpenStore(filepath.Join(c.StateDir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(c.StateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, err
 	}
@@ -65,14 +67,14 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 					return nil, errors.New("Commandos sockets are not in configured order")
 				}
 			}
-			options := quazal.Options{PublicIP: c.PublicIP, ServerPID: 2, PrincipalKey: key, Store: store, Log: log,
-				Signup: &quazal.SignupPolicy{Name: signupPrincipal, Password: signupPrincipal, Parameter: 0}, EnablePasswordChange: true,
+			options := rendezvous.Options{PublicIP: c.PublicIP, ServerPID: 2, PrincipalKey: key, Store: store, Log: log,
+				Signup: &rendezvous.SignupPolicy{Name: signupPrincipal, Password: signupPrincipal, Parameter: 0}, EnablePasswordChange: true,
 				GameRPC: lobbies.handle, GameRegistered: lobbies.registered, GameDisconnect: lobbies.disconnect, GameProbe: lobbies.probe}
 			if lobbies.relay != nil {
 				options.GameProbeInstructions = lobbies.relay.DrainInstructions
 			}
 			transport := prudp.Options{ChecksumSeed: 0xa6, Log: log, Observe: observe, RawPayload: c.PayloadMode == "raw", PlainPayload: c.PayloadMode == "plain"}
-			endpoints, err := quazal.NewEndpoints(sockets, options, [2]prudp.Options{transport, transport})
+			endpoints, err := rendezvous.NewEndpoints(sockets, options, [2]prudp.Options{transport, transport})
 			if err != nil {
 				return nil, err
 			}

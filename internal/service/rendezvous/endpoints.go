@@ -1,4 +1,4 @@
-package quazal
+package rendezvous
 
 import (
 	"errors"
@@ -19,6 +19,9 @@ func NewEndpoints(sockets []*net.UDPConn, options Options, transport [2]prudp.Op
 		if !ok || !addr.AddrPort().Addr().Is4() || conn.RemoteAddr() != nil {
 			return nil, errors.New("quazal: unconnected IPv4 sockets required")
 		}
+	}
+	if options.Tickets == nil {
+		options.Tickets = NewTickets()
 	}
 	options.SecurePort = sockets[1].LocalAddr().(*net.UDPAddr).AddrPort().Port()
 	var servers []*prudp.Server

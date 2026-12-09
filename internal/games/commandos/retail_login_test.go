@@ -3,10 +3,10 @@ package commandos
 import (
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 // The 2026-11-23 US retail attempt sent 37 application bytes: selector 0,
@@ -18,7 +18,7 @@ func TestDefaultTransportAcceptsRetailBootstrapLogin(t *testing.T) {
 	auth.call = 3
 	reply := auth.ok(10, 1, args(func(w *ddl.Writer) { w.String(signupPrincipal) }))
 	r := ddl.NewReader(reply)
-	if r.U32() != rmc.Success || r.U32() != quazal.GuestPID {
+	if r.U32() != rmc.Success || r.U32() != accounts.GuestPID {
 		t.Fatal("retail-shaped bootstrap login rejected")
 	}
 }

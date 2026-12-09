@@ -9,17 +9,18 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"sync"
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+	"github.com/princebyyourlogic/quetzal/internal/storage/jsonfile"
 )
 
 type clanRecord struct {
@@ -61,7 +62,7 @@ type community struct {
 	mu       sync.Mutex
 	path     string
 	state    communityState
-	accounts *quazal.Store
+	accounts *accounts.Store
 	sessions *sessionRegistry
 	now      func() time.Time
 	online   map[sessionOwner]string
@@ -71,7 +72,7 @@ type community struct {
 func initialCommunity() communityState {
 	return communityState{Version: 1, NextClan: 1, Friends: map[string]bool{}, Invites: map[string]bool{}, Blocks: map[string]bool{}, Clans: map[uint32]clanRecord{}, ClanInvites: map[string]clanInvitation{}, ClanBlocks: map[string]bool{}, AcceptInvites: map[uint32]bool{}, Kicked: map[uint32]bool{}, Stats: map[uint32]playerStatistics{}, Reports: map[string]string{}, Competitors: map[uint32]bool{}}
 }
-func openCommunity(path string, accounts *quazal.Store, sessions *sessionRegistry) (*community, error) {
+func openCommunity(path string, accounts *accounts.Store, sessions *sessionRegistry) (*community, error) {
 	c := &community{path: path, accounts: accounts, sessions: sessions, now: time.Now, state: initialCommunity(), online: make(map[sessionOwner]string)}
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -151,32 +152,7 @@ func (c *community) persist(s communityState) error {
 	if len(b) > 16<<20 {
 		return errors.New("community state capacity exceeded")
 	}
-	f, err := os.CreateTemp(filepath.Dir(c.path), ".community-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	if err := f.Chmod(0600); err != nil {
-		return err
-	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(f.Name(), c.path); err != nil {
-		return err
-	}
-	if d, err := os.Open(filepath.Dir(c.path)); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
-	}
-	return nil
+	return jsonfile.Replace(c.path, append(b, '\n'))
 }
 func (c *community) transaction(fn func(*communityState) ([]byte, error)) ([]byte, error) {
 	b, err := json.Marshal(c.state)

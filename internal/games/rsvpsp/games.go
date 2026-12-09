@@ -12,10 +12,11 @@ import (
 	"sync"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
 )
 
 const (
@@ -92,7 +93,7 @@ type games struct {
 	name  func(pid uint32) string
 	byID  map[uint32]*match
 	peers map[uint32]prudp.Peer // live named registrations, for notifications
-	calls []quazal.ServerCall
+	calls []rendezvous.ServerCall
 	// reported receives each round's new results with the report's play time
 	// in seconds. It returns only after saving them, or an error so another
 	// upload can retry. It is called with mu held and must not call back.
@@ -111,7 +112,7 @@ func (g *games) registered(peer prudp.Peer, pid uint32, _ string) {
 }
 
 // serverCalls is drained by the secure transport.
-func (g *games) serverCalls() []quazal.ServerCall {
+func (g *games) serverCalls() []rendezvous.ServerCall {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	calls := g.calls
@@ -132,7 +133,7 @@ func (g *games) notifyLocked(m *match, skip, source, kind, param1, param2 uint32
 		if pid == skip || !live || len(g.calls) >= maxCalls {
 			continue
 		}
-		g.calls = append(g.calls, quazal.ServerCall{Peer: peer, Protocol: 14, Method: 1, Args: args})
+		g.calls = append(g.calls, rendezvous.ServerCall{Peer: peer, Protocol: 14, Method: 1, Args: args})
 	}
 }
 

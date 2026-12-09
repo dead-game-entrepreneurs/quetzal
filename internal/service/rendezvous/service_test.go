@@ -1,5 +1,5 @@
 // Adapted from sibling tdu-server; title differences are documented in docs/games/25tolife/analysis.md.
-package quazal
+package rendezvous
 
 import (
 	"bytes"
@@ -20,14 +20,27 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 type fixture struct {
-	store        *Store
+	store        *accounts.Store
 	auth, secure *Service
 	now          time.Time
 	path         string
 	serverKey    kerberos.Key
+}
+
+// readOnlyStore makes the fixture's account directory unwritable, so the
+// next persisted change fails.
+func readOnlyStore(t *testing.T, f *fixture) {
+	t.Helper()
+	dir := filepath.Dir(f.path)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -37,11 +50,11 @@ func newFixture(t *testing.T) *fixture {
 		f.serverKey[i] = byte(i + 16)
 	}
 	var err error
-	f.store, err = OpenStore(f.path)
+	f.store, err = accounts.Open(f.path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := Options{Role: Auth, PublicIP: netip.MustParseAddr("127.0.0.1"), SecurePort: 30121, ServerPID: 2, PrincipalKey: f.serverKey, Store: f.store, Now: func() time.Time { return f.now }, TicketTTL: time.Minute, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	options := Options{Role: Auth, PublicIP: netip.MustParseAddr("127.0.0.1"), SecurePort: 30121, ServerPID: 2, PrincipalKey: f.serverKey, Store: f.store, Tickets: NewTickets(), Now: func() time.Time { return f.now }, TicketTTL: time.Minute, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	f.auth, err = New(options)
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +197,7 @@ func TestGameRPCRequiresRegisteredNamedAccount(t *testing.T) {
 		}
 		return []byte{1, 0, 0, 0}, nil
 	}
-	guestKey := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
+	guestKey := kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID)
 	pid, ticket := startAuth(t, f, authPeer(1), "guest", guestKey)
 	startSecure(t, f, securePeer(2), pid, ticket, 1)
 	registerPeer(t, f, securePeer(2))
@@ -217,7 +230,7 @@ func TestGameRPCRequiresRegisteredNamedAccount(t *testing.T) {
 
 func TestGuestSignupAccountLoginAndRejectTitleSpecificBootstrap(t *testing.T) {
 	f := newFixture(t)
-	guestKey := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
+	guestKey := kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID)
 	pid, guestTicket := startAuth(t, f, authPeer(1), "guest", guestKey)
 	startSecure(t, f, securePeer(2), pid, guestTicket, 0xffffffff)
 	denied := rpc(t, f.secure, securePeer(2), 104, 1, 8, nil)
@@ -261,7 +274,7 @@ func TestGuestSignupAccountLoginAndRejectTitleSpecificBootstrap(t *testing.T) {
 	if err != nil || bytes.Contains(data, password) {
 		t.Fatal("stored raw password")
 	}
-	reloaded, err := OpenStore(f.path)
+	reloaded, err := accounts.Open(f.path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +302,7 @@ func TestGuestSignupAccountLoginAndRejectTitleSpecificBootstrap(t *testing.T) {
 
 func TestTicketPeerBindingExpiryAndReplay(t *testing.T) {
 	f := newFixture(t)
-	guestKey := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
+	guestKey := kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID)
 	pid, envelope := startAuth(t, f, authPeer(1), "guest", guestKey)
 	if _, err := f.auth.Connect(context.Background(), authPeer(9), []byte{1}); err == nil {
 		t.Fatal("auth accepted security payload")

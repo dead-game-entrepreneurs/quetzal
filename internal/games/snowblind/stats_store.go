@@ -205,7 +205,7 @@ func (s *statsStore) commit(key string, round statRound) error {
 		next.Rounds[k] = v
 	}
 	next.Rounds[key] = round
-	if err := saveState(s.path, ".stats-*", next, maxStatsStateBytes); err != nil {
+	if err := saveState(s.path, next, maxStatsStateBytes); err != nil {
 		return err
 	}
 	s.state = next

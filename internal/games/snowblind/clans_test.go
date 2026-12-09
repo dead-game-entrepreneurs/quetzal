@@ -11,33 +11,34 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
-func clanFixture(t *testing.T) (*startup, []quazal.Account, string) {
+func clanFixture(t *testing.T) (*startup, []accounts.Account, string) {
 	t.Helper()
 	dir := t.TempDir()
-	accounts, err := quazal.OpenStore(filepath.Join(dir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(dir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	players := []quazal.Account{}
+	players := []accounts.Account{}
 	for _, name := range []string{"Founder", "Second", "Third"} {
-		a, err := accounts.Create(name, kerberos.Key{1})
+		a, err := store.Create(name, kerberos.Key{1})
 		if err != nil {
 			t.Fatal(err)
 		}
 		players = append(players, a)
 	}
 	path := filepath.Join(dir, "clans.json")
-	clans, err := openClans(path, accounts)
+	clans, err := openClans(path, store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &startup{accounts: accounts, clans: clans}, players, path
+	return &startup{accounts: store, clans: clans}, players, path
 }
 
 func clanCreateArgs(abbr, name string) []byte {
@@ -139,7 +140,7 @@ func TestClanCreationRetriesUniquenessAndIdentity(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, players[0].PID, 3, clanCreateArgs("NEW", "Different")), clanAlreadyMember)
 	clanWantStatus(t, clanCall(t, s, players[1].PID, 3, clanCreateArgs("tag", "Different")), clanAbbreviationTaken)
 	clanWantStatus(t, clanCall(t, s, players[1].PID, 3, clanCreateArgs("NEW", "SYNTHETIC CLAN")), clanNameTaken)
-	for _, pid := range []uint32{quazal.GuestPID, 999999} {
+	for _, pid := range []uint32{accounts.GuestPID, 999999} {
 		if _, err := s.handle(prudp.Peer{}, pid, rmc.Request{Protocol: 102, Method: 3, Args: clanCreateArgs("NEW", "Different")}); err == nil {
 			t.Fatal("unknown account created a clan")
 		}

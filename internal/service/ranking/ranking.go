@@ -1,4 +1,8 @@
-package quazal
+// Package ranking keeps a title's persistent bootstrap Ranking gathering: the
+// one shared metadata record that clients look up with MatchMaking 21/18
+// (FindByDescription) and create through 21/1 when it is absent. 25 to Life
+// (Nonladder) and Project: Snowblind (BO3Stats) use it.
+package ranking
 
 import (
 	"bytes"
@@ -7,23 +11,24 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 	"sync"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/jsonfile"
 )
 
-// RankingSpec identifies title-owned bootstrap metadata. Empty column lists are
+// Spec identifies title-owned bootstrap metadata. Empty column lists are
 // supported; concrete column codecs must be added before accepting other lists.
-type RankingSpec struct{ Description, Name string }
+type Spec struct{ Description, Name string }
 
-// RankingStore holds one title-specific shared Ranking gathering,
+// Store holds one title-specific shared Ranking gathering,
 // creating it when absent. This is metadata, not a playable game session.
-type RankingStore struct {
+type Store struct {
 	mu     sync.Mutex
 	path   string
-	spec   RankingSpec
+	spec   Spec
 	record *ddl.AnyData
 }
 
@@ -32,11 +37,11 @@ type rankingDisk struct {
 	Record  ddl.AnyData `json:"record"`
 }
 
-func OpenRanking(path string, spec RankingSpec) (*RankingStore, error) {
+func Open(path string, spec Spec) (*Store, error) {
 	if spec.Description == "" || spec.Name == "" {
 		return nil, errors.New("ranking metadata is required")
 	}
-	s := &RankingStore{path: path, spec: spec}
+	s := &Store{path: path, spec: spec}
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
@@ -58,14 +63,14 @@ func OpenRanking(path string, spec RankingSpec) (*RankingStore, error) {
 		return nil, err
 	}
 	var trailing any
-	if d.Decode(&trailing) != io.EOF || disk.Version != 1 || ValidateRanking(disk.Record, false, spec) != nil {
+	if d.Decode(&trailing) != io.EOF || disk.Version != 1 || Validate(disk.Record, false, spec) != nil {
 		return nil, errors.New("invalid ranking state")
 	}
 	s.record = &disk.Record
 	return s, nil
 }
 
-func ValidateRanking(data ddl.AnyData, creating bool, spec RankingSpec) error {
+func Validate(data ddl.AnyData, creating bool, spec Spec) error {
 	if data.Type != "Ranking" || len(data.Payload) > 1024 {
 		return ddl.ErrMalformed
 	}
@@ -85,7 +90,7 @@ func ValidateRanking(data ddl.AnyData, creating bool, spec RankingSpec) error {
 	return nil
 }
 
-func (s *RankingStore) Handle(pid uint32, request rmc.Request) ([]byte, error) {
+func (s *Store) Handle(pid uint32, request rmc.Request) ([]byte, error) {
 	if request.Protocol == 21 && request.Method == 24 {
 		r := ddl.NewReader(request.Args)
 		r.U32() // result offset
@@ -123,7 +128,7 @@ func (s *RankingStore) Handle(pid uint32, request rmc.Request) ([]byte, error) {
 		return nil, ddl.ErrMalformed
 	}
 	data.Payload = bytes.Clone(r.Raw(int(n)))
-	if !r.Done() || ValidateRanking(data, true, s.spec) != nil || pid < 1000 {
+	if !r.Done() || Validate(data, true, s.spec) != nil || pid < 1000 {
 		return nil, ddl.ErrMalformed
 	}
 	// Two clients can both observe an empty lookup. Keep one shared record.
@@ -139,42 +144,16 @@ func (s *RankingStore) Handle(pid uint32, request rmc.Request) ([]byte, error) {
 	return binary.LittleEndian.AppendUint32(nil, 1), nil
 }
 
-func (s *RankingStore) save(data ddl.AnyData) error {
+func (s *Store) save(data ddl.AnyData) error {
 	b, err := json.MarshalIndent(rankingDisk{Version: 1, Record: data}, "", "  ")
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), ".ranking-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	if err := f.Chmod(0600); err != nil {
-		return err
-	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(f.Name(), s.path); err != nil {
-		return err
-	}
-	dir, err := os.Open(filepath.Dir(s.path))
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	return dir.Sync()
+	return jsonfile.Replace(s.path, append(b, '\n'))
 }
 
 // Contains reports whether bootstrap registration has assigned this ID.
-func (s *RankingStore) Contains(id uint32) bool {
+func (s *Store) Contains(id uint32) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return id == 1 && s.record != nil

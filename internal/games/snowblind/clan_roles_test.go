@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
-func officerFixture(t *testing.T) (*startup, []quazal.Account, string) {
+func officerFixture(t *testing.T) (*startup, []accounts.Account, string) {
 	t.Helper()
 	s, players, path := clanFixture(t)
 	clanWantStatus(t, clanCall(t, s, players[0].PID, 3, clanCreateArgs("TAG", "Synthetic Clan")), 0)
@@ -82,7 +82,7 @@ func TestClanRolesRequireLeaderAndSameClanTarget(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, member.PID, 14, noticeArgs(member.Name)), clanPermission)
 	clanWantStatus(t, clanCall(t, s, outsider.PID, 3, clanCreateArgs("NEW", "Other Clan")), 0)
 	clanWantStatus(t, clanCall(t, s, leader.PID, 13, noticeArgs(outsider.Name)), clanInvalidPlayer)
-	for _, pid := range []uint32{quazal.GuestPID, 999999} {
+	for _, pid := range []uint32{accounts.GuestPID, 999999} {
 		if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: 13, Args: noticeArgs(member.Name)}); err == nil {
 			t.Fatal("unknown account changed role")
 		}

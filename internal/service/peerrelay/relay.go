@@ -17,7 +17,8 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
 )
 
 const (
@@ -67,7 +68,7 @@ type Relay struct {
 	log          *slog.Logger
 	pairs        map[relayPairKey]*relayPair
 	ports        map[uint16]bool
-	instructions []quazal.ProbeInstruction
+	instructions []rendezvous.ProbeInstruction
 	closed       bool
 	done         chan struct{}
 	wg           sync.WaitGroup
@@ -232,7 +233,7 @@ func (r *Relay) activate(p *relayPair, source int, reason string) {
 	p.active = true
 	p.last = r.now()
 	if len(r.instructions) < 128 {
-		r.instructions = append(r.instructions, quazal.ProbeInstruction{Peer: p.identities[1-source].Peer, URL: p.urls[source]})
+		r.instructions = append(r.instructions, rendezvous.ProbeInstruction{Peer: p.identities[1-source].Peer, URL: p.urls[source]})
 	}
 	r.log.Info("native relay activated", "gid", p.key.gid, "connector", p.identities[source].Owner.PID, "host", p.identities[1-source].Owner.PID, "reason", reason)
 }
@@ -252,7 +253,7 @@ func (r *Relay) RequestProbe(caller Owner, url string) {
 				if r.cfg.Mode == "relay" {
 					r.activate(p, side, "forced native introduction")
 				} else {
-					instruction := quazal.ProbeInstruction{Peer: p.identities[1-side].Peer, URL: p.urls[side]}
+					instruction := rendezvous.ProbeInstruction{Peer: p.identities[1-side].Peer, URL: p.urls[side]}
 					found := false
 					for _, old := range r.instructions {
 						found = found || old == instruction
@@ -422,7 +423,7 @@ func (r *Relay) flush(p *relayPair, now time.Time) {
 		p.mapping[source].buffer = nil
 	}
 }
-func (r *Relay) DrainInstructions() []quazal.ProbeInstruction {
+func (r *Relay) DrainInstructions() []rendezvous.ProbeInstruction {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out := r.instructions

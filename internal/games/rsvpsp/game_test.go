@@ -18,10 +18,11 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 // client speaks the retail byte shapes over real loopback UDP: checksum seed
@@ -364,8 +365,8 @@ func secure(t *testing.T, a adapter, pid uint32, ticket kerberos.ServiceTicketEn
 
 func guest(t *testing.T, a adapter, nonce uint32, register bool) *client {
 	t.Helper()
-	pid, ticket, ok := login(t, a, "guest", kerberos.PasswordKey([]byte("h7fyctiuucf"), quazal.GuestPID))
-	if !ok || pid != quazal.GuestPID {
+	pid, ticket, ok := login(t, a, "guest", kerberos.PasswordKey([]byte("h7fyctiuucf"), accounts.GuestPID))
+	if !ok || pid != accounts.GuestPID {
 		t.Fatal("guest login")
 	}
 	return secure(t, a, pid, ticket, nonce, register)
@@ -416,7 +417,7 @@ func TestSignupWithProfileThenLoginOverUDP(t *testing.T) {
 		t.Fatal("duplicate name accepted")
 	}
 
-	store, err := quazal.OpenStore(filepath.Join(a.state, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(a.state, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,7 +548,7 @@ func account(t *testing.T, a adapter, name string, nonce uint32) (*client, uint3
 	t.Helper()
 	g := guest(t, a, nonce, true)
 	g.rpc(25, 21, signupArgs(name, "pass1234", publicRecord(), privateRecord()))
-	store, err := quazal.OpenStore(filepath.Join(a.state, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(a.state, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

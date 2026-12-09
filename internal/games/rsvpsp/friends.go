@@ -12,10 +12,11 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/princebyyourlogic/quetzal/internal/storage/jsonfile"
 )
 
 // FriendsProtocol is the older ten-method Friends protocol (client class
@@ -344,32 +345,7 @@ func writeJSON(path string, v any, limit int) error {
 	if len(b) > limit {
 		return fmt.Errorf("rsvpsp: %s capacity exceeded", filepath.Base(path))
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	if err := f.Chmod(0o600); err != nil {
-		return err
-	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(f.Name(), path); err != nil {
-		return err
-	}
-	if d, err := os.Open(filepath.Dir(path)); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
-	}
-	return nil
+	return jsonfile.Replace(path, append(b, '\n'))
 }
 
 // Helpers on the games registry used by social.
@@ -410,5 +386,5 @@ func (g *games) notifyPlayerLocked(pid, source, kind, param1, param2 uint32, tex
 	args = ddl.AppendU32(args, param1)
 	args = ddl.AppendU32(args, param2)
 	args = putString(args, text)
-	g.calls = append(g.calls, quazal.ServerCall{Peer: peer, Protocol: 14, Method: 1, Args: args})
+	g.calls = append(g.calls, rendezvous.ServerCall{Peer: peer, Protocol: 14, Method: 1, Args: args})
 }

@@ -7,8 +7,9 @@ import (
 	"net/netip"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
 )
 
 type relayIdentity struct {
@@ -64,7 +65,7 @@ func (r *nativeRelay) removeParticipant(owner sessionOwner, gid uint32) {
 		r.core.RemoveParticipant(relayOwner(owner), gid)
 	}
 }
-func (r *nativeRelay) drainInstructions() []quazal.ProbeInstruction {
+func (r *nativeRelay) drainInstructions() []rendezvous.ProbeInstruction {
 	return r.core.DrainInstructions()
 }
 func (r *nativeRelay) Serve(ctx context.Context) error { return r.core.Serve(ctx) }

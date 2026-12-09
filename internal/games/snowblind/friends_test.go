@@ -9,13 +9,14 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
-func friendFixture(t *testing.T) (*startup, []quazal.Account, string) {
+func friendFixture(t *testing.T) (*startup, []accounts.Account, string) {
 	t.Helper()
 	s, players, clanPath := clanFixture(t)
 	path := filepath.Join(filepath.Dir(clanPath), "friends.json")
@@ -141,7 +142,7 @@ func TestFriendMalformedUnauthorizedAndFailedMutationDoNotChangeState(t *testing
 			t.Fatal("accepted malformed friend request", request.Method)
 		}
 	}
-	for _, actor := range []uint32{quazal.GuestPID, 999999} {
+	for _, actor := range []uint32{accounts.GuestPID, 999999} {
 		if _, err := s.handle(prudp.Peer{}, actor, rmc.Request{Protocol: 103, Method: 1, Args: noticeArgs("Second")}); err == nil {
 			t.Fatal("unknown account sent friend request")
 		}

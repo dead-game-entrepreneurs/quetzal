@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
 )
 
 func relayOwner(p participant) peerrelay.Owner {

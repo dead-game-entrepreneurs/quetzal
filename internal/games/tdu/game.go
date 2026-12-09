@@ -20,9 +20,11 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/games/tdu/titledata"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 // Definition creates tenant state and public resource handlers without binding
@@ -110,7 +112,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if err != nil {
 		return game.Definition{}, err
 	}
-	store, err := quazal.OpenStore(filepath.Join(c.StateDir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(c.StateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, fmt.Errorf("TDU accounts: %w", err)
 	}
@@ -163,7 +165,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 					return nil, errors.New("TDU sockets are not in configured port order")
 				}
 			}
-			options := quazal.Options{Role: quazal.Auth, PublicIP: c.PublicIP, SecurePort: sockets[1].LocalAddr().(*net.UDPAddr).AddrPort().Port(), ServerPID: 2, PrincipalKey: key, Store: store, Log: log, RegisteredURLScheme: "prudps",
+			options := rendezvous.Options{Role: rendezvous.Auth, PublicIP: c.PublicIP, SecurePort: sockets[1].LocalAddr().(*net.UDPAddr).AddrPort().Port(), ServerPID: 2, PrincipalKey: key, Store: store, Log: log, RegisteredURLScheme: "prudps",
 				AllowGuestGameRPC: func(request rmc.Request) bool { return request.Protocol == 104 && request.Method == 1 },
 				GameRegistered:    links.Registered, GameDisconnect: links.Disconnect,
 				GameConnectionURLs: links.ConnectionURLs, GameProbe: links.Probe, GameProbeInstructions: links.ProbeInstructions,
@@ -189,7 +191,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 					return ip[:], nil
 				},
 			}
-			endpoints, err := quazal.NewEndpoints(sockets[:2], options, [2]prudp.Options{
+			endpoints, err := rendezvous.NewEndpoints(sockets[:2], options, [2]prudp.Options{
 				{ChecksumSeed: 0xbe, Log: log, Observe: observe},
 				{ChecksumSeed: 0xbe, UserHandler: natprobe.Handle, UserChecksumSeed: 0, Log: log, Observe: observe},
 			})

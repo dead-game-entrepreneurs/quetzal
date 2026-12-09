@@ -10,22 +10,23 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 type communityFixture struct {
 	c          *community
-	store      *quazal.Store
-	a, b, d    quazal.Account
+	store      *accounts.Store
+	a, b, d    accounts.Account
 	pa, pb, pd prudp.Peer
 }
 
 func newCommunityFixture(t *testing.T) *communityFixture {
 	t.Helper()
 	dir := t.TempDir()
-	store, err := quazal.OpenStore(filepath.Join(dir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(dir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )

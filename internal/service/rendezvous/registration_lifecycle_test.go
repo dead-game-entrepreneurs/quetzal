@@ -1,4 +1,4 @@
-package quazal
+package rendezvous
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func TestFreshRegistrationRetiresOnlyTheSameNamedAccount(t *testing.T) {
@@ -84,9 +86,9 @@ func TestFreshRegistrationRetiresOnlyTheSameNamedAccount(t *testing.T) {
 func TestSingleRegistrationKeepsOtherAccountsAndGuests(t *testing.T) {
 	f := newFixture(t)
 	f.secure.options.SingleRegistration = true
-	for i, name := range []string{"First", "Second", guestName, guestName} {
+	for i, name := range []string{"First", "Second", accounts.GuestName, accounts.GuestName} {
 		key := kerberos.Key{byte(i + 1)}
-		if name == guestName {
+		if name == accounts.GuestName {
 			key = f.secure.guestKey
 		} else {
 			account, err := f.store.Create(name, key)

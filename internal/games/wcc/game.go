@@ -16,11 +16,13 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/game"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 const (
@@ -54,7 +56,7 @@ func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint
 	// The title's name entry allows spaces between characters ("Spaces are
 	// not allowed at the beginning or at the end of the player name. However,
 	// spaces are allowed inbetween characters." in DATA/SHELL.WAD).
-	store, err := quazal.OpenStoreWithNames(filepath.Join(stateDir, "accounts.json"), quazal.NamePolicy{InnerSpaces: true})
+	store, err := accounts.OpenWithNames(filepath.Join(stateDir, "accounts.json"), accounts.NamePolicy{InnerSpaces: true})
 	if err != nil {
 		return game.Definition{}, err
 	}
@@ -65,8 +67,8 @@ func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint
 		return ""
 	}
 	gatherings := newRegistry(log, name)
-	options := quazal.Options{Role: quazal.Auth, PublicIP: publicIP, SecurePort: securePort, ServerPID: 2,
-		PrincipalKey: key, Store: store, Log: log, SingleRegistration: true}
+	options := rendezvous.Options{Role: rendezvous.Auth, PublicIP: publicIP, SecurePort: securePort, ServerPID: 2,
+		PrincipalKey: key, Store: store, Tickets: rendezvous.NewTickets(), Log: log, SingleRegistration: true}
 	options.GameRegistered = gatherings.registered
 	options.GameDisconnect = gatherings.disconnect
 	options.GameProbe = gatherings.probeTargets
@@ -93,12 +95,12 @@ func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint
 		}
 		return reply, err
 	}
-	auth, err := quazal.New(options)
+	auth, err := rendezvous.New(options)
 	if err != nil {
 		return game.Definition{}, err
 	}
-	options.Role = quazal.Secure
-	secure, err := quazal.New(options)
+	options.Role = rendezvous.Secure
+	secure, err := rendezvous.New(options)
 	if err != nil {
 		return game.Definition{}, err
 	}

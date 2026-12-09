@@ -1,4 +1,4 @@
-package quazal
+package rendezvous
 
 import (
 	"bytes"
@@ -12,6 +12,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func TestRegisteredURLScheme(t *testing.T) {
@@ -31,7 +33,7 @@ func TestRegisteredURLScheme(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			guestKey := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
+			guestKey := kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID)
 			pid, ticket := startAuth(t, f, authPeer(1), "guest", guestKey)
 			peer := securePeer(2)
 			startSecure(t, f, peer, pid, ticket, 1)
@@ -48,7 +50,7 @@ func TestRegisteredURLScheme(t *testing.T) {
 			}
 			cid := r.U32()
 			url := r.String(512)
-			want := fmt.Sprintf("%s:/address=127.0.0.1;port=45001;stream=3;sid=1;PID=%d;CID=%d;type=2", test.want, GuestPID, cid)
+			want := fmt.Sprintf("%s:/address=127.0.0.1;port=45001;stream=3;sid=1;PID=%d;CID=%d;type=2", test.want, accounts.GuestPID, cid)
 			if cid == 0 || url != want || !r.Done() {
 				t.Fatalf("registration StationURL %q, want %q", url, want)
 			}
@@ -77,7 +79,7 @@ func TestGuestGameRPCOptInIsPerOperationAndRequiresRegistration(t *testing.T) {
 	}
 	options.GameRPC = func(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 		calls++
-		if peer != securePeer(2) || pid != GuestPID || request.Protocol != 76 || request.Method != 4 {
+		if peer != securePeer(2) || pid != accounts.GuestPID || request.Protocol != 76 || request.Method != 4 {
 			t.Fatal("unexpected guest callback identity or operation")
 		}
 		if len(request.Args) != 0 {
@@ -90,7 +92,7 @@ func TestGuestGameRPCOptInIsPerOperationAndRequiresRegistration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	guestKey := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
+	guestKey := kerberos.PasswordKey([]byte(guestPassword), accounts.GuestPID)
 	pid, ticket := startAuth(t, f, authPeer(1), "guest", guestKey)
 	startSecure(t, f, securePeer(2), pid, ticket, 1)
 	if rpc(t, f.secure, securePeer(2), 76, 4, 3, nil).Success || calls != 0 || policyCalls != 0 {

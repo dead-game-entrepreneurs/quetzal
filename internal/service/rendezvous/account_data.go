@@ -1,26 +1,14 @@
-package quazal
+package rendezvous
 
 import (
-	"bytes"
 	"errors"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
-
-const MaxAccountData = 16 * 1024
-
-func cloneData(data *ddl.AnyData) *ddl.AnyData {
-	if data == nil {
-		return nil
-	}
-	return &ddl.AnyData{Type: data.Type, Payload: bytes.Clone(data.Payload)}
-}
-
-func validData(data *ddl.AnyData) bool {
-	return data != nil && len(data.Type) > 0 && len(data.Type) <= 128 && !bytes.ContainsRune([]byte(data.Type), 0) && len(data.Payload) <= MaxAccountData
-}
 
 func (s *Service) setStatus(peer prudp.Peer, state *peerState, args []byte) ([]byte, error) {
 	if !state.proof || !state.registered {
@@ -47,9 +35,9 @@ func (s *Service) updateAccountData(state *peerState, args []byte) ([]byte, erro
 		return nil, errors.New("account data schema is unavailable")
 	}
 	r := ddl.NewReader(args)
-	public := ddl.AnyData{Type: r.String(128), Payload: r.Buffer(MaxAccountData)}
-	private := ddl.AnyData{Type: r.String(128), Payload: r.Buffer(MaxAccountData)}
-	if !r.Done() || !validData(&public) || !validData(&private) {
+	public := ddl.AnyData{Type: r.String(128), Payload: r.Buffer(accounts.MaxData)}
+	private := ddl.AnyData{Type: r.String(128), Payload: r.Buffer(accounts.MaxData)}
+	if !r.Done() || !accounts.ValidData(&public) || !accounts.ValidData(&private) {
 		return nil, ddl.ErrMalformed
 	}
 	if err := s.options.ValidateAccountData(public, private); err != nil {
@@ -79,9 +67,9 @@ func (s *Service) signupWithData(state *peerState, args []byte) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
-	public := ddl.AnyData{Type: r.String(128), Payload: r.Buffer(MaxAccountData)}
-	private := ddl.AnyData{Type: r.String(128), Payload: r.Buffer(MaxAccountData)}
-	if !r.Done() || !validData(&public) || !validData(&private) {
+	public := ddl.AnyData{Type: r.String(128), Payload: r.Buffer(accounts.MaxData)}
+	private := ddl.AnyData{Type: r.String(128), Payload: r.Buffer(accounts.MaxData)}
+	if !r.Done() || !accounts.ValidData(&public) || !accounts.ValidData(&private) {
 		return nil, ddl.ErrMalformed
 	}
 	if err := s.options.ValidateAccountData(public, private); err != nil {

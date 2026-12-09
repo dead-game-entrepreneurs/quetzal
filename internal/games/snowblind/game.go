@@ -12,11 +12,14 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/game"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/ranking"
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
-var rankingSpec = quazal.RankingSpec{Description: "BO3Stats", Name: "BO3Stats"}
+var rankingSpec = ranking.Spec{Description: "BO3Stats", Name: "BO3Stats"}
 
 func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, error) {
 	if err := c.Validate(); err != nil {
@@ -25,11 +28,11 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if key == (kerberos.Key{}) {
 		return game.Definition{}, errors.New("Snowblind principal key must not be zero")
 	}
-	store, err := quazal.OpenStore(filepath.Join(c.StateDir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(c.StateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, err
 	}
-	ranking, err := quazal.OpenRanking(filepath.Join(c.StateDir, "ranking.json"), rankingSpec)
+	rankings, err := ranking.Open(filepath.Join(c.StateDir, "ranking.json"), rankingSpec)
 	if err != nil {
 		return game.Definition{}, err
 	}
@@ -86,10 +89,10 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 		HTTPPaths: []string{"/psb1a/"}, HTTP: handler, Mode: "backend_experimental",
 		Auxiliary: auxiliary, ReservedUDP: reserved,
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
-			title := &startup{ranking: ranking, sessions: lobbies, accounts: store, clans: clans, friends: friends, stats: stats}
-			options := quazal.Options{
+			title := &startup{ranking: rankings, sessions: lobbies, accounts: store, clans: clans, friends: friends, stats: stats}
+			options := rendezvous.Options{
 				PublicIP: c.PublicIP, ServerPID: 2, PrincipalKey: key, Store: store, Log: log,
-				ValidateAccountData: quazal.ValidateEidosAccountData, GameRPC: title.handle,
+				ValidateAccountData: accounts.ValidateEidos, GameRPC: title.handle,
 				GameRegistered: lobbies.registered, GameDisconnect: lobbies.disconnect,
 				GameProbe: lobbies.probe, GameConnectionURLs: lobbies.connectionURLs,
 			}
@@ -100,7 +103,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 				ImplicitPayloadSize: true, ChecksumSeed: 0x02, Log: log, Observe: observe,
 				PlainPayload: c.PayloadMode == "plain", RawPayload: c.PayloadMode == "raw",
 			}
-			endpoints, err := quazal.NewEndpoints(sockets, options, [2]prudp.Options{transport, transport})
+			endpoints, err := rendezvous.NewEndpoints(sockets, options, [2]prudp.Options{transport, transport})
 			if err != nil {
 				return nil, err
 			}

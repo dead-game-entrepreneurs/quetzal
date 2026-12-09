@@ -11,7 +11,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/app"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func testTenantsConfig(t *testing.T) app.Config {
@@ -42,7 +43,7 @@ func TestBothAdaptersKeepLegacyAccountsAndIsolateTenantKeys(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(cfg.StateDir, "principal.key"), legacyKey, 0600); err != nil {
 		t.Fatal(err)
 	}
-	legacy, err := quazal.OpenStore(filepath.Join(cfg.StateDir, "accounts.json"))
+	legacy, err := accounts.Open(filepath.Join(cfg.StateDir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestBothAdaptersKeepLegacyAccountsAndIsolateTenantKeys(t *testing.T) {
 	if err != nil || bytes.Equal(peerKey, tduKey) {
 		t.Fatal("public peer key reused private key", err)
 	}
-	tduStore, err := quazal.OpenStore(filepath.Join(tduDir, "accounts.json"))
+	tduStore, err := accounts.Open(filepath.Join(tduDir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ func TestBothAdaptersKeepLegacyAccountsAndIsolateTenantKeys(t *testing.T) {
 	if created.PID != old.PID || created.InitialKey == old.InitialKey {
 		t.Fatal("tenant account namespaces are not independent")
 	}
-	again, err := quazal.OpenStore(filepath.Join(cfg.StateDir, "accounts.json"))
+	again, err := accounts.Open(filepath.Join(cfg.StateDir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestAllThreeAdaptersIsolateCommandosStateAndPorts(t *testing.T) {
 			t.Fatal("tenant keys not isolated", err)
 		}
 		seenKeys[string(key)] = true
-		store, err := quazal.OpenStore(filepath.Join(dir, "accounts.json"))
+		store, err := accounts.Open(filepath.Join(dir, "accounts.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

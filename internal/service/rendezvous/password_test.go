@@ -1,16 +1,17 @@
-package quazal
+package rendezvous
 
 import (
 	"bytes"
 	"context"
 	"encoding/hex"
-	"path/filepath"
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func TestTitleSignupPrincipalAndParameterStayScoped(t *testing.T) {
@@ -30,7 +31,7 @@ func TestTitleSignupPrincipalAndParameterStayScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 	policy.Name = "mutated" // Constructor must own a copy of the policy.
-	pid, ticket := startAuth(t, f, authPeer(1), principal, kerberos.PasswordKey([]byte(principal), GuestPID))
+	pid, ticket := startAuth(t, f, authPeer(1), principal, kerberos.PasswordKey([]byte(principal), accounts.GuestPID))
 	startSecure(t, f, securePeer(2), pid, ticket, 1)
 	registerPeer(t, f, securePeer(2))
 	initial := kerberos.InitialKey([]byte("synthetic password"))
@@ -120,7 +121,7 @@ func TestPasswordChangePersistsAndRevokesTicketsAndCachedProofs(t *testing.T) {
 	if _, err = f.secure.Connect(context.Background(), securePeer(4), connect); err == nil {
 		t.Fatal("old ticket still accepted")
 	}
-	reloaded, err := OpenStore(f.path)
+	reloaded, err := accounts.Open(f.path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func TestFailedPasswordPersistencePreservesOldProof(t *testing.T) {
 	pid, ticket := startAuth(t, f, authPeer(1), account.Name, kerberos.ExtendInitial(initial, account.PID))
 	startSecure(t, f, securePeer(2), pid, ticket, 1)
 	registerPeer(t, f, securePeer(2))
-	f.store.path = filepath.Join(t.TempDir(), "missing", "accounts.json")
+	readOnlyStore(t, f)
 	next := kerberos.InitialKey([]byte("different synthetic password"))
 	if rpc(t, f.secure, securePeer(2), 25, 4, 11, arguments(func(w *ddl.Writer) { w.String(hex.EncodeToString(next[:])) })).Success {
 		t.Fatal("failed persistence reported success")

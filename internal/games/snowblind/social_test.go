@@ -5,10 +5,11 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 func TestEmptySocialQueriesHaveCompleteNativeReplies(t *testing.T) {
@@ -27,7 +28,7 @@ func TestEmptySocialQueriesHaveCompleteNativeReplies(t *testing.T) {
 		if err != nil || !bytes.Equal(got, test.want) {
 			t.Fatalf("%d/%d: %x %v", test.p, test.m, got, err)
 		}
-		if _, err = s.handle(prudp.Peer{}, quazal.GuestPID, request); err == nil {
+		if _, err = s.handle(prudp.Peer{}, accounts.GuestPID, request); err == nil {
 			t.Fatal("guest social read")
 		}
 		request.Args = append(append([]byte{}, test.args...), 0)
@@ -69,7 +70,7 @@ func TestNoClanDescriptionIncludesEveryNativeOutput(t *testing.T) {
 	if _, err := socialQuery(request); err == nil {
 		t.Fatal("trailing clan arguments")
 	}
-	if _, err := (&startup{}).handle(prudp.Peer{}, quazal.GuestPID, rmc.Request{Protocol: 102, Method: 2}); err == nil {
+	if _, err := (&startup{}).handle(prudp.Peer{}, accounts.GuestPID, rmc.Request{Protocol: 102, Method: 2}); err == nil {
 		t.Fatal("guest clan description")
 	}
 }

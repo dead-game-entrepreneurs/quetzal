@@ -198,7 +198,7 @@ func TestClanInvitationStateRejectsInvalidReferences(t *testing.T) {
 		{Version: 1, Clans: []clanRecord{}, Invitations: []clanInvitation{{Clan: "TAG", From: a, To: b}}},
 		{Version: 1, Clans: []clanRecord{}, Declined: []uint32{999999}},
 	} {
-		if err := saveState(path, ".clans-*", disk, maxClanStateBytes); err != nil {
+		if err := saveState(path, disk, maxClanStateBytes); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := openClans(path, s.accounts); err == nil {

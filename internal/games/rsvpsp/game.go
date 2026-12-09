@@ -17,9 +17,11 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/game"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 const (
@@ -45,12 +47,12 @@ func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerb
 }
 
 func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key) (game.Definition, error) {
-	store, err := quazal.OpenStore(filepath.Join(stateDir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(stateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, err
 	}
-	options := quazal.Options{Role: quazal.Auth, PublicIP: publicIP, SecurePort: securePort, ServerPID: 2,
-		PrincipalKey: key, Store: store, Log: log, SingleRegistration: true,
+	options := rendezvous.Options{Role: rendezvous.Auth, PublicIP: publicIP, SecurePort: securePort, ServerPID: 2,
+		PrincipalKey: key, Store: store, Tickets: rendezvous.NewTickets(), Log: log, SingleRegistration: true,
 		ValidateAccountData: ValidateAccountData}
 	hosted := newGames(log, func(pid uint32) string {
 		if account, ok := store.LookupPID(pid); ok {
@@ -112,12 +114,12 @@ func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint
 			"bytes", len(request.Args))
 		return nil, errUnsupported
 	}
-	auth, err := quazal.New(options)
+	auth, err := rendezvous.New(options)
 	if err != nil {
 		return game.Definition{}, err
 	}
-	options.Role = quazal.Secure
-	secure, err := quazal.New(options)
+	options.Role = rendezvous.Secure
+	secure, err := rendezvous.New(options)
 	if err != nil {
 		return game.Definition{}, err
 	}

@@ -4,14 +4,14 @@ import (
 	"math"
 	"sort"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 // The native menu uses six values. Rank is ordinal; the unrecovered historical
 // overall-score formula is not replaced with another game's skill formula.
-func statsQuery(accounts *quazal.Store, args []byte, clans *clanStore) ([]byte, error) {
+func statsQuery(accounts *accounts.Store, args []byte, clans *clanStore) ([]byte, error) {
 	return (&startup{accounts: accounts, clans: clans}).queryStats(0, args)
 }
 func (s *startup) queryStats(pid uint32, args []byte) ([]byte, error) {

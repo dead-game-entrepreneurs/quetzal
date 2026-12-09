@@ -4,25 +4,25 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service/ranking"
 )
 
-var rankingSpec = quazal.RankingSpec{Description: "Nonladder", Name: "NonladderRanking"}
+var rankingSpec = ranking.Spec{Description: "Nonladder", Name: "NonladderRanking"}
 
-type rankingStore struct{ *quazal.RankingStore }
+type rankingStore struct{ *ranking.Store }
 
 func openRanking(path string) (*rankingStore, error) {
-	store, err := quazal.OpenRanking(path, rankingSpec)
+	store, err := ranking.Open(path, rankingSpec)
 	return &rankingStore{store}, err
 }
 func (s *rankingStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
-	return s.RankingStore.Handle(pid, request)
+	return s.Store.Handle(pid, request)
 }
 func validateRanking(data ddl.AnyData, creating bool) error {
-	return quazal.ValidateRanking(data, creating, rankingSpec)
+	return ranking.Validate(data, creating, rankingSpec)
 }
 
 // Small bounded SDK reader/writer for this title's verified bootstrap records.

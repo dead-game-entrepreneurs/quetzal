@@ -14,10 +14,11 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 // Synthetic UDP client: validates adapter wiring, not retail transport selection.
@@ -153,7 +154,7 @@ func TestBootstrapLoginOverUDP(t *testing.T) {
 					t.Fatal("login rejected", err)
 				}
 				r := ddl.NewReader(response.Payload)
-				if r.U32() != rmc.Success || r.U32() != quazal.GuestPID {
+				if r.U32() != rmc.Success || r.U32() != accounts.GuestPID {
 					t.Fatal("wrong signup identity")
 				}
 				return

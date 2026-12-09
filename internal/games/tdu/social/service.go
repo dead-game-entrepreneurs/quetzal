@@ -7,9 +7,9 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 )
 
 var (
@@ -22,7 +22,7 @@ var (
 const MaxFriends = 128
 
 type Accounts interface {
-	LookupPID(uint32) (quazal.Account, bool)
+	LookupPID(uint32) (accounts.Account, bool)
 }
 
 // Query preserves both native request selectors. Their full filtering meanings
@@ -67,7 +67,7 @@ func (s *Service) Handle(pid uint32, q rmc.Request) ([]byte, error) {
 	if len(q.Args) != 2 || q.Args[1] > 1 {
 		return nil, ErrRequest
 	}
-	if pid == 0 || pid == quazal.GuestPID {
+	if pid == 0 || pid == accounts.GuestPID {
 		return nil, ErrAccount
 	}
 	caller, ok := s.accounts.LookupPID(pid)
@@ -85,7 +85,7 @@ func (s *Service) Handle(pid uint32, q rmc.Request) ([]byte, error) {
 	seen := make(map[uint32]bool, len(rows))
 	for _, row := range rows {
 		account, ok := s.accounts.LookupPID(row.PID)
-		if !ok || account.PID != row.PID || row.PID == 0 || row.PID == pid || row.PID == quazal.GuestPID || seen[row.PID] || len(account.Name) == 0 || !validText(account.Name, 15) || !validText(row.Status, 255) {
+		if !ok || account.PID != row.PID || row.PID == 0 || row.PID == pid || row.PID == accounts.GuestPID || seen[row.PID] || len(account.Name) == 0 || !validText(account.Name, 15) || !validText(row.Status, 255) {
 			return nil, ErrRoster
 		}
 		seen[row.PID] = true
