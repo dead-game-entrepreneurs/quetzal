@@ -8,13 +8,41 @@ mounted writable. Its owner must match `QUETZAL_UID` and `QUETZAL_GID`.
 ## State and upgrades
 
 Stop the service before backing up `data/state/`. Preserve every file together,
-including every tenant's keys and account files. 25 to Life retains
-`principal.key`, accounts, ranking and community records at the state root.
-TDU uses separate `principal.key`, `accounts.json` and `p2p.key` under
-`tenants/tdu/`, plus versioned `title-data.json` for challenge files and reported
-statistics. Enabling TDU never moves 25 to Life files. Never start
-two instances against one state directory. An exclusive lock enforces ownership
-for each tenant state location.
+including every tenant's keys. The shared `accounts.json` (every title's
+players) and 25 to Life's `principal.key`, ranking and community records live
+at the state root. Other titles keep their own `principal.key` and data under
+`tenants/<key>/`; TDU also has `p2p.key` and `title-data.json`. Never start
+two instances against one state directory. Exclusive locks on the state root
+and on each tenant directory enforce that.
+
+### Upgrading to shared accounts
+
+The first start of a release with shared accounts merges every title's
+`tenants/<key>/accounts.json` into the root `accounts.json` and re-keys that
+title's saved data to the shared PIDs; see
+[accounts](services/accounts.md#merging-title-accounts). Before upgrading:
+
+1. Stop Quetzal and back up the whole `data/state/` directory.
+2. Start the new release and read the log: `tenant accounts merged into shared
+   store` per title, and `account merged under another title's password` for
+   each player who must now sign in with another title's password.
+   Each merged title's `tenants/<key>/account-merge.json` lists every moved
+   account (old and new name and PID, and `"other_password": true` where the
+   password changed) for telling players.
+3. If startup stops with `account merge`, read the error:
+   - Before `tenants/<key>/pre-global-accounts/` exists (for example, the
+     disk filled while copying it), nothing was changed: the originals are
+     still the live files. Fix the cause, such as freeing disk space, and
+     start again.
+   - Once it exists, the title's live files may already be partly re-keyed
+     (Snowblind, for example, writes its ranking before its clans), and the
+     shared store may hold some of its accounts. Every retry reads only the
+     backup and reaches the same accounts and PIDs. Fix the reported data in
+     that backup copy, not in the live file, and start again.
+
+The account file is written in format version 3. Older releases refuse it, so
+rolling back means restoring the stopped-state backup, not just the image.
+Keep `pre-global-accounts/` until the merged state is confirmed.
 Restoring an older binary against newer state formats has not been validated;
 keep a matching image and stopped-state backup for rollback.
 

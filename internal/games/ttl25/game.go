@@ -26,17 +26,18 @@ var Ports = []int{30120, 30121, 10100, 10105, 10110}
 // ChecksumSeed is the backend transport checksum seed.
 const ChecksumSeed = 0xff
 
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, connectivity ...RelayConfig) (game.Definition, error) {
-	return DefinitionOn(log, publicIP, stateDir, key, Ports, connectivity...)
+// A nil store opens stateDir/accounts.json.
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store, connectivity ...RelayConfig) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, stateDir, key, shared, Ports, connectivity...)
 }
 
 // DefinitionOn is Definition on other ports, in Ports order (0 binds an
 // ephemeral port, as tests do).
-func DefinitionOn(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, ports []int, connectivity ...RelayConfig) (game.Definition, error) {
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store, ports []int, connectivity ...RelayConfig) (game.Definition, error) {
 	if len(ports) != len(Ports) {
 		return game.Definition{}, fmt.Errorf("25 to Life needs %d ports", len(Ports))
 	}
-	store, err := accounts.Open(filepath.Join(stateDir, "accounts.json"))
+	store, err := title.Accounts(shared, stateDir, "25tolife", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}

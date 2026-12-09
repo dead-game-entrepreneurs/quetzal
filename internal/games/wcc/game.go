@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"path/filepath"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
@@ -34,17 +33,19 @@ const (
 )
 
 // Definition returns the retail-port tenant.
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key) (game.Definition, error) {
-	return DefinitionOn(log, publicIP, AuthPort, SecurePort, stateDir, key)
+// A nil store opens stateDir/accounts.json.
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, AuthPort, SecurePort, stateDir, key, shared)
 }
 
 // DefinitionOn is Definition on other auth and secure ports (0 binds an
 // ephemeral port, as tests do).
-func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key) (game.Definition, error) {
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+	names := accounts.NamePolicy{InnerSpaces: true}
 	// The title's name entry allows spaces between characters ("Spaces are
 	// not allowed at the beginning or at the end of the player name. However,
 	// spaces are allowed inbetween characters." in DATA/SHELL.WAD).
-	store, err := accounts.OpenWithNames(filepath.Join(stateDir, "accounts.json"), accounts.NamePolicy{InnerSpaces: true})
+	store, err := title.Accounts(shared, stateDir, "wcc", names)
 	if err != nil {
 		return game.Definition{}, err
 	}
@@ -80,7 +81,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort ui
 			// the plain raw/LZO wrapper (compression flag 0x00656c40 defaults on).
 			// A WCC session dropped a player with "reliable retries exhausted"
 			// under the default retry budget, hence the retail-sized one.
-			return title.Endpoints(sockets, observe, title.Services{Name: "wcc", PublicIP: publicIP, Key: key, Accounts: store, Log: log,
+			return title.Endpoints(sockets, observe, title.Services{Name: "wcc", PublicIP: publicIP, Key: key, Accounts: store, Names: names, Log: log,
 				Transport: title.Same(title.Retail(ChecksumSeed)), Rendezvous: hooks, Router: router})
 		}}, nil
 }

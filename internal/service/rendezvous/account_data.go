@@ -43,7 +43,7 @@ func (s *Service) updateAccountData(state *peerState, args []byte) ([]byte, erro
 	if err := s.options.ValidateAccountData(public, private); err != nil {
 		return nil, err
 	}
-	if err := s.options.Store.UpdateData(state.pid, public, private); err != nil {
+	if err := s.options.Store.UpdateData(s.options.Title, state.pid, public, private); err != nil {
 		return nil, err
 	}
 	w := &ddl.Writer{}
@@ -75,7 +75,7 @@ func (s *Service) signupWithData(state *peerState, args []byte) ([]byte, error) 
 	if err := s.options.ValidateAccountData(public, private); err != nil {
 		return nil, err
 	}
-	if _, err := s.options.Store.CreateWithData(name, initial, contact, public, private); err != nil {
+	if _, err := s.options.Store.CreateWithData(s.options.Title, name, initial, contact, public, private); err != nil {
 		return nil, err
 	}
 	return nil, nil

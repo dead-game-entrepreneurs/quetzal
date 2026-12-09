@@ -9,6 +9,7 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/peerrelay"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 // Config is the configuration of a title whose bind, ports, payload wrapper
@@ -24,6 +25,8 @@ type Config struct {
 	PayloadMode                   string
 	RelayMode                     string
 	RelayFirstPort, RelayLastPort uint16
+	// Accounts is the shared account store; nil opens StateDir/accounts.json.
+	Accounts *accounts.Store
 }
 
 // Load applies QUETZAL_<Env>_BIND, _PUBLIC_IP, _AUTH_PORT, _SECURE_PORT,

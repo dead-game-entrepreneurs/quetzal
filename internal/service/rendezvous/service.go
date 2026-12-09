@@ -42,6 +42,12 @@ type Options struct {
 	ServerPID    uint32
 	PrincipalKey kerberos.Key
 	Store        *accounts.Store
+	// Title keys this title's profile records in the shared store; empty
+	// means accounts.LegacyTitle.
+	Title string
+	// Names is the title's account-name rule, checked at login and signup.
+	// The shared store accepts the union of every title's rule.
+	Names accounts.NamePolicy
 	// Tickets is shared by the tenant's auth and secure roles (NewTickets).
 	Tickets             *Tickets
 	Log                 *slog.Logger
@@ -117,6 +123,7 @@ type peerState struct {
 	credentialVersion        uint64
 }
 type issuedTicket struct {
+	title             string
 	pid, destination  uint32
 	guest             bool
 	digest            [32]byte
@@ -182,6 +189,9 @@ func New(options Options) (*Service, error) {
 	if options.Tickets == nil {
 		return nil, errors.New("quazal: shared ticket book required")
 	}
+	if options.Title == "" {
+		options.Title = accounts.LegacyTitle
+	}
 	if err := options.Store.ReservePID(options.ServerPID); err != nil {
 		return nil, err
 	}
@@ -200,7 +210,9 @@ func New(options Options) (*Service, error) {
 	if options.TicketTTL < 0 || options.TicketTTL > 24*time.Hour {
 		return nil, errors.New("quazal: ticket lifetime must be positive and at most 24 hours")
 	}
-	return &Service{options: options, peers: make(map[peerID]*peerState), guestKey: kerberos.PasswordKey([]byte(policy.Password), accounts.GuestPID)}, nil
+	s := &Service{options: options, peers: make(map[peerID]*peerState), guestKey: kerberos.PasswordKey([]byte(policy.Password), accounts.GuestPID)}
+	options.Tickets.join(s)
+	return s, nil
 }
 
 func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (prudp.ConnectResult, error) {
@@ -396,7 +408,7 @@ func (s *Service) login(state *peerState, args []byte) ([]byte, error) {
 		return nil, ddl.ErrMalformed
 	}
 	guest := strings.EqualFold(name, s.options.Signup.Name)
-	_, err := s.options.Store.Canonical(name)
+	_, err := s.options.Names.Canonical(name)
 	if !guest && err != nil {
 		return nil, accounts.ErrAccountName
 	}
@@ -457,7 +469,13 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 		clientKey = kerberos.ExtendInitial(account.InitialKey, account.PID)
 	}
 	s.purgeTicketsLocked(s.options.Now())
-	if len(book.issued) >= 65536 {
+	held := 0
+	for _, issued := range book.issued {
+		if issued.title == s.options.Title {
+			held++
+		}
+	}
+	if held >= perTitleTickets {
 		return nil, errors.New("ticket capacity reached")
 	}
 	var sessionKey kerberos.Key
@@ -482,7 +500,7 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	book.issued[sessionKey] = &issuedTicket{pid: source, destination: destination, guest: state.guest, digest: sha256.Sum256(envelope.Ticket), expires: s.options.Now().Add(s.options.TicketTTL), nonces: make(map[uint32]peerID), credentialVersion: book.versions[source]}
+	book.issued[sessionKey] = &issuedTicket{title: s.options.Title, pid: source, destination: destination, guest: state.guest, digest: sha256.Sum256(envelope.Ticket), expires: s.options.Now().Add(s.options.TicketTTL), nonces: make(map[uint32]peerID), credentialVersion: book.versions[source]}
 	w := &ddl.Writer{}
 	w.U32(rmc.Success)
 	w.Buffer(sealed)
@@ -588,6 +606,9 @@ func (s *Service) signupFields(r *ddl.Reader) (string, kerberos.Key, string, err
 	raw, err := hex.DecodeString(text)
 	if err != nil || len(raw) != 16 {
 		return "", initial, "", errors.New("invalid initial hash")
+	}
+	if _, err := s.options.Names.Canonical(name); err != nil {
+		return "", initial, "", accounts.ErrAccountName
 	}
 	copy(initial[:], raw)
 	return name, initial, contact, nil

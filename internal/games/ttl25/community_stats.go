@@ -10,6 +10,7 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
@@ -361,12 +362,12 @@ func (c *community) accountInfo(pid uint32, args []byte) ([]byte, error) {
 	privateBody := append([]byte{0}, ddl.AppendString(nil, "")...)
 	privateBody = append(privateBody, make([]byte, 8)...)
 	private := append(ddl.AppendU32(nil, uint32(len(privateBody))), privateBody...)
-	if account.PublicData != nil && account.PrivateData != nil {
-		if err := ValidateAccountData(*account.PublicData, *account.PrivateData); err != nil {
+	if records, ok := account.Records(accounts.LegacyTitle); ok {
+		if err := ValidateAccountData(records.Public, records.Private); err != nil {
 			return nil, err
 		}
-		public = account.PublicData.Payload
-		private = account.PrivateData.Payload
+		public = records.Public.Payload
+		private = records.Private.Payload
 	}
 	b := append([]byte(nil), private...)
 	b = append(b, public...)

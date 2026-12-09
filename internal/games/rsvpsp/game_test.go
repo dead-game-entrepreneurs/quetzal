@@ -275,7 +275,7 @@ func startWithLog(t *testing.T, log *slog.Logger) adapter {
 		t.Fatal(err)
 	}
 	state := t.TempDir()
-	def, err := DefinitionOn(log, netip.MustParseAddr("127.0.0.1"), authPort, securePort, state, key)
+	def, err := DefinitionOn(log, netip.MustParseAddr("127.0.0.1"), authPort, securePort, state, key, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,8 +422,8 @@ func TestSignupWithProfileThenLoginOverUDP(t *testing.T) {
 		t.Fatal(err)
 	}
 	account, ok := store.Lookup("Keller")
-	if !ok || account.Contact != "player@example.test" || account.PublicData == nil || account.PublicData.Type != publicType ||
-		!bytes.Equal(account.PublicData.Payload, publicRecord()) || !bytes.Equal(account.PrivateData.Payload, privateRecord()) {
+	if !ok || account.Contact != "player@example.test" || account.Data["rsvpsp"].Public.Type == "" || account.Data["rsvpsp"].Public.Type != publicType ||
+		!bytes.Equal(account.Data["rsvpsp"].Public.Payload, publicRecord()) || !bytes.Equal(account.Data["rsvpsp"].Private.Payload, privateRecord()) {
 		t.Fatalf("stored account %+v", account)
 	}
 

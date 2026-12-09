@@ -21,6 +21,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"path/filepath"
 	"time"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
@@ -56,10 +57,13 @@ func Payload(seed byte, mode string) prudp.Options {
 // Services is what one title composes on the Rendez-Vous core.
 type Services struct {
 	// Name labels the title in refusal logs ("<name> unsupported rpc").
-	Name      string
-	PublicIP  netip.Addr
-	Key       kerberos.Key
+	Name     string
+	PublicIP netip.Addr
+	Key      kerberos.Key
+	// Accounts is the shared store (accounts.OpenGlobal); Names is this
+	// title's name rule within it.
 	Accounts  *accounts.Store
+	Names     accounts.NamePolicy
 	Log       *slog.Logger
 	Transport Transport
 	// Rendezvous carries the title's core policy and hooks. Endpoints fills in
@@ -80,9 +84,11 @@ func Endpoints(sockets []*net.UDPConn, observe game.Observe, s Services) ([]game
 	options.ServerPID = 2
 	options.PrincipalKey = s.Key
 	options.Store = s.Accounts
+	options.Title = s.Name
+	options.Names = s.Names
 	options.Log = s.Log
 	if options.Tickets == nil {
-		options.Tickets = rendezvous.NewTickets()
+		options.Tickets = rendezvous.TicketsFor(s.Accounts)
 	}
 	if s.Router != nil {
 		options.GameRPC = s.Router.Serve
@@ -120,4 +126,14 @@ func CheckSockets(sockets []*net.UDPConn, ports ...uint16) error {
 		}
 	}
 	return nil
+}
+
+// Accounts returns the shared store when the app supplies one, or opens the
+// title's own accounts.json in dir (standalone use and tests).
+func Accounts(shared *accounts.Store, dir, key string, names accounts.NamePolicy) (*accounts.Store, error) {
+	if shared != nil {
+		return shared, nil
+	}
+	// A standalone title's own file: its version 1 and 2 records are its own.
+	return accounts.OpenTitleFile(filepath.Join(dir, "accounts.json"), names, key)
 }

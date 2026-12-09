@@ -26,7 +26,7 @@ func TestContactUpdateRequiresOwnProofAndCommitsBeforeSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	public, private := ddl.AnyData{Type: "Public", Payload: []byte{1}}, ddl.AnyData{Type: "Private", Payload: []byte{2}}
-	if err := f.store.UpdateData(a.PID, public, private); err != nil {
+	if err := f.store.UpdateData(accounts.LegacyTitle, a.PID, public, private); err != nil {
 		t.Fatal(err)
 	}
 	pid, ticket := startAuth(t, f, authPeer(1), a.Name, kerberos.ExtendInitial(initial, a.PID))
@@ -46,7 +46,7 @@ func TestContactUpdateRequiresOwnProofAndCommitsBeforeSuccess(t *testing.T) {
 	}
 	after, _ := loaded.Lookup(a.Name)
 	untouched, _ := loaded.Lookup(other.Name)
-	if after.Contact != "after@example.test" || after.PID != a.PID || after.InitialKey != initial || !bytes.Equal(after.PublicData.Payload, public.Payload) || !bytes.Equal(after.PrivateData.Payload, private.Payload) || untouched.Contact != other.Contact {
+	if after.Contact != "after@example.test" || after.PID != a.PID || after.InitialKey != initial || !bytes.Equal(after.Data[accounts.LegacyTitle].Public.Payload, public.Payload) || !bytes.Equal(after.Data[accounts.LegacyTitle].Private.Payload, private.Payload) || untouched.Contact != other.Contact {
 		t.Fatal("contact update changed another account field or did not persist")
 	}
 	for i, bad := range [][]byte{append(bytes.Clone(args), 0), {20, 0, 'x'}, arguments(func(w *ddl.Writer) { w.String(strings.Repeat("x", 256)) })} {
@@ -123,16 +123,16 @@ func TestProfileUpdateBindsProofAndPersistsExactly(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, ok := loaded.Lookup(a.Name)
-	if !ok || after.PID != a.PID || after.InitialKey != initial || after.PublicData.Type != "PublicFixture" || !bytes.Equal(after.PublicData.Payload, public) || !bytes.Equal(after.PrivateData.Payload, private) {
+	if !ok || after.PID != a.PID || after.InitialKey != initial || after.Data[accounts.LegacyTitle].Public.Type != "PublicFixture" || !bytes.Equal(after.Data[accounts.LegacyTitle].Public.Payload, public) || !bytes.Equal(after.Data[accounts.LegacyTitle].Private.Payload, private) {
 		t.Fatal("profile or identity changed on disk")
 	}
 	other, _ := loaded.Lookup("PlayerTwo")
-	if other.PublicData != nil || other.PrivateData != nil {
+	if len(other.Data) != 0 {
 		t.Fatal("another account modified")
 	}
-	after.PublicData.Payload[0] = 255
+	after.Data[accounts.LegacyTitle].Public.Payload[0] = 255
 	immutable, _ := loaded.Lookup(a.Name)
-	if immutable.PublicData.Payload[0] != 4 {
+	if immutable.Data[accounts.LegacyTitle].Public.Payload[0] != 4 {
 		t.Fatal("lookup exposed mutable profile storage")
 	}
 	if rpc(t, f.secure, securePeer(2), 25, 13, 22, append(args, 0)).Success {
@@ -184,7 +184,7 @@ func TestSignupWithDataNeedsSchemaAndStoresRecordsAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, ok := loaded.Lookup("ProfileOne")
-	if !ok || a.InitialKey != initial || a.Contact != "one@example.test" || a.PublicData == nil || !bytes.Equal(a.PublicData.Payload, public) || a.PrivateData.Type != "PrivateFixture" || !bytes.Equal(a.PrivateData.Payload, private) {
+	if !ok || a.InitialKey != initial || a.Contact != "one@example.test" || a.Data[accounts.LegacyTitle].Public.Type == "" || !bytes.Equal(a.Data[accounts.LegacyTitle].Public.Payload, public) || a.Data[accounts.LegacyTitle].Private.Type != "PrivateFixture" || !bytes.Equal(a.Data[accounts.LegacyTitle].Private.Payload, private) {
 		t.Fatalf("stored account %+v", a)
 	}
 	if rpc(t, f.secure, securePeer(2), 25, 21, 22, args).Success {

@@ -9,11 +9,14 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
 	"sync"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
@@ -147,4 +150,28 @@ func (s *Store) Contains(id uint32) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return id == 1 && s.record != nil
+}
+
+// Remap re-keys a pre-global ranking file (src): the record's creator PID
+// (payload bytes 8..11) becomes the shared PID. A missing src writes nothing.
+func Remap(src, dst string, spec Spec, m accounts.Remap) error {
+	if _, err := os.Lstat(src); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	old, err := Open(src, spec)
+	if err != nil {
+		return err
+	}
+	if old.record == nil {
+		return nil
+	}
+	record := ddl.AnyData{Type: old.record.Type, Payload: bytes.Clone(old.record.Payload)}
+	if creator := binary.LittleEndian.Uint32(record.Payload[8:]); creator != 0 {
+		shared, err := m.PID(creator)
+		if err != nil {
+			return fmt.Errorf("ranking: %w", err)
+		}
+		binary.LittleEndian.PutUint32(record.Payload[8:], shared)
+	}
+	return (&Store{path: dst, spec: spec}).save(record)
 }

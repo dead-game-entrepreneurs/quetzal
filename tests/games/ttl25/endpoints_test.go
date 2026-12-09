@@ -18,7 +18,7 @@ func definition(t *testing.T, logs *quazaltest.Logs, dir string) []netip.AddrPor
 	if logs != nil {
 		log = logs.Logger()
 	}
-	def, err := ttl25.DefinitionOn(log, quazaltest.Loopback, dir, quazaltest.Key(), make([]int, len(ttl25.Ports)))
+	def, err := ttl25.DefinitionOn(log, quazaltest.Loopback, dir, quazaltest.Key(), nil, make([]int, len(ttl25.Ports)))
 	if err != nil {
 		t.Fatal(err)
 	}

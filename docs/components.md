@@ -72,7 +72,7 @@ Read [services](services/README.md) to see how a title composes these.
 | Authentication server | Login 10/1 returns the PID, a password proof and the secure server's StationURL. Each tenant has its own random principal key (`principal.key`). | All; 25 to Life also has three alternate auth endpoints | `service/rendezvous` (role `Auth`), `title.Endpoints` |
 | Secure server | Accepts ticket-proven connections and registration (11/1). The server PID is 2. It owns the per-connection reply cache, the identity bound to each title RPC and server-initiated calls. | All | `service/rendezvous` (role `Secure`) |
 | Signup principal | Signup runs from a registered guest: the SDK `guest` principal (PID 100), or Commandos' own `**CuentaCrearCSFv1**` with signup parameter 0. | All | `service/rendezvous` (`SignupPolicy`) |
-| Accounts | Names under a per-title rule (WCC allows inner spaces), PIDs from 1000 up, initial hashes, contact and the public/private account data records. | All | `storage/accounts` |
+| Accounts | One account per player across every title: name, PID (from 1000), initial hash and contact, plus each title's public/private account data records. Each title applies its own name rule (WCC allows inner spaces). | All | `storage/accounts` (shared store at the state root) |
 
 ## Protocol services
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/hex"
 	"testing"
+	"time"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
@@ -108,8 +109,21 @@ func TestPasswordChangePersistsAndRevokesTicketsAndCachedProofs(t *testing.T) {
 	if disconnects != 2 {
 		t.Fatalf("revoked %d registrations", disconnects)
 	}
-	if rpc(t, f.secure, securePeer(3), 25, 17, 11, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
-		t.Fatal("revoked session served cached success")
+	// The other session is closed, down to its transport connection; the
+	// changing one stays connected only to receive the reply.
+	if f.secure.peers[peerKey(securePeer(3))] != nil {
+		t.Fatal("revoked session kept its connection")
+	}
+	retired := false
+	for _, message := range f.secure.DrainOutbound() {
+		if message.Retire && message.Peer == securePeer(3) {
+			retired = true
+		} else if message.Peer == securePeer(2) && message.Retire {
+			t.Fatal("changing session's transport retired before its reply")
+		}
+	}
+	if !retired {
+		t.Fatal("revoked session's transport not retired")
 	}
 	if rpc(t, f.secure, securePeer(2), 25, 17, 14, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
 		t.Fatal("changing session retained proof")
@@ -161,5 +175,129 @@ func TestFailedPasswordPersistencePreservesOldProof(t *testing.T) {
 	}
 	if !rpc(t, f.secure, securePeer(2), 25, 17, 12, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
 		t.Fatal("failed write revoked proof")
+	}
+}
+
+// Titles sharing an account store share its ticket book: a password change
+// in one title revokes tickets another title issued, and no title accepts a
+// ticket sealed with another title's principal key.
+func TestPasswordChangeRevokesTicketsAcrossTitles(t *testing.T) {
+	a := newFixture(t)
+	a.secure.options.EnablePasswordChange = true
+	b := &fixture{store: a.store, now: a.now, path: a.path}
+	for i := range b.serverKey {
+		b.serverKey[i] = byte(i + 99)
+	}
+	opts := a.auth.options
+	opts.PrincipalKey = b.serverKey
+	var err error
+	if b.auth, err = New(opts); err != nil {
+		t.Fatal(err)
+	}
+	opts.Role, opts.SecurePort = Secure, 0
+	if b.secure, err = New(opts); err != nil {
+		t.Fatal(err)
+	}
+	initial := kerberos.InitialKey([]byte("synthetic password"))
+	account, err := a.store.Create("shared", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := kerberos.ExtendInitial(initial, account.PID)
+	connect := func(f *fixture, peer prudp.Peer, pid uint32, ticket kerberos.ServiceTicketEnvelope, nonce uint32) error {
+		payload, err := kerberos.BuildConnect(ticket.Ticket, ticket.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: nonce})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = f.secure.Connect(context.Background(), peer, payload)
+		return err
+	}
+	pidB, ticketB := startAuth(t, b, authPeer(20), account.Name, key)
+	pidA, ticketA := startAuth(t, a, authPeer(21), account.Name, key)
+	if connect(b, securePeer(22), pidA, ticketA, 1) == nil {
+		t.Fatal("title B accepted title A's ticket")
+	}
+	startSecure(t, a, securePeer(23), pidA, ticketA, 2)
+	registerPeer(t, a, securePeer(23))
+	next := kerberos.InitialKey([]byte("another synthetic password"))
+	if !rpc(t, a.secure, securePeer(23), 25, 4, 30, arguments(func(w *ddl.Writer) { w.String(hex.EncodeToString(next[:])) })).Success {
+		t.Fatal("password change failed")
+	}
+	if connect(b, securePeer(24), pidB, ticketB, 3) == nil {
+		t.Fatal("title B accepted a ticket issued before the password change")
+	}
+}
+
+// Another title sharing the ticket book retires the account's registration
+// after a password change elsewhere, and delivers it nothing meanwhile.
+func TestPasswordChangeRetiresRegistrationsInOtherTitles(t *testing.T) {
+	f := newFixture(t)
+	initial := kerberos.InitialKey([]byte("old synthetic password"))
+	account, err := f.store.Create("commando", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disconnected := make(chan uint32, 4)
+	opts := f.secure.options
+	opts.Title = "other"
+	opts.GameDisconnect = func(_ prudp.Peer, pid uint32) { disconnected <- pid }
+	opts.GameServerCalls = func() []ServerCall {
+		return []ServerCall{{Peer: securePeer(5), Protocol: 14, Method: 1}}
+	}
+	other, err := New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &fixture{store: f.store, auth: f.auth, secure: other, now: f.now, path: f.path, serverKey: f.serverKey}
+	pid, ticket := startAuth(t, f, authPeer(1), account.Name, kerberos.ExtendInitial(initial, account.PID))
+	startSecure(t, f, securePeer(2), pid, ticket, 1)
+	registerPeer(t, f, securePeer(2))
+	startSecure(t, g, securePeer(5), pid, ticket, 2)
+	registerPeer(t, g, securePeer(5))
+	if len(other.DrainOutbound()) != 1 {
+		t.Fatal("registered peer got no server call before the change")
+	}
+	f.secure.options.EnablePasswordChange = true
+	next := kerberos.InitialKey([]byte("new synthetic password"))
+	if !rpc(t, f.secure, securePeer(2), 25, 4, 11, arguments(func(w *ddl.Writer) { w.String(hex.EncodeToString(next[:])) })).Success {
+		t.Fatal("password change failed")
+	}
+	// Whether or not the other title has retired the account yet, it sends
+	// the revoked peer no call; it only closes the connection.
+	drained := other.DrainOutbound()
+	select {
+	case got := <-disconnected:
+		if got != pid {
+			t.Fatalf("disconnected PID %d", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("other title kept the registration")
+	}
+	// The transport drops the connection, with any packets it is resending.
+	drained = append(drained, other.DrainOutbound()...)
+	if len(drained) != 1 || !drained[0].Retire || drained[0].Peer != securePeer(5) {
+		t.Fatalf("outbound after the change %+v", drained)
+	}
+}
+
+// A message queued before credentials were revoked is not delivered.
+func TestDrainSkipsQueuedMessagesForRevokedPeers(t *testing.T) {
+	f := newFixture(t)
+	initial := kerberos.InitialKey([]byte("old synthetic password"))
+	account, err := f.store.Create("commando", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, ticket := startAuth(t, f, authPeer(1), account.Name, kerberos.ExtendInitial(initial, account.PID))
+	startSecure(t, f, securePeer(2), pid, ticket, 1)
+	registerPeer(t, f, securePeer(2))
+	f.secure.mu.Lock()
+	f.secure.outbound = append(f.secure.outbound, prudp.OutboundMessage{Peer: securePeer(2), Payload: []byte{1}})
+	f.secure.mu.Unlock()
+	f.secure.options.Tickets.mu.Lock()
+	f.secure.options.Tickets.revokeLocked(pid)
+	f.secure.options.Tickets.mu.Unlock()
+	if got := f.secure.DrainOutbound(); len(got) != 0 {
+		t.Fatalf("delivered %+v to a revoked peer", got)
 	}
 }

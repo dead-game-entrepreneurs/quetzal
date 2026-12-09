@@ -1,16 +1,20 @@
 # Rendez-Vous core
 
 `internal/service/rendezvous` is the part of the Quazal SDK's server that
-every title shares. Each tenant runs it as two roles that share one account
-store and one ticket book (`Tickets`). `NewEndpoints` and `title.Endpoints`
-build them.
+every title shares. Each tenant runs it as two roles, built by
+`NewEndpoints` and `title.Endpoints`. All titles share one account store and
+its ticket book (`TicketsFor`), so a password change in any title revokes the
+account's tickets and proofs in every title. Every title's secure server also
+drops the account's registrations (the title's disconnect hook runs, as on a
+real disconnect) and sends it no more server calls or probes. Each title
+seals tickets with its own principal key, so no title accepts another's.
 
 ## Authentication server (role `Auth`)
 
 | Call | Behaviour |
 | --- | --- |
 | 10/1 Login | Accepts the signup principal or a named account. Returns the PID, a password proof sealed with the account key and the secure server's StationURL (PID 2). Unknown accounts fail. |
-| 10/3 RequestTicket | Issues a ticket for the logged-in PID to the secure server only. Tickets expire after 15 minutes (`TicketTTL`). A tenant holds at most 65,536 of them. |
+| 10/3 RequestTicket | Issues a ticket for the logged-in PID to the secure server only. Tickets expire after 15 minutes (`TicketTTL`). Each title holds at most 65,536 live tickets in the shared book, so one title cannot use up the others' capacity. |
 
 Alternate auth sockets (25 to Life's `ttl1`–`ttl3`) share this role.
 
