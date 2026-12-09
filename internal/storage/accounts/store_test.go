@@ -182,3 +182,32 @@ func TestLegacyAccountMigrationPreservesCredentials(t *testing.T) {
 		t.Fatal("migration did not write version 3 with the legacy records under LegacyTitle")
 	}
 }
+
+// A write that would make the file too large to load is refused, and the
+// store keeps its previous state.
+func TestPersistRefusesAnUnloadableFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "accounts.json")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Create("Ace", kerberos.InitialKey([]byte("ace"))); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := fileLimit
+	t.Cleanup(func() { fileLimit = saved })
+	fileLimit = info.Size() + 10
+	if _, err := store.Create("Bee", kerberos.InitialKey([]byte("bee"))); err == nil {
+		t.Fatal("wrote an account file over the load limit")
+	}
+	if _, ok := store.Lookup("Bee"); ok {
+		t.Fatal("refused account kept in memory")
+	}
+	if _, err := Open(path); err != nil {
+		t.Fatalf("file no longer loads: %v", err)
+	}
+}

@@ -118,7 +118,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if err != nil {
 		return game.Definition{}, err
 	}
-	store, err := title.Accounts(c.Accounts, c.StateDir, accounts.NamePolicy{})
+	store, err := title.Accounts(c.Accounts, c.StateDir, "tdu", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, fmt.Errorf("TDU accounts: %w", err)
 	}

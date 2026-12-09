@@ -125,6 +125,12 @@ func TestTitleAccountsMergeIntoTheSharedStore(t *testing.T) {
 		t.Fatalf("rerun created accounts: %d", len(again.Accounts()))
 	}
 	check()
+	// The rerun replaced Snowblind's report entries instead of repeating them.
+	report = nil
+	readJSON(t, filepath.Join(root, mergeReport), &report)
+	if len(report) != 4 {
+		t.Fatalf("report after rerun %+v", report)
+	}
 }
 
 func TestMergeRefusesDataForUnknownPIDs(t *testing.T) {

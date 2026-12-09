@@ -14,11 +14,35 @@ type Tickets struct {
 	mu       sync.Mutex
 	issued   map[kerberos.Key]*issuedTicket
 	versions map[uint32]uint64
+	// services are the roles of every title using this book; a password
+	// change in one retires the account's registrations in all of them.
+	services []*Service
 }
+
+// perTitleTickets bounds the live tickets one title may hold in the book, so
+// one title cannot exhaust admission for the others sharing it.
+const perTitleTickets = 65536
 
 // NewTickets returns an empty ticket book for one tenant.
 func NewTickets() *Tickets {
 	return &Tickets{issued: make(map[kerberos.Key]*issuedTicket), versions: make(map[uint32]uint64)}
+}
+
+func (t *Tickets) join(s *Service) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.services = append(t.services, s)
+}
+
+// othersLocked is every service sharing the book except self.
+func (t *Tickets) othersLocked(self *Service) []*Service {
+	var out []*Service
+	for _, s := range t.services {
+		if s != self {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // revokeLocked invalidates every ticket and proof issued to pid.

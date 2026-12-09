@@ -45,7 +45,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort ui
 	// The title's name entry allows spaces between characters ("Spaces are
 	// not allowed at the beginning or at the end of the player name. However,
 	// spaces are allowed inbetween characters." in DATA/SHELL.WAD).
-	store, err := title.Accounts(shared, stateDir, names)
+	store, err := title.Accounts(shared, stateDir, "wcc", names)
 	if err != nil {
 		return game.Definition{}, err
 	}
