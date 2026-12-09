@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"sort"
 	"strconv"
 	"sync"
@@ -76,32 +74,23 @@ func initialCommunity() communityState {
 }
 func openCommunity(path string, accounts *accounts.Store, sessions *sessionRegistry) (*community, error) {
 	c := &community{path: path, accounts: accounts, sessions: sessions, now: time.Now, state: initialCommunity(), online: make(map[sessionOwner]string)}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	var loaded communityState
+	found, err := jsonfile.Load(path, 16<<20, &loaded)
+	switch {
+	case errors.Is(err, jsonfile.ErrUnsafe):
+		return nil, errors.New("invalid community state file")
+	case errors.Is(err, jsonfile.ErrTrailing):
+		return nil, errors.New("invalid community state")
+	case err != nil:
+		return nil, err
+	case !found:
 		if err := c.persist(c.state); err != nil {
 			return nil, err
 		}
 		return c, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 16<<20 {
-		return nil, errors.New("invalid community state file")
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	d := json.NewDecoder(io.LimitReader(f, (16<<20)+1))
-	d.DisallowUnknownFields()
-	c.state = communityState{}
-	if err := d.Decode(&c.state); err != nil {
-		return nil, err
-	}
-	var extra any
-	if d.Decode(&extra) != io.EOF || c.state.Version != 1 || c.state.NextClan == 0 {
+	c.state = loaded
+	if c.state.Version != 1 || c.state.NextClan == 0 {
 		return nil, errors.New("invalid community state")
 	}
 	if err := validateCommunity(c.state); err != nil {

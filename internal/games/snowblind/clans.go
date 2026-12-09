@@ -1,11 +1,7 @@
 package snowblind
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"io"
-	"os"
 	"strings"
 	"sync"
 
@@ -15,6 +11,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 const (
@@ -67,28 +65,19 @@ func openClans(path string, accounts *accounts.Store) (*clanStore, error) {
 		return nil, errors.New("Snowblind clan path and account store are required")
 	}
 	s := &clanStore{path: path, accounts: accounts, records: []clanRecord{}}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	var disk clanDisk
+	found, err := jsonfile.Load(path, maxClanStateBytes, &disk)
+	switch {
+	case errors.Is(err, jsonfile.ErrUnsafe):
+		return nil, errors.New("invalid Snowblind clan state file")
+	case errors.Is(err, jsonfile.ErrTrailing):
+		return nil, errors.New("invalid Snowblind clan state")
+	case err != nil:
+		return nil, err
+	case !found:
 		return s, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxClanStateBytes {
-		return nil, errors.New("invalid Snowblind clan state file")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	var disk clanDisk
-	if err := d.Decode(&disk); err != nil {
-		return nil, err
-	}
-	var extra any
-	if d.Decode(&extra) != io.EOF || disk.Version != 1 || disk.Clans == nil || len(disk.Clans) > maxClans {
+	if disk.Version != 1 || disk.Clans == nil || len(disk.Clans) > maxClans {
 		return nil, errors.New("invalid Snowblind clan state")
 	}
 	abbreviations, names, founders := map[string]bool{}, map[string]bool{}, map[uint32]bool{}

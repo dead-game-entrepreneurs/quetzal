@@ -23,8 +23,11 @@ func ValidData(data *ddl.AnyData) bool {
 	return data != nil && len(data.Type) > 0 && len(data.Type) <= 128 && !bytes.ContainsRune([]byte(data.Type), 0) && len(data.Payload) <= MaxData
 }
 
-// ChangePassword persists a new initial hash. The Rendez-Vous core revokes
-// the account's tickets and live proofs; no raw password reaches storage.
+// ChangePassword only persists a new initial hash; no raw password reaches
+// storage. It does not revoke anything: callers must also revoke the
+// account's tickets and live proofs, as AccountManagement 25/4 in the
+// Rendez-Vous core does under its ticket lock. Changing a password from
+// outside a running server is only safe while that tenant is stopped.
 func (s *Store) ChangePassword(pid uint32, initial kerberos.Key) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

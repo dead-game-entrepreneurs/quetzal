@@ -1,8 +1,10 @@
 package jsonfile
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -31,5 +33,43 @@ func TestReplaceFailureKeepsOldFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing", "state.json")
 	if err := Replace(path, []byte("x")); err == nil {
 		t.Fatal("write into a missing directory succeeded")
+	}
+}
+
+func TestLoadIsStrict(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state.json")
+	var v struct{ A int }
+	if found, err := Load(path, 64, &v); found || err != nil {
+		t.Fatalf("missing file: %v %v", found, err)
+	}
+	for _, test := range []struct {
+		body string
+		mode os.FileMode
+		want error
+	}{
+		{`{"A":1}`, 0o600, nil},
+		{`{"A":1}`, 0o640, ErrUnsafe},
+		{`{"A":1}{}`, 0o600, ErrTrailing},
+		{`{"A":1,"B":2}`, 0o600, errors.New("unknown field")},
+		{`{"A":1}` + strings.Repeat(" ", 64), 0o600, ErrUnsafe},
+	} {
+		if err := os.WriteFile(path, []byte(test.body), test.mode); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Chmod(path, test.mode)
+		found, err := Load(path, 64, &v)
+		switch {
+		case !found:
+			t.Fatalf("%q: not found", test.body)
+		case test.want == nil && (err != nil || v.A != 1):
+			t.Fatalf("%q: %v %v", test.body, v, err)
+		case test.want != nil && err == nil:
+			t.Fatalf("%q accepted", test.body)
+		case test.want == ErrUnsafe || test.want == ErrTrailing:
+			if !errors.Is(err, test.want) {
+				t.Fatalf("%q: %v", test.body, err)
+			}
+		}
 	}
 }

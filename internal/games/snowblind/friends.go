@@ -1,11 +1,7 @@
 package snowblind
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"io"
-	"os"
 	"sort"
 	"sync"
 
@@ -13,6 +9,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 // Native 0x229a98 preserves these values; 0x1f7ed0 and the Friends UI use
@@ -57,28 +55,20 @@ func openFriends(path string, accounts *accounts.Store) (*friendStore, error) {
 		return nil, errors.New("Snowblind friend path and account store are required")
 	}
 	s := &friendStore{path: path, accounts: accounts, state: friendDisk{Version: 1, Edges: []friendEdge{}, Blocks: []friendBlock{}}}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	var disk friendDisk
+	found, err := jsonfile.Load(path, maxFriendStateBytes, &disk)
+	switch {
+	case errors.Is(err, jsonfile.ErrUnsafe):
+		return nil, errors.New("invalid Snowblind friend state file")
+	case errors.Is(err, jsonfile.ErrTrailing):
+		return nil, errors.New("invalid Snowblind friend state")
+	case err != nil:
+		return nil, err
+	case !found:
 		return s, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxFriendStateBytes {
-		return nil, errors.New("invalid Snowblind friend state file")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	s.state = friendDisk{}
-	if err := d.Decode(&s.state); err != nil {
-		return nil, err
-	}
-	var extra any
-	if d.Decode(&extra) != io.EOF || s.state.Version != 1 || s.state.Edges == nil || s.state.Blocks == nil || len(s.state.Edges) > maxFriendEdges || len(s.state.Blocks) > maxFriendEdges {
+	s.state = disk
+	if s.state.Version != 1 || s.state.Edges == nil || s.state.Blocks == nil || len(s.state.Edges) > maxFriendEdges || len(s.state.Blocks) > maxFriendEdges {
 		return nil, errors.New("invalid Snowblind friend state")
 	}
 	validPair := func(a, b uint32) bool {

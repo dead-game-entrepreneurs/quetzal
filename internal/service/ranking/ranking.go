@@ -9,8 +9,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"io"
-	"os"
 	"sync"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
@@ -43,28 +41,19 @@ func Open(path string, spec Spec) (*Store, error) {
 		return nil, errors.New("ranking metadata is required")
 	}
 	s := &Store{path: path, spec: spec}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	var disk rankingDisk
+	found, err := jsonfile.Load(path, 4096, &disk)
+	switch {
+	case errors.Is(err, jsonfile.ErrUnsafe):
+		return nil, errors.New("invalid ranking state file")
+	case errors.Is(err, jsonfile.ErrTrailing):
+		return nil, errors.New("invalid ranking state")
+	case err != nil:
+		return nil, err
+	case !found:
 		return s, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 4096 {
-		return nil, errors.New("invalid ranking state file")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	var disk rankingDisk
-	if err := d.Decode(&disk); err != nil {
-		return nil, err
-	}
-	var trailing any
-	if d.Decode(&trailing) != io.EOF || disk.Version != 1 || Validate(disk.Record, false, spec) != nil {
+	if disk.Version != 1 || Validate(disk.Record, false, spec) != nil {
 		return nil, errors.New("invalid ranking state")
 	}
 	s.record = &disk.Record
