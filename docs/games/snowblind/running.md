@@ -22,8 +22,8 @@ QUETZAL_SNOWBLIND_RELAY_LAST_PORT=30927
 ```
 
 Snowblind binds **UDP 13015** (auth) and **13016** (replacement secure endpoint),
-with isolated accounts, keys, ranking, friends, clans and stats in
-`tenants/snowblind/`. Adaptive relay reserves **UDP 30800–30927** by default;
+with its own keys, ranking, friends, clans and stats as tenant state (in
+PostgreSQL, or `tenants/snowblind/` with file storage) and the shared accounts. Adaptive relay reserves **UDP 30800–30927** by default;
 allow/forward that pool on the server alongside the backend ports. The auth reply
 advertises the actual secure port. `QUETZAL_SNOWBLIND_BIND`, `PUBLIC_IP`,
 `AUTH_PORT` and `SECURE_PORT` override those title settings. `PAYLOAD_MODE`

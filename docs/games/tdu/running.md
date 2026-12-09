@@ -122,18 +122,17 @@ private 0600 JSON file inside the Compose data mount. See
 
 ## Tenant state and capture
 
-TDU state lives in **`QUETZAL_STATE_DIR/tenants/tdu/`**, including when TDU is the
-only enabled game. Compose maps that to `./data/state/tenants/tdu/` on the host:
+TDU's players use the shared accounts. Its own state is tenant state in
+PostgreSQL, guarded by an advisory lock:
 
-- `principal.key`: private random sixteen-byte service-ticket key.
-- `accounts.json`: TDU accounts/PIDs and signup-derived initial hashes.
-- `p2p.key`: persistent sixteen-byte peer-wrapper resource.
-- `title-data.json`: atomic, private reported statistics and uploaded challenge files.
-- The tenant's exclusive state lock.
+- its principal key: private random sixteen-byte service-ticket key;
+- its peer key (`p2p.key`): persistent sixteen-byte peer-wrapper resource;
+- its title data (`title-data`): reported statistics and uploaded challenge files.
 
-25 to Life keeps its original state location at the state root; enabling TDU
-does not move its accounts or principal key. The two games never share account
-stores or keys. Back up the entire stopped state tree. A restart discards tickets,
+With `QUETZAL_STORAGE=files` the same state lives in
+`QUETZAL_STATE_DIR/tenants/tdu/` (`principal.key`, `p2p.key`,
+`title-data.json` and the tenant's lock). TDU never shares keys with another
+title. Back up the database with `pg_dump`. A restart discards tickets,
 transport sessions, positions, reservations and replay windows; start a fresh
 client connection afterward.
 For a migration from the earlier standalone research server, stop it before

@@ -273,8 +273,9 @@ require the catalog. Keep captures/backups outside Git.
 
 Enable `snowblind` alongside the existing game selection. Preserve every live
 tenant's keys, accounts and state; do not copy local emulator-test state to the
-host. Snowblind creates its own `tenants/snowblind/` containing accounts,
-principal key, Ranking metadata, friends, clans and receipt-based statistics.
+host. Snowblind keeps its own principal key, Ranking metadata, friends, clans
+and receipt-based statistics as tenant state in PostgreSQL; its players use the
+shared accounts.
 Keep the matching pre-upgrade image, private environment/configuration and a
 stopped-state backup before replacing the service.
 
@@ -334,6 +335,9 @@ TDU principal key, account store and peer key together under
 `QUETZAL_STATE_DIR/tenants/tdu/` (`./data/state/tenants/tdu/` with Compose).
 Do not mix those records with the 25 to Life files at the state root. Keep a
 stopped-state backup before replacing any already-created TDU tenant files.
+Then import the state directory into PostgreSQL as in
+[moving an existing state directory](#moving-an-existing-state-directory-into-postgresql);
+its accounts merge into the shared accounts.
 
 The Ghidra projects, extracted disc files, captures and research scripts stay in
 the sibling `tdu-server` workspace. Quetzal has no runtime dependency on it.

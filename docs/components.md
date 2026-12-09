@@ -27,7 +27,9 @@ internal/protocol/prudp       PRUDP transport
 internal/protocol/rmc         RMC framing and result codes
 internal/protocol/ddl         DDL encoding, AnyDataHolder, Gathering, StationURL
 internal/protocol/kerberos    password keys, tickets, secure CONNECT proofs
-internal/storage/accounts     accounts.json
+internal/storage              storage.Tenant: a title's documents, keys and lock
+internal/storage/accounts     the shared accounts, name rules, account data
+internal/storage/postgres     PostgreSQL schema, advisory locks, state import
 internal/storage/jsonfile     atomic private state files
 internal/service              Router: a title's protocols by protocol/method
 internal/service/rendezvous   auth + secure servers (protocols 10, 11, 25, 3)
@@ -35,7 +37,7 @@ internal/service/health       Health 18 / Monitoring 19
 internal/service/ranking      the bootstrap Ranking gathering
 internal/service/peerrelay    native peer relay (Quetzal addition)
 internal/title                composes a title: transport + core + router
-internal/games/<key>          one package per title: its quirks only
+internal/games/<package>      one package per title (25tolife is ttl25): its quirks only
 ```
 
 Read [services](services/README.md) to see how a title composes these.
@@ -106,5 +108,5 @@ and argument size (`service.Router`).
 | --- | --- | --- | --- |
 | Native peer relay | A per-pair UDP relay for players who cannot reach each other directly. It proves both endpoint mappings and switches on after an alternate SYN in adaptive mode. | `25tolife`, `commandos`, `snowblind` | `service/peerrelay`; candidate policy in each game |
 | TDU native services | TDU's own encrypted master/proxy transport and its native SessionMaster, presence and directory services | `tdu` | `games/tdu/*` |
-| State files | Atomic, private (0600) JSON files, written before state is published in memory | All | `storage/jsonfile` |
-| Routing goldens | Black-box tests that record which service answers every protocol and method, per title | All | `tests/games/<key>`, `tests/support/quazaltest` |
+| Title state | Each title's documents, keys and lock (`storage.Tenant`), committed before state is published in memory: PostgreSQL in production, or atomic private (0600) JSON files with `QUETZAL_STORAGE=files` | All | `storage`, `storage/postgres`, `storage/jsonfile` |
+| Routing goldens | Black-box tests that record which service answers every protocol and method, per title | All | `tests/games/<package>`, `tests/support/quazaltest` |

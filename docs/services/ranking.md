@@ -5,8 +5,9 @@
 client looks it up with MatchMaking 21/18 (FindByDescription) and creates it
 with 21/1 when it is absent. Two clients can both find nothing, but only one
 shared record is kept. 21/24 (FindInvitations) returns an empty list. Any
-other call is refused as unsupported. The record is stored in `ranking.json`
-in the tenant's state directory.
+other call is refused as unsupported. The record is the tenant's `ranking`
+document: in PostgreSQL, or `ranking.json` in the tenant's state directory with
+`QUETZAL_STORAGE=files`.
 
 | Title | `ranking.Spec` |
 | --- | --- |
