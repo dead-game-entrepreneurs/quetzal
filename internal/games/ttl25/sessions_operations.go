@@ -86,7 +86,7 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 		_, invited := s.invites[gid][pid]
 		s.mu.Unlock()
 		if !invited {
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		return s.lobby(peer, pid, rmc.Request{Method: 11, Args: ddl.AppendString(ddl.AppendU32(nil, gid), message)})
 	}
@@ -97,7 +97,7 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 	switch request.Method {
 	case 5, 8, 14:
 		if !exists || room.owner != owner {
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		if request.Method == 14 {
 			add := map[sessionOwner]bool{}
@@ -111,7 +111,7 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 					}
 				}
 				if !found {
-					return boolReply(false), nil
+					return ddl.AppendBool(nil, false), nil
 				}
 			}
 			limit := 0
@@ -125,21 +125,21 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 				}
 			}
 			if newCount > limit {
-				return boolReply(false), nil
+				return ddl.AppendBool(nil, false), nil
 			}
 			for who := range add {
 				room.members[who] = message
 			}
 			s.updateCount(&room)
 			s.rooms[gid] = room
-			return boolReply(true), nil
+			return ddl.AppendBool(nil, true), nil
 		}
 		if s.invites[gid] == nil {
 			s.invites[gid] = map[uint32]string{}
 		}
 		for _, id := range ids {
 			if id < 1000 || id == pid || s.name(id) == "" {
-				return boolReply(false), nil
+				return ddl.AppendBool(nil, false), nil
 			}
 		}
 		for _, id := range ids {
@@ -149,11 +149,11 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 				delete(s.invites[gid], id)
 			}
 		}
-		return boolReply(true), nil
+		return ddl.AppendBool(nil, true), nil
 	case 7:
 		_, ok := s.invites[gid][pid]
 		delete(s.invites[gid], pid)
-		return boolReply(ok), nil
+		return ddl.AppendBool(nil, ok), nil
 	case 9, 10:
 		type invite struct {
 			gid, to uint32
@@ -186,9 +186,9 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 	case 21:
 		_, member := room.members[owner]
 		if !exists || !room.migrationUntil.IsZero() && !member {
-			return append(boolReply(false), ddl.AppendAny(nil, ddl.AnyData{})...), nil
+			return append(ddl.AppendBool(nil, false), ddl.AppendAny(nil, ddl.AnyData{})...), nil
 		}
-		return ddl.AppendAny(boolReply(true), room.data), nil
+		return ddl.AppendAny(ddl.AppendBool(nil, true), room.data), nil
 	case 20, 22, 23, 24:
 		selected := []uint32{}
 		wanted := map[uint32]bool{}
@@ -248,14 +248,14 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	if !ok || room.owner != ownerOf(peer, pid) || room.data.Type != kind || !room.migrationUntil.IsZero() {
 		s.logger().Warn("matchmaking room update rejected", "pid", pid, "peer", peer.ID,
 			"local_port", peer.LocalPort, "gid", id, "reason", "room missing or owner/type mismatch")
-		return boolReply(false), nil
+		return ddl.AppendBool(nil, false), nil
 	}
 	limit := int(binary.LittleEndian.Uint16(parsed.Payload[18:]))
 	if limit == 0 && kind == "TTLRound" {
 		limit = 32
 	}
 	if len(room.members) > limit {
-		return boolReply(false), nil
+		return ddl.AppendBool(nil, false), nil
 	}
 	room.data.Payload = bytes.Clone(data)
 	// Authority comes from the exact current owner connection. The stock
@@ -292,7 +292,7 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	s.rooms[id] = room
 	s.logger().Debug("matchmaking room updated", "pid", pid, "peer", peer.ID, "local_port", peer.LocalPort,
 		"room", s.roomDiagnostic(id, room))
-	return boolReply(true), nil
+	return ddl.AppendBool(nil, true), nil
 }
 
 func (c *community) findRooms(request rmc.Request) ([]byte, error) {

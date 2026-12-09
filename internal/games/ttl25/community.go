@@ -196,12 +196,6 @@ func splitPair(key string) (uint32, uint32, error) {
 	}
 	return a, b, nil
 }
-func boolReply(v bool) []byte {
-	if v {
-		return []byte{1}
-	}
-	return []byte{0}
-}
 func (c *community) accountName(pid uint32) string {
 	a, ok := c.accounts.LookupPID(pid)
 	if !ok {
@@ -304,9 +298,12 @@ func (c *community) competition(pid uint32, args []byte) ([]byte, error) {
 		return nil, ddl.ErrMalformed
 	}
 	if gid != 1 {
-		return boolReply(false), nil
+		return ddl.AppendBool(nil, false), nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.transaction(func(s *communityState) ([]byte, error) { s.Competitors[pid] = true; return boolReply(true), nil })
+	return c.transaction(func(s *communityState) ([]byte, error) {
+		s.Competitors[pid] = true
+		return ddl.AppendBool(nil, true), nil
+	})
 }

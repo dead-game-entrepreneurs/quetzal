@@ -137,7 +137,7 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 				t.Fatal("cached identity overwrote successor authority")
 			}
 			migrationCall(t, s, f.pa, f.a.PID, 21, 4, ddl.AppendAny(nil, cached), false)
-			if b, err := s.unregister(f.pa, f.a.PID, ddl.AppendU32(nil, gid)); err != nil || !bytes.Equal(b, boolReply(false)) {
+			if b, err := s.unregister(f.pa, f.a.PID, ddl.AppendU32(nil, gid)); err != nil || !bytes.Equal(b, ddl.AppendBool(nil, false)) {
 				t.Fatal("departed owner deleted migrated gathering", err)
 			}
 			urls, err := s.connectionURLs(f.pd, f.d.PID, 0, f.b.PID)

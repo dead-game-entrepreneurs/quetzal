@@ -148,7 +148,7 @@ func (s *friendStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 		return s.query(pid)
 	}
 	if _, ok := s.accounts.LookupPID(target); !ok || target < 1000 || target == pid {
-		return boolean(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	next := friendDisk{Version: 1, Edges: append([]friendEdge{}, s.state.Edges...), Blocks: append([]friendBlock{}, s.state.Blocks...)}
 	index, fromCount, toCount := -1, 0, 0
@@ -167,41 +167,41 @@ func (s *friendStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 	case 1: // FriendInvite: neither a new invite nor a reciprocal invite is acceptance.
 		for _, blocked := range next.Blocks {
 			if friendPair(blocked.From, blocked.To) == friendPair(pid, target) {
-				return boolean(false)
+				return ddl.AppendBool(nil, false), nil
 			}
 		}
 		if index >= 0 {
-			return boolean(true) // Idempotent retry; never overwrites a pending direction.
+			return ddl.AppendBool(nil, true), nil // Idempotent retry; never overwrites a pending direction.
 		}
 		if fromCount >= maxFriendsPerPlayer || toCount >= maxFriendsPerPlayer || len(next.Edges) >= maxFriendEdges {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		next.Edges = append(next.Edges, friendEdge{From: pid, To: target})
 	case 2: // FriendAccept: only the recipient may accept an invitation.
 		if index < 0 {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		if !next.Edges[index].Accepted && next.Edges[index].To != pid {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		next.Edges[index].Accepted = true
 	case 3: // FriendReject(pid, blockFutureRequests).
 		if index < 0 || next.Edges[index].Accepted || next.Edges[index].To != pid {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		next.Edges = append(next.Edges[:index], next.Edges[index+1:]...)
 		if block {
 			if len(next.Blocks) >= maxFriendEdges {
-				return boolean(false)
+				return ddl.AppendBool(nil, false), nil
 			}
 			next.Blocks = append(next.Blocks, friendBlock{From: pid, To: target})
 		}
 	case 4: // FriendDelete: accepted friendship or the sender's pending request.
 		if index < 0 {
-			return boolean(true)
+			return ddl.AppendBool(nil, true), nil
 		}
 		if !next.Edges[index].Accepted && next.Edges[index].From != pid {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		next.Edges = append(next.Edges[:index], next.Edges[index+1:]...)
 	}
@@ -209,7 +209,7 @@ func (s *friendStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 		return nil, err
 	}
 	s.state = next
-	return boolean(true)
+	return ddl.AppendBool(nil, true), nil
 }
 
 func (s *friendStore) query(pid uint32) ([]byte, error) {

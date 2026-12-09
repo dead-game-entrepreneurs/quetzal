@@ -292,7 +292,7 @@ func (c *community) gatheringReport(peer prudp.Peer, pid uint32, args []byte) ([
 				"caller_in_report", seen[pid], "accepted", accepted, "reason", reason,
 				"non_authoritative_mismatches", mismatches)
 		}
-		return boolReply(accepted), nil
+		return ddl.AppendBool(nil, accepted), nil
 	}
 	if !ok {
 		return result(false, "no reporting authority", 0)
@@ -341,7 +341,7 @@ func (c *community) gatheringReport(peer prudp.Peer, pid uint32, args []byte) ([
 				settleRating(s, key, c.now().Unix())
 			}
 		}
-		return boolReply(true), nil
+		return ddl.AppendBool(nil, true), nil
 	})
 	if err != nil {
 		return b, err

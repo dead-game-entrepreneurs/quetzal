@@ -190,17 +190,17 @@ func (s *sessions) summary(who owner, args []byte) ([]byte, error) {
 		ctx = previous
 	}
 	if ctx == nil || !ctx.participants[who] || !validSummary(rows, who.pid, ctx.pids()) {
-		return boolean(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	if !ctx.ranked && rows[0].Category != 2 {
-		return boolean(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	if err := s.stats.summary(ctx, who.pid, rows); err != nil {
 		return nil, err
 	}
 	s.reporting[who] = ctx
 	s.log.Info("stats summary saved", "gid", gid, "pid", who.pid, "records", len(rows))
-	return boolean(true)
+	return ddl.AppendBool(nil, true), nil
 }
 
 func (s *sessions) personal(who owner, args []byte) ([]byte, error) {

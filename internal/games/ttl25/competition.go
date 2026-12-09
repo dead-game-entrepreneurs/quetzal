@@ -23,7 +23,7 @@ func (s *sessionRegistry) registerCompetitionRound(peer prudp.Peer, pid uint32, 
 	// TTLRound's initial fields. Retail creates the round with a zero trailing
 	// value before calling 26/2 with the selected Ranking ID.
 	if !exists || room.owner != ownerOf(peer, pid) || room.data.Type != "TTLRound" || competition != 1 {
-		return boolReply(false), nil
+		return ddl.AppendBool(nil, false), nil
 	}
 	room.fields["competition"] = strconv.FormatUint(uint64(competition), 10)
 	// Capture the host staging room's ranked setting before either room exits.
@@ -35,5 +35,5 @@ func (s *sessionRegistry) registerCompetitionRound(peer prudp.Peer, pid uint32, 
 		}
 	}
 	s.rooms[gid] = room
-	return boolReply(true), nil
+	return ddl.AppendBool(nil, true), nil
 }

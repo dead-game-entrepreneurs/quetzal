@@ -65,7 +65,7 @@ func communityCall(t *testing.T, c *community, peer prudp.Peer, pid, m uint32, a
 }
 func wantBool(t *testing.T, b []byte, want bool) {
 	t.Helper()
-	if !bytes.Equal(b, boolReply(want)) {
+	if !bytes.Equal(b, ddl.AppendBool(nil, want)) {
 		t.Fatalf("bool reply %x, want %v", b, want)
 	}
 }

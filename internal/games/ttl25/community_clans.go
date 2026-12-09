@@ -25,17 +25,17 @@ func (c *community) appendMember(b []byte, viewer, pid uint32, clan clanRecord) 
 	b = ddl.AppendU32(b, pid)
 	b = ddl.AppendString(b, c.accountName(pid))
 	b = ddl.AppendString(b, clan.Abbr)
-	b = append(b, boolReply(clan.Leader == pid && pid != 0)...)
-	b = append(b, boolReply(clan.Members[pid])...)
-	b = append(b, boolReply(c.acceptsInvites(&c.state, pid))...)
+	b = append(b, ddl.AppendBool(nil, clan.Leader == pid && pid != 0)...)
+	b = append(b, ddl.AppendBool(nil, clan.Members[pid])...)
+	b = append(b, ddl.AppendBool(nil, c.acceptsInvites(&c.state, pid))...)
 	rooms := c.sessions.forPlayer(pid)
 	b = ddl.AppendU32(b, uint32(len(rooms)))
 	for _, room := range rooms {
 		b = ddl.AppendAny(b, room)
 	}
-	b = append(b, boolReply(c.state.Friends[friendship(viewer, pid)])...)
+	b = append(b, ddl.AppendBool(nil, c.state.Friends[friendship(viewer, pid)])...)
 	_, online := c.presence(pid)
-	return append(b, boolReply(online)...)
+	return append(b, ddl.AppendBool(nil, online)...)
 }
 func (c *community) appendClanInvitation(b []byte, inv clanInvitation) []byte {
 	clan := c.state.Clans[inv.Clan]
@@ -46,7 +46,7 @@ func (c *community) appendClanInvitation(b []byte, inv clanInvitation) []byte {
 	b = ddl.AppendU32(b, c.clanRank(clan.ID))
 	b = ddl.AppendU32(b, uint32(len(clan.Members)))
 	b = ddl.AppendString(b, c.accountName(inv.To))
-	return append(b, boolReply(inv.Read)...)
+	return append(b, ddl.AppendBool(nil, inv.Read)...)
 }
 func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
 	r := ddl.NewReader(request.Args)

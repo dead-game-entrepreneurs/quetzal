@@ -101,11 +101,6 @@ func (r *room) updateCount() {
 		r.data.Players = byte(len(r.members))
 	}
 }
-func boolean(v bool) ([]byte, error) {
-	var w ddl.Writer
-	w.Bool(v)
-	return w.Bytes()
-}
 func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if pid < 1000 {
 		return nil, errors.New("Snowblind requires a named account")
@@ -141,13 +136,13 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 		}
 		room, ok := s.rooms[gid]
 		if !ok || room.owner != who || room.data.Kind != "Gathering" || ranking != 1 {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		room.competition = ranking
 		if room.report != nil {
 			room.report.ranked = true
 		}
-		return boolean(true)
+		return ddl.AppendBool(nil, true), nil
 	}
 	if request.Protocol != 21 && !(request.Protocol == 101 && request.Method == 5) {
 		return nil, service.Unsupported("unsupported Snowblind matchmaking protocol")
@@ -178,7 +173,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 		if ctx := s.reporting[who]; ctx != nil && ctx.gid == id {
 			if !exists || room.report != ctx {
 				ctx.finished[who] = true
-				return boolean(true)
+				return ddl.AppendBool(nil, true), nil
 			}
 			b, err := s.leave(who, id, room)
 			if err == nil && len(b) == 1 && b[0] == 1 {
@@ -190,7 +185,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 			ctx := s.retired[id]
 			if ctx != nil && ctx.participants[who] && time.Since(s.retiredAt[id]) <= 15*time.Minute {
 				ctx.finished[who] = true
-				return boolean(true)
+				return ddl.AppendBool(nil, true), nil
 			}
 		}
 		return s.leave(who, id, room)
@@ -238,25 +233,25 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 		return w.Bytes()
 	}
 	if !exists {
-		return boolean(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	switch request.Method {
 	case 2:
 		if room.owner != who {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		s.remove(id)
-		return boolean(true)
+		return ddl.AppendBool(nil, true), nil
 	case 11:
 		if _, ok := room.members[who]; ok {
-			return boolean(true)
+			return ddl.AppendBool(nil, true), nil
 		}
 		if len(room.members) >= int(room.capacity) || room.data.State >= 6 {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		for member := range room.members {
 			if member.pid == pid {
-				return boolean(false)
+				return ddl.AppendBool(nil, false), nil
 			}
 		}
 		room.members[who] = text
@@ -265,30 +260,30 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 		}
 		room.updateCount()
 		s.log.Info("matchmaking participant joined", "gid", id, "pid", pid, "participants", len(room.members))
-		return boolean(true)
+		return ddl.AppendBool(nil, true), nil
 	case 12:
 		return s.leave(who, id, room)
 	case 26, 27:
 		if room.owner != who {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		url, err := s.validateURL(who, text)
 		if err != nil {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		room.url = url
 		room.data.HostPID = pid
 		s.log.Info("matchmaking host URL published", "gid", id, "pid", pid)
-		return boolean(true)
+		return ddl.AppendBool(nil, true), nil
 	case 30:
 		if room.owner != who {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		if err := s.reportState(room, state); err != nil {
 			return nil, err
 		}
 		room.data.State = state
-		return boolean(true)
+		return ddl.AppendBool(nil, true), nil
 	}
 	return nil, ddl.ErrMalformed
 }
@@ -303,10 +298,10 @@ func (s *sessions) put(who owner, request rmc.Request) ([]byte, error) {
 	if request.Method == 4 {
 		room, ok := s.rooms[g.ID]
 		if !ok || room.owner != who || room.data.Kind != g.Kind {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		if g.MaxParticipants != 0 && int(g.MaxParticipants) < len(room.members) {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		g.OwnerPID = who.pid
 		g.HostPID = who.pid
@@ -318,7 +313,7 @@ func (s *sessions) put(who owner, request rmc.Request) ([]byte, error) {
 			room.capacity = g.MaxParticipants
 			room.updateCount()
 		}
-		return boolean(true)
+		return ddl.AppendBool(nil, true), nil
 	}
 	if g.ID != 0 || g.OwnerPID != 0 || g.HostPID != 0 {
 		return nil, ddl.ErrMalformed
@@ -373,19 +368,19 @@ func (s *sessions) put(who owner, request rmc.Request) ([]byte, error) {
 }
 func (s *sessions) leave(who owner, id uint32, room *room) ([]byte, error) {
 	if room == nil {
-		return boolean(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	if room.owner == who {
 		s.remove(id)
-		return boolean(true)
+		return ddl.AppendBool(nil, true), nil
 	}
 	if _, ok := room.members[who]; !ok {
-		return boolean(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	delete(room.members, who)
 	s.relay.RemoveParticipant(relayOwner(who), id)
 	room.updateCount()
-	return boolean(true)
+	return ddl.AppendBool(nil, true), nil
 }
 func (s *sessions) participants(room *room, detailed bool) ([]byte, error) {
 	var members []owner

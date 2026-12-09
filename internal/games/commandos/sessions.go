@@ -68,11 +68,6 @@ func (s *sessions) disconnect(peer prudp.Peer, pid uint32) {
 		}
 	}
 }
-func boolResult(v bool) ([]byte, error) {
-	var w ddl.Writer
-	w.Bool(v)
-	return w.Bytes()
-}
 func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if pid < 1000 {
 		return nil, errors.New("Commandos requires a named account")
@@ -141,23 +136,23 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]b
 		return w.Bytes()
 	}
 	if !exists {
-		return boolResult(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	switch request.Method {
 	case 11:
 		if room.members[who] {
-			return boolResult(true)
+			return ddl.AppendBool(nil, true), nil
 		}
 		if len(room.members) >= 8 {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		for member := range room.members {
 			if member.PID == pid {
-				return boolResult(false)
+				return ddl.AppendBool(nil, false), nil
 			}
 		}
 		room.members[who] = true
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	case 12:
 		if room.owner == who {
 			s.removeRoomRoutes(id, room)
@@ -166,10 +161,10 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]b
 			s.relay.RemoveParticipant(relayOwner(who), id)
 			delete(room.members, who)
 		}
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	case 26, 27:
 		if room.owner != who {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		// The host passes an empty String to RegisterLocalURL (0x464610).
 		// In that form publish the connection's proven observed endpoint.
@@ -178,25 +173,25 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]b
 		}
 		endpoint, err := ddl.ParseStationURL(text)
 		if err != nil || endpoint.PID != pid || endpoint.Address.Addr() != peer.Addr.Addr() {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		registered, err := ddl.ParseStationURL(s.peers[who].url)
 		if err != nil || endpoint.Fields["CID"] != registered.Fields["CID"] ||
 			(endpoint.Fields["RVCID"] != "" && endpoint.Fields["RVCID"] != registered.Fields["RVCID"]) {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		published := ddl.WithRVCID(text)
 		if len(published) > 512 {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		room.url = published
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	case 30:
 		if room.owner != who {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		room.data.State = state
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	}
 	return nil, service.Unsupported("unsupported Commandos matchmaking method")
 }
@@ -213,12 +208,12 @@ func (s *sessions) put(who participant, request rmc.Request) ([]byte, error) {
 	if request.Method == 4 {
 		room, ok := s.rooms[g.ID]
 		if !ok || room.owner != who {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		g.OwnerPID = who.PID
 		g.HostPID = who.PID
 		room.data = g
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	}
 	if g.ID != 0 {
 		return nil, ddl.ErrMalformed

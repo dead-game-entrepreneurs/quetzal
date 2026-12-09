@@ -59,15 +59,15 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 	case 11:
 		if !exists {
 			s.joinRejected(owner, gid, "room not found")
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		if _, already := room.members[owner]; already {
 			s.roomEvent("matchmaking participation reused", owner, gid, room)
-			return boolReply(true), nil
+			return ddl.AppendBool(nil, true), nil
 		}
 		if !room.migrationUntil.IsZero() {
 			s.joinRejected(owner, gid, "host migration pending")
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		limit, _ := strconv.Atoi(room.fields["maxPlayers"])
 		_, invited := s.invites[gid][pid]
@@ -79,7 +79,7 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 				reason = "room full"
 			}
 			s.joinRejected(owner, gid, reason)
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		room.members[owner] = text
 		if room.data.Type == "TTLRound" {
@@ -90,12 +90,12 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 		s.rooms[gid] = room
 		delete(s.invites[gid], pid)
 		s.roomEvent("matchmaking participant joined", owner, gid, room)
-		return boolReply(true), nil
+		return ddl.AppendBool(nil, true), nil
 	case 12:
 		if !exists {
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
-		return boolReply(s.leaveRoom(owner, gid, room, "participation cancelled")), nil
+		return ddl.AppendBool(nil, s.leaveRoom(owner, gid, room, "participation cancelled")), nil
 	case 13:
 		if !exists {
 			return ddl.AppendU32(nil, 0), nil
@@ -137,9 +137,9 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 		if !exists || !s.updateHost(owner, gid, room, request.Method, text) {
 			s.logger().Warn("matchmaking host update rejected", "pid", pid, "peer", peer.ID,
 				"gid", gid, "method", request.Method, "room_exists", exists, "url_empty", text == "")
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
-		return boolReply(true), nil
+		return ddl.AppendBool(nil, true), nil
 	case 28:
 		ok := exists && room.url != "" && (room.fields["isPrivate"] != "1" || roomMember(room, pid) || room.owner == owner)
 		url := ""
@@ -147,21 +147,21 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 			url = s.forcedURL(owner, room.owner, gid, room.url)
 			ok = url != ""
 		}
-		return ddl.AppendString(boolReply(ok), url), nil
+		return ddl.AppendString(ddl.AppendBool(nil, ok), url), nil
 	case 29:
 		if !exists {
-			return ddl.AppendU32(boolReply(false), 0), nil
+			return ddl.AppendU32(ddl.AppendBool(nil, false), 0), nil
 		}
-		return ddl.AppendU32(boolReply(true), room.state), nil
+		return ddl.AppendU32(ddl.AppendBool(nil, true), room.state), nil
 	case 30:
 		if !exists || room.owner != owner || !room.migrationUntil.IsZero() {
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		room.state = state
 		binary.LittleEndian.PutUint32(room.data.Payload[32:], state)
 		s.rooms[gid] = room
 		s.roomEvent("matchmaking room state changed", owner, gid, room)
-		return boolReply(true), nil
+		return ddl.AppendBool(nil, true), nil
 	default:
 		return nil, service.Unsupported("unsupported lobby method")
 	}

@@ -105,13 +105,6 @@ func splitPair(key string) (uint32, uint32, error) {
 	return a, b, nil
 }
 
-func boolReply(v bool) []byte {
-	if v {
-		return []byte{1}
-	}
-	return []byte{0}
-}
-
 // relation is one player's view of another.
 type relation struct{ friend, incoming, outgoing bool }
 
@@ -169,7 +162,7 @@ func (s *social) friends(pid uint32, request rmc.Request) ([]byte, bool, error) 
 	}
 	if target == 0 || target == pid || s.games.name(target) == "" {
 		s.games.log.Info("rsvpsp friend request refused", "method", request.Method, "pid", pid, "target", target)
-		return boolReply(false), true, nil
+		return ddl.AppendBool(nil, false), true, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -225,7 +218,7 @@ func (s *social) friends(pid uint32, request rmc.Request) ([]byte, bool, error) 
 		s.games.notifyPlayer(target, pid, eventFriend, pid, uint32(event), s.games.name(pid))
 	}
 	s.games.log.Info("rsvpsp friends", "method", request.Method, "pid", pid, "target", target, "ok", ok, "event", event)
-	return boolReply(ok), true, nil
+	return ddl.AppendBool(nil, ok), true, nil
 }
 
 // list is Spark 60/10: List of (u32 PID, String name, String status,

@@ -36,11 +36,11 @@ func (s *sessionRegistry) extension(peer prudp.Peer, pid uint32, request rmc.Req
 		if !exists {
 			s.pruneFinished()
 			if round, ok := s.finished[gid]; ok {
-				return boolReply(round.room.reporters[owner]), nil
+				return ddl.AppendBool(nil, round.room.reporters[owner]), nil
 			}
-			return boolReply(false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
-		return boolReply(s.leaveRoom(owner, gid, room, "participation ended")), nil
+		return ddl.AppendBool(nil, s.leaveRoom(owner, gid, room, "participation ended")), nil
 	}
 	accessible := exists && (room.fields["isPrivate"] != "1" || room.owner == owner || roomMember(room, pid))
 	s.mu.Unlock()

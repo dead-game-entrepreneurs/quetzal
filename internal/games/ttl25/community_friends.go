@@ -75,7 +75,7 @@ func (c *community) friends(pid uint32, request rmc.Request) ([]byte, error) {
 		return nil, ddl.ErrMalformed
 	}
 	if target == 0 || target == pid || c.accountName(target) == "" {
-		return boolReply(false), nil
+		return ddl.AppendBool(nil, false), nil
 	}
 	return c.transaction(func(s *communityState) ([]byte, error) {
 		edge := friendship(pid, target)
@@ -83,7 +83,7 @@ func (c *community) friends(pid uint32, request rmc.Request) ([]byte, error) {
 		switch request.Method {
 		case 11, 12:
 			if s.Blocks[outgoing] || s.Blocks[incoming] || s.Friends[edge] {
-				return boolReply(false), nil
+				return ddl.AppendBool(nil, false), nil
 			}
 			if s.Invites[incoming] {
 				delete(s.Invites, incoming)
@@ -93,14 +93,14 @@ func (c *community) friends(pid uint32, request rmc.Request) ([]byte, error) {
 			}
 		case 13:
 			if !s.Invites[incoming] && !s.Friends[edge] {
-				return boolReply(false), nil
+				return ddl.AppendBool(nil, false), nil
 			}
 			delete(s.Invites, incoming)
 			delete(s.Invites, outgoing)
 			s.Friends[edge] = true
 		case 14:
 			if !s.Invites[incoming] && !s.Blocks[outgoing] {
-				return boolReply(false), nil
+				return ddl.AppendBool(nil, false), nil
 			}
 			delete(s.Invites, incoming)
 			if block {
@@ -112,7 +112,7 @@ func (c *community) friends(pid uint32, request rmc.Request) ([]byte, error) {
 			delete(s.Invites, incoming)
 			delete(s.Blocks, outgoing)
 		}
-		return boolReply(true), nil
+		return ddl.AppendBool(nil, true), nil
 	})
 }
 
