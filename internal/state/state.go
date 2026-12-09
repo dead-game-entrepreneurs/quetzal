@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 )
 
 func Open(directory string) (*os.File, kerberos.Key, error) {

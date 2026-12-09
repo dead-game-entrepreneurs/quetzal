@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 func TestCompetitionRoundRequiresExactRoundOwnerAndRanking(t *testing.T) {

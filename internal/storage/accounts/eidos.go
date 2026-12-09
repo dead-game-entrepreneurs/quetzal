@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // ValidateEidos checks the Eidos publisher's account records, shared by 25 to

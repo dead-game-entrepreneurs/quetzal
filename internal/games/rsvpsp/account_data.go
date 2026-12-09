@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 
-	"github.com/princebyyourlogic/quetzal/internal/service"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
 
 var errUnsupported = service.Unsupported("rsvpsp: unsupported title RPC")

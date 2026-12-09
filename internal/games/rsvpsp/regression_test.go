@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 )
 
 type logBuffer struct {

@@ -5,7 +5,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 )
 
 func validKey(key string) bool {

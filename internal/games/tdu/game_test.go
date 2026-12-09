@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/proxycrypto"
-	"github.com/princebyyourlogic/quetzal/internal/state"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/proxycrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/state"
 )
 
 type Addresses struct{ Auth, Secure, Master, Proxy netip.AddrPort }

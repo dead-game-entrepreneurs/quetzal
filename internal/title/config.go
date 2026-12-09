@@ -7,8 +7,8 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
-	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/peerrelay"
 )
 
 // Config is the configuration of a title whose bind, ports, payload wrapper

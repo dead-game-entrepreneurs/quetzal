@@ -3,9 +3,9 @@ package ttl25
 import (
 	"strconv"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // Competition 26/2 registers a round with its ranking. The retail round-create

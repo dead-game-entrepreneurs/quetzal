@@ -3,8 +3,8 @@ package ttl25
 import (
 	"sort"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 // 0x348930 maps these wire values to OSIPlayer flags; the UI filter at

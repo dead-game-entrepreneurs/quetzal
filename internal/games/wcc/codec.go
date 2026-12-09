@@ -3,7 +3,7 @@ package wcc
 import (
 	"bytes"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // readIDs reads a List<u32> of at most limit entries.

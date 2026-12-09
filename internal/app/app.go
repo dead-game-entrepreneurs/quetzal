@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/capture"
-	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/capture"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 )
 
 type Config struct {

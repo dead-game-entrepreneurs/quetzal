@@ -3,7 +3,7 @@ package rsvpsp
 import (
 	"encoding/binary"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // putString writes a String the way the Spark client's records expect: the

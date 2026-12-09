@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/princebyyourlogic/quetzal/internal/storage/jsonfile"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 // Save tenant state before publishing it in memory. Social and stat stores

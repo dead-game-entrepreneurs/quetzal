@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
-	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 func TestEmptySocialQueriesHaveCompleteNativeReplies(t *testing.T) {

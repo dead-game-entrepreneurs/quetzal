@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 )
 
 type readyHandler struct{ ready chan string }

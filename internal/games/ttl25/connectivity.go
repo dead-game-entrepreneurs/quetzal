@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // Admit only currently published room endpoints. Private rooms require an

@@ -9,7 +9,7 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 // ErrMalformed is the RMC malformed-message error, shared so callers can

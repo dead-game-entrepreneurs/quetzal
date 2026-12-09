@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // These are title-native names from the personal-map builder at 0x10e5e0.

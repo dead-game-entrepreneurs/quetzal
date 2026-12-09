@@ -8,8 +8,8 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/ednet"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/nativeproxy"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/ednet"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/nativeproxy"
 )
 
 func service(t *testing.T, opts Options) *Service {

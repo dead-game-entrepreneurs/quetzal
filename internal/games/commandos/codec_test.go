@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 func nativeGathering(t *testing.T) (gathering, []byte) {

@@ -5,11 +5,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
-	"github.com/princebyyourlogic/quetzal/internal/service"
-	"github.com/princebyyourlogic/quetzal/internal/service/health"
-	"github.com/princebyyourlogic/quetzal/tests/support/quazaltest"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/health"
+	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
 )
 
 func reply(b ...byte) service.Handler {

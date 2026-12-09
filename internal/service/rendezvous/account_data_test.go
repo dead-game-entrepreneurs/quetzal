@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 
-	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 func TestContactUpdateRequiresOwnProofAndCommitsBeforeSuccess(t *testing.T) {

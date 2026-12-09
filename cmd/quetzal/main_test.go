@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/app"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/app"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 
-	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 func testTenantsConfig(t *testing.T) app.Config {

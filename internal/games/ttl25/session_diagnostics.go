@@ -7,9 +7,9 @@ import (
 	"log/slog"
 	"strconv"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 var silentSessionLog = slog.New(slog.NewTextHandler(io.Discard, nil))

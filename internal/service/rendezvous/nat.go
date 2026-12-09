@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 // ProbeInstruction is a title-authorized native traversal request to a live,

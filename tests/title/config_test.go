@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/commandos"
-	"github.com/princebyyourlogic/quetzal/internal/games/snowblind"
-	"github.com/princebyyourlogic/quetzal/internal/title"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/commandos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/snowblind"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
 )
 
 var publicIP = netip.MustParseAddr("192.0.2.10")

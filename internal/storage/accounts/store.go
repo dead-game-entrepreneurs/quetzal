@@ -17,11 +17,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 
-	"github.com/princebyyourlogic/quetzal/internal/storage/jsonfile"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 // GuestPID is the SDK guest's PID, reserved in every store.

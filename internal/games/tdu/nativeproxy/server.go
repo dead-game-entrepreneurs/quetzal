@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/proxycrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/proxycrypto"
 )
 
 var (

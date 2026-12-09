@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/ednet"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/nativeproxy"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/ednet"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/nativeproxy"
 )
 
 func TestNativeDebugLogsCorrelateDistinctFailuresWithoutPayloads(t *testing.T) {

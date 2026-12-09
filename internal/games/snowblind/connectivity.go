@@ -5,10 +5,10 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/peerrelay"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // URL publication is limited to the ticket-proven owner and observed source IP.

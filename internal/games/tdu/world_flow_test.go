@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/ednet"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/presence"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/sessionmaster"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/titledata"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/ednet"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/presence"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/sessionmaster"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/titledata"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 func testAccount(t *testing.T, a Addresses, name string, nonce uint32) (uint32, *protocolClient) {

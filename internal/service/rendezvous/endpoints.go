@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 )
 
 // NewEndpoints composes auth and secure roles over application-owned sockets

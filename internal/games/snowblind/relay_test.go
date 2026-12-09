@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/peerrelay"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 func snowblindRelayFixture(t *testing.T, mode, publicIP string) (*sessions, *peerrelay.Relay, []prudp.Peer, []string, uint32) {

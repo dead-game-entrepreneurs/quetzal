@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 // Statistics. Every stat record (0x08ba6b38) carries two float vectors. The

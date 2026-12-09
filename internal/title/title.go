@@ -23,12 +23,12 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/service"
-	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
-	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 // Transport is a title's PRUDP dialect on its auth and secure endpoints.

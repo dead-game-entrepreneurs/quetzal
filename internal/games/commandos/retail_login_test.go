@@ -3,10 +3,10 @@ package commandos
 import (
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
-	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 // The 2026-11-23 US retail attempt sent 37 application bytes: selector 0,

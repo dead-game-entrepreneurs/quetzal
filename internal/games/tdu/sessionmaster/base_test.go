@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/ednet"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/ednet"
 )
 
 func genericRequest(cid uint32, name string) GenericRequest {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 func TestMOTDLocalesReloadAndRetainLastValidMessage(t *testing.T) {

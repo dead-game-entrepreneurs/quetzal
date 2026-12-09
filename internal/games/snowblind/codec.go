@@ -1,7 +1,7 @@
 package snowblind
 
 import (
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // Native BO3Match fields: 0x15dd10/0x15dd88, with the shared Gathering base.

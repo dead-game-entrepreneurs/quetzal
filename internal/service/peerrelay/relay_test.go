@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
-	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
 )
 
 func relaySocket(t *testing.T, ip string) *net.UDPConn {

@@ -3,10 +3,10 @@ package ttl25
 import (
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
-	"github.com/princebyyourlogic/quetzal/internal/service"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
 
 // socialBootstrap supplies initial empty social/statistics state. Mutation and

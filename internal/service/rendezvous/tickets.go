@@ -3,7 +3,7 @@ package rendezvous
 import (
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 )
 
 // Tickets is the Kerberos state one tenant's auth and secure roles share:

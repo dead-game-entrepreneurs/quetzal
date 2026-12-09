@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 const queryPrefix = "INNER JOIN BO3Matches ON Gatherings.id = BO3Matches.gid WHERE Gatherings.type='BO3Match' AND BO3Matches.platform="

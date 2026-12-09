@@ -12,13 +12,13 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
-	"github.com/princebyyourlogic/quetzal/internal/service"
-	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
-	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
-	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
-	"github.com/princebyyourlogic/quetzal/internal/title"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/peerrelay"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
 )
 
 // signupPrincipal is the bootstrap name and password the client signs up

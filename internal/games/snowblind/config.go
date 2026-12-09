@@ -3,7 +3,7 @@ package snowblind
 import (
 	"net/netip"
 
-	"github.com/princebyyourlogic/quetzal/internal/title"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
 )
 
 // Config is the operator configuration (QUETZAL_SNOWBLIND_*).

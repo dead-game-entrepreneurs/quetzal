@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
 )
 
 const sessionMigrationTTL = 30 * time.Second

@@ -4,8 +4,8 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/ttl25"
-	"github.com/princebyyourlogic/quetzal/tests/support/quazaltest"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/ttl25"
+	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
 )
 
 // TestRouting pins which service answers each RMC protocol/method for an

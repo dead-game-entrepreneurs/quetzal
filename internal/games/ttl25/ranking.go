@@ -1,10 +1,10 @@
 package ttl25
 
 import (
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
-	"github.com/princebyyourlogic/quetzal/internal/service/ranking"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/ranking"
 )
 
 var rankingSpec = ranking.Spec{Description: "Nonladder", Name: "NonladderRanking"}

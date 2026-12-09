@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/ttl25"
-	"github.com/princebyyourlogic/quetzal/tests/support/quazaltest"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/ttl25"
+	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
 )
 
 // The ttl1-3.quazal.net alternates are full auth endpoints that hand out the

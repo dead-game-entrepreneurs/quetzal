@@ -4,9 +4,9 @@ import (
 	"math"
 	"sort"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 
-	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 // The native menu uses six values. Rank is ordinal; the unrecovered historical

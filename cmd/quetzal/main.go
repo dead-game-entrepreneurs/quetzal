@@ -14,15 +14,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/app"
-	"github.com/princebyyourlogic/quetzal/internal/game"
-	"github.com/princebyyourlogic/quetzal/internal/games/commandos"
-	"github.com/princebyyourlogic/quetzal/internal/games/rsvpsp"
-	"github.com/princebyyourlogic/quetzal/internal/games/snowblind"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu"
-	"github.com/princebyyourlogic/quetzal/internal/games/ttl25"
-	"github.com/princebyyourlogic/quetzal/internal/games/wcc"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/app"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/commandos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/rsvpsp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/snowblind"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/ttl25"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/wcc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 )
 
 func main() {

@@ -1,8 +1,8 @@
 package snowblind
 
 import (
-	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 // clanNotMember is mapped to clan1_dialog_error_notinclan by native 0x1fa6d8.
