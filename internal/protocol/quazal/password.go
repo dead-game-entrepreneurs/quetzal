@@ -4,12 +4,14 @@ import (
 	"encoding/hex"
 	"errors"
 
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 // ChangePassword persists an initial hash and revokes all previously issued
 // tickets and live proofs for this PID. No raw password reaches storage.
-func (s *Store) ChangePassword(pid uint32, initial quazalcrypto.Key) error {
+func (s *Store) ChangePassword(pid uint32, initial kerberos.Key) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	updated := make(map[string]Account, len(s.accounts))
@@ -47,16 +49,16 @@ func (s *Service) changePassword(state *peerState, args []byte) ([]byte, error) 
 	if !state.proof || !state.registered || state.guest {
 		return nil, errors.New("password change requires a registered named account")
 	}
-	r := reader{data: args}
-	text := r.str(32)
-	if !r.done() || len(text) != 32 {
-		return nil, ErrRMC
+	r := ddl.NewReader(args)
+	text := r.String(32)
+	if !r.Done() || len(text) != 32 {
+		return nil, ddl.ErrMalformed
 	}
 	raw, err := hex.DecodeString(text)
 	if err != nil {
-		return nil, ErrRMC
+		return nil, ddl.ErrMalformed
 	}
-	var initial quazalcrypto.Key
+	var initial kerberos.Key
 	copy(initial[:], raw)
 	if err := s.options.Store.ChangePassword(state.pid, initial); err != nil {
 		return nil, err

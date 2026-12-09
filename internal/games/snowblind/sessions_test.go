@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func sessionFixture(t *testing.T) (*sessions, []prudp.Peer, []string) {
@@ -27,15 +29,15 @@ func sessionFixture(t *testing.T) (*sessions, []prudp.Peer, []string) {
 	return s, peers, urls
 }
 func matchFixture() gathering {
-	return gathering{Kind: "BO3Match", Gathering: quazal.Gathering{MinParticipants: 1, MaxParticipants: 2, Policy: 7, Flags: 16, Description: "Synthetic room"}, Platform: 1, Mode: 2, Mods: 2, Players: 1, Map: 300}
+	return gathering{Kind: "BO3Match", Gathering: ddl.Gathering{MinParticipants: 1, MaxParticipants: 2, Policy: 7, Flags: 16, Description: "Synthetic room"}, Platform: 1, Mode: 2, Mods: 2, Players: 1, Map: 300}
 }
-func gidArgs(id uint32) []byte { return encode(func(w *quazal.Writer) { w.U32(id) }) }
+func gidArgs(id uint32) []byte { return encode(func(w *ddl.Writer) { w.U32(id) }) }
 func messageArgs(id uint32, text string) []byte {
-	return encode(func(w *quazal.Writer) { w.U32(id); w.String(text) })
+	return encode(func(w *ddl.Writer) { w.U32(id); w.String(text) })
 }
 func callMatch(t *testing.T, s *sessions, p prudp.Peer, pid uint32, protocol byte, method uint32, args []byte) []byte {
 	t.Helper()
-	b, err := s.handle(p, pid, quazal.Request{Protocol: protocol, Method: method, Args: args})
+	b, err := s.handle(p, pid, rmc.Request{Protocol: protocol, Method: method, Args: args})
 	if err != nil {
 		t.Fatalf("%d/%d: %v", protocol, method, err)
 	}
@@ -47,7 +49,7 @@ func createMatch(t *testing.T, s *sessions, p prudp.Peer) uint32 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := quazal.NewReader(callMatch(t, s, p, 1000, 21, 1, b))
+	r := ddl.NewReader(callMatch(t, s, p, 1000, 21, 1, b))
 	id := r.U32()
 	if id < 10000 || !r.Done() {
 		t.Fatal("assigned ID")
@@ -58,12 +60,12 @@ func TestLobbySearchOwnershipCapacityAndCleanup(t *testing.T) {
 	s, peers, urls := sessionFixture(t)
 	host, joiner := peers[0], peers[1]
 	id := createMatch(t, s, host)
-	query := encode(func(w *quazal.Writer) { w.String(queryPrefix + "1" + queryPopulation) })
+	query := encode(func(w *ddl.Writer) { w.String(queryPrefix + "1" + queryPopulation) })
 	search := func() []byte { return callMatch(t, s, joiner, 1001, 101, 3, query) }
 	if !bytes.Equal(search(), []byte{0, 0, 0, 0}) {
 		t.Fatal("unpublished lobby leaked")
 	}
-	result := quazal.NewReader(callMatch(t, s, host, 1000, 21, 21, gidArgs(id)))
+	result := ddl.NewReader(callMatch(t, s, host, 1000, 21, 21, gidArgs(id)))
 	if !result.Bool() {
 		t.Fatal("FindByID missing")
 	}
@@ -80,16 +82,16 @@ func TestLobbySearchOwnershipCapacityAndCleanup(t *testing.T) {
 	if !bytes.Equal(callMatch(t, s, host, 1000, 21, 26, messageArgs(id, urls[0])), []byte{1}) {
 		t.Fatal("publish host")
 	}
-	r := quazal.NewReader(search())
+	r := ddl.NewReader(search())
 	if r.U32() != 1 {
 		t.Fatal("search result missing")
 	}
 	data = r.Any(2048)
-	g, err := decodeGathering(encode(func(w *quazal.Writer) { w.Any(data) }))
+	g, err := decodeGathering(encode(func(w *ddl.Writer) { w.Any(data) }))
 	if err != nil || g.ID != id || g.OwnerPID != 1000 || g.HostPID != 1000 || g.Players != 1 {
 		t.Fatal("search gathering", g, err)
 	}
-	if r.U32() != 1 || r.String(512) != quazal.WithRVCID(urls[0]) || !r.Done() {
+	if r.U32() != 1 || r.String(512) != ddl.WithRVCID(urls[0]) || !r.Done() {
 		t.Fatal("search must include native URL list")
 	}
 	if !bytes.Equal(callMatch(t, s, joiner, 1001, 21, 11, messageArgs(id, "guest")), []byte{1}) {
@@ -101,7 +103,7 @@ func TestLobbySearchOwnershipCapacityAndCleanup(t *testing.T) {
 	if !bytes.Equal(callMatch(t, s, peers[2], 1002, 21, 11, messageArgs(id, "")), []byte{0}) {
 		t.Fatal("capacity bypass")
 	}
-	details := quazal.NewReader(callMatch(t, s, host, 1000, 50, 3, encode(func(w *quazal.Writer) { w.U32(id); w.Bool(true) })))
+	details := ddl.NewReader(callMatch(t, s, host, 1000, 50, 3, encode(func(w *ddl.Writer) { w.U32(id); w.Bool(true) })))
 	if details.U32() != 2 || details.U32() != 1000 || details.String(255) != "player_1000" || details.String(512) != "host" || details.U32() != 1001 || details.String(255) != "player_1001" || details.String(512) != "guest" || !details.Done() {
 		t.Fatal("detailed participants")
 	}
@@ -110,7 +112,7 @@ func TestLobbySearchOwnershipCapacityAndCleanup(t *testing.T) {
 	updated.Map = 301
 	updated.Mods = 128
 	body, _ := updated.encode()
-	if b, err := s.handle(joiner, 1001, quazal.Request{Protocol: 21, Method: 4, Args: body}); err == nil && !bytes.Equal(b, []byte{0}) {
+	if b, err := s.handle(joiner, 1001, rmc.Request{Protocol: 21, Method: 4, Args: body}); err == nil && !bytes.Equal(b, []byte{0}) {
 		t.Fatal("foreign update")
 	}
 	if !bytes.Equal(callMatch(t, s, host, 1000, 21, 4, body), []byte{1}) {
@@ -122,7 +124,7 @@ func TestLobbySearchOwnershipCapacityAndCleanup(t *testing.T) {
 	if s.rooms[id].data.Mode != 3 || s.rooms[id].data.Map != 301 {
 		t.Fatal("metadata update lost")
 	}
-	targets, err := s.probe(joiner, 1001, []string{quazal.WithRVCID(urls[0])})
+	targets, err := s.probe(joiner, 1001, []string{ddl.WithRVCID(urls[0])})
 	if err != nil || len(targets) != 1 || targets[0].ID != host.ID {
 		t.Fatal("published host probe", err)
 	}
@@ -149,7 +151,7 @@ func TestRegistrationBoundsAndRoundAssociation(t *testing.T) {
 	host := peers[0]
 	body, _ := matchFixture().encode()
 	for n := range len(body) {
-		if _, err := s.handle(host, 1000, quazal.Request{Protocol: 21, Method: 1, Args: body[:n]}); err == nil {
+		if _, err := s.handle(host, 1000, rmc.Request{Protocol: 21, Method: 1, Args: body[:n]}); err == nil {
 			t.Fatalf("truncation %d", n)
 		}
 	}
@@ -157,14 +159,14 @@ func TestRegistrationBoundsAndRoundAssociation(t *testing.T) {
 	if !bytes.Equal(callMatch(t, s, host, 1000, 21, 1, body), gidArgs(id)) {
 		t.Fatal("duplicate registration")
 	}
-	round := gathering{Kind: "Gathering", Gathering: quazal.Gathering{Description: "BO3Round", Policy: 1}}
+	round := gathering{Kind: "Gathering", Gathering: ddl.Gathering{Description: "BO3Round", Policy: 1}}
 	b, _ := round.encode()
-	r := quazal.NewReader(callMatch(t, s, host, 1000, 21, 1, b))
+	r := ddl.NewReader(callMatch(t, s, host, 1000, 21, 1, b))
 	rid := r.U32()
 	if !r.Done() || rid == id {
 		t.Fatal("round ID")
 	}
-	assoc := encode(func(w *quazal.Writer) { w.U32(1); w.U32(rid) })
+	assoc := encode(func(w *ddl.Writer) { w.U32(1); w.U32(rid) })
 	if !bytes.Equal(callMatch(t, s, peers[1], 1001, 26, 2, assoc), []byte{0}) {
 		t.Fatal("foreign round association")
 	}
@@ -208,12 +210,12 @@ func TestGatheringURLBatchDeduplicatesAndBoundsRequests(t *testing.T) {
 	id := createMatch(t, s, peers[0])
 	callMatch(t, s, peers[0], 1000, 21, 11, messageArgs(id, ""))
 	callMatch(t, s, peers[0], 1000, 21, 26, messageArgs(id, urls[0]))
-	args := encode(func(w *quazal.Writer) { w.U32(3); w.U32(id); w.U32(id); w.U32(9999) })
-	r := quazal.NewReader(callMatch(t, s, peers[1], 1001, 50, 4, args))
-	if r.U32() != 1 || r.U32() != id || r.U32() != 1 || r.String(512) != quazal.WithRVCID(urls[0]) || !r.Done() {
+	args := encode(func(w *ddl.Writer) { w.U32(3); w.U32(id); w.U32(id); w.U32(9999) })
+	r := ddl.NewReader(callMatch(t, s, peers[1], 1001, 50, 4, args))
+	if r.U32() != 1 || r.U32() != id || r.U32() != 1 || r.String(512) != ddl.WithRVCID(urls[0]) || !r.Done() {
 		t.Fatal("batch URL reply")
 	}
-	if _, err := s.handle(peers[1], 1001, quazal.Request{Protocol: 50, Method: 4, Args: gidArgs(33)}); err == nil {
+	if _, err := s.handle(peers[1], 1001, rmc.Request{Protocol: 50, Method: 4, Args: gidArgs(33)}); err == nil {
 		t.Fatal("unbounded URL batch")
 	}
 }

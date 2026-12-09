@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type Accounts interface {
@@ -24,7 +26,7 @@ func New(store *Store, accounts Accounts) (*Service, error) {
 	}
 	return &Service{store, accounts}, nil
 }
-func (s *Service) Handle(pid uint32, q quazal.Request) ([]byte, error) {
+func (s *Service) Handle(pid uint32, q rmc.Request) ([]byte, error) {
 	a, ok := s.accounts.LookupPID(pid)
 	if !ok {
 		return nil, errors.New("unknown title data account")
@@ -37,7 +39,7 @@ func (s *Service) Handle(pid uint32, q quazal.Request) ([]byte, error) {
 	}
 	return nil, errors.New("unsupported title data protocol")
 }
-func (s *Service) stats(a quazal.Account, q quazal.Request) ([]byte, error) {
+func (s *Service) stats(a quazal.Account, q rmc.Request) ([]byte, error) {
 	r := reader{b: q.Args}
 	switch q.Method {
 	case 1:
@@ -232,7 +234,7 @@ func slicePage[T any](rows []T, start, count uint32) []T {
 	end := min(uint64(len(rows)), uint64(start)+uint64(count))
 	return rows[int(start):int(end)]
 }
-func (s *Service) challenge(a quazal.Account, q quazal.Request) ([]byte, error) {
+func (s *Service) challenge(a quazal.Account, q rmc.Request) ([]byte, error) {
 	r := reader{b: q.Args}
 	switch q.Method {
 	case 1:

@@ -9,7 +9,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/games/tdu/sessionmaster"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 const callerPID, targetPID uint32 = 2001, 2002
@@ -177,7 +178,7 @@ func TestTDUConnectionDataMethodTwoWire(t *testing.T) {
 	f := setup(t)
 	args := binary.LittleEndian.AppendUint32(nil, 0)
 	args = binary.LittleEndian.AppendUint32(args, targetPID)
-	request := quazal.Request{Protocol: 11, Method: 2, Args: args}
+	request := rmc.Request{Protocol: 11, Method: 2, Args: args}
 	wire, e := f.r.HandleRPC(f.caller, callerPID, request)
 	if e != nil {
 		t.Fatal(e)

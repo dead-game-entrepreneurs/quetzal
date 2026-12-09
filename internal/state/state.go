@@ -11,30 +11,30 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 )
 
-func Open(directory string) (*os.File, quazalcrypto.Key, error) {
+func Open(directory string) (*os.File, kerberos.Key, error) {
 	lock, err := Lock(directory)
 	if err != nil {
-		return nil, quazalcrypto.Key{}, err
+		return nil, kerberos.Key{}, err
 	}
 	key, err := PrincipalKey(directory)
 	if err != nil {
 		lock.Close()
-		return nil, quazalcrypto.Key{}, err
+		return nil, kerberos.Key{}, err
 	}
 	return lock, key, nil
 }
 
 // The service principal key is generated once. Replacing it invalidates issued
 // destination tickets, so a server restart must load the same private value.
-func PrincipalKey(directory string) (quazalcrypto.Key, error) {
+func PrincipalKey(directory string) (kerberos.Key, error) {
 	return LoadKey(directory, "principal.key")
 }
 
-func LoadKey(directory, name string) (quazalcrypto.Key, error) {
-	var key quazalcrypto.Key
+func LoadKey(directory, name string) (kerberos.Key, error) {
+	var key kerberos.Key
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\") {
 		return key, errors.New("key name must be a single filename")
 	}
@@ -68,7 +68,7 @@ func LoadKey(directory, name string) (quazalcrypto.Key, error) {
 		return LoadKey(directory, name)
 	}
 	if err != nil {
-		return quazalcrypto.Key{}, err
+		return kerberos.Key{}, err
 	}
 	if _, err = file.Write(key[:]); err == nil {
 		err = file.Sync()
@@ -79,7 +79,7 @@ func LoadKey(directory, name string) (quazalcrypto.Key, error) {
 	}
 	if err != nil {
 		_ = os.Remove(path)
-		return quazalcrypto.Key{}, err
+		return kerberos.Key{}, err
 	}
 	return key, nil
 }

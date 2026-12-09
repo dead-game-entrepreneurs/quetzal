@@ -16,9 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // client speaks the retail byte shapes over real loopback UDP: checksum seed
@@ -32,7 +35,7 @@ type client struct {
 	call     uint32
 	// pending holds server-initiated requests that arrived while waiting for
 	// a reply; they were answered at once, as the retail dispatcher does.
-	pending []quazal.Request
+	pending []rmc.Request
 }
 
 func wrap(plain []byte) []byte {
@@ -100,10 +103,10 @@ func dial(t *testing.T, addr netip.AddrPort, security []byte) (*client, []byte) 
 	return c, ack.Payload[1:]
 }
 
-func (c *client) exchange(protocol byte, method uint32, args []byte) quazal.Response {
+func (c *client) exchange(protocol byte, method uint32, args []byte) rmc.Response {
 	c.t.Helper()
 	c.call++
-	message, err := quazal.EncodeRequest(quazal.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
+	message, err := rmc.EncodeRequest(rmc.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -125,7 +128,7 @@ func (c *client) exchange(protocol byte, method uint32, args []byte) quazal.Resp
 			c.pending = append(c.pending, c.answer(p.Payload[1:]))
 			continue
 		}
-		reply, err := quazal.ParseResponse(p.Payload[1:])
+		reply, err := rmc.ParseResponse(p.Payload[1:])
 		if err != nil {
 			c.t.Fatal(err)
 		}
@@ -135,17 +138,17 @@ func (c *client) exchange(protocol byte, method uint32, args []byte) quazal.Resp
 		return reply
 	}
 	c.t.Fatalf("no reply to %d/%d", protocol, method)
-	return quazal.Response{}
+	return rmc.Response{}
 }
 
 // answer replies to a server-initiated request with an empty success.
-func (c *client) answer(wire []byte) quazal.Request {
+func (c *client) answer(wire []byte) rmc.Request {
 	c.t.Helper()
-	request, err := quazal.ParseRequest(wire)
+	request, err := rmc.ParseRequest(wire)
 	if err != nil {
 		c.t.Fatalf("server request %x: %v", wire, err)
 	}
-	reply, err := quazal.SuccessReply(request, nil)
+	reply, err := rmc.SuccessReply(request, nil)
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -155,7 +158,7 @@ func (c *client) answer(wire []byte) quazal.Request {
 }
 
 // serverCall returns the next server-initiated request, already answered.
-func (c *client) serverCall() quazal.Request {
+func (c *client) serverCall() rmc.Request {
 	c.t.Helper()
 	if len(c.pending) > 0 {
 		request := c.pending[0]
@@ -174,7 +177,7 @@ func (c *client) serverCall() quazal.Request {
 		return c.answer(p.Payload[1:])
 	}
 	c.t.Fatal("no server-initiated request")
-	return quazal.Request{}
+	return rmc.Request{}
 }
 
 func (c *client) rpc(protocol byte, method uint32, args []byte) []byte {
@@ -215,7 +218,7 @@ func publicRecord() []byte {
 func privateRecord() []byte { return record(str("Favourite city?"), str("Vegas")) }
 
 func signupArgs(name, password string, public, private []byte) []byte {
-	initial := quazalcrypto.InitialKey([]byte(password))
+	initial := kerberos.InitialKey([]byte(password))
 	return cat(str(name), str(hex.EncodeToString(initial[:])), u32(0x20), str("player@example.test"),
 		anyData(publicType, public), anyData(privateType, private))
 }
@@ -266,7 +269,7 @@ func startWithLog(t *testing.T, log *slog.Logger) adapter {
 	}
 	authPort := uint16(conns[0].LocalAddr().(*net.UDPAddr).Port)
 	securePort := uint16(conns[1].LocalAddr().(*net.UDPAddr).Port)
-	var key quazalcrypto.Key
+	var key kerberos.Key
 	if _, err := rand.Read(key[:]); err != nil {
 		t.Fatal(err)
 	}
@@ -302,15 +305,15 @@ func startWithLog(t *testing.T, log *slog.Logger) adapter {
 }
 
 // login performs 10/1 and 10/3 and returns the PID and service ticket.
-func login(t *testing.T, a adapter, name string, key quazalcrypto.Key) (uint32, quazalcrypto.ServiceTicketEnvelope, bool) {
+func login(t *testing.T, a adapter, name string, key kerberos.Key) (uint32, kerberos.ServiceTicketEnvelope, bool) {
 	t.Helper()
 	c, _ := dial(t, a.auth, nil)
 	reply := c.exchange(10, 1, str(name))
 	if !reply.Success {
-		return 0, quazalcrypto.ServiceTicketEnvelope{}, false
+		return 0, kerberos.ServiceTicketEnvelope{}, false
 	}
 	b := reply.Payload
-	if binary.LittleEndian.Uint32(b) != quazal.Success {
+	if binary.LittleEndian.Uint32(b) != rmc.Success {
 		t.Fatal("login result")
 	}
 	pid := binary.LittleEndian.Uint32(b[4:])
@@ -319,37 +322,37 @@ func login(t *testing.T, a adapter, name string, key quazalcrypto.Key) (uint32, 
 	if !strings.HasPrefix(url, "prudps:/") || !strings.Contains(url, ";port="+strconv.Itoa(int(a.secure.Port()))+";") {
 		t.Fatalf("secure URL %q", url)
 	}
-	if key == (quazalcrypto.Key{}) {
-		return pid, quazalcrypto.ServiceTicketEnvelope{}, true
+	if key == (kerberos.Key{}) {
+		return pid, kerberos.ServiceTicketEnvelope{}, true
 	}
-	if _, err := quazalcrypto.Open(key, proof); err != nil {
+	if _, err := kerberos.Open(key, proof); err != nil {
 		t.Fatalf("login proof: %v", err)
 	}
 	sealed, rest := buffer(t, c.rpc(10, 3, cat(u32(pid), u32(2)))[4:])
 	if len(rest) != 0 {
 		t.Fatal("ticket trailing bytes")
 	}
-	envelope, err := quazalcrypto.OpenServiceTicket(key, sealed)
+	envelope, err := kerberos.OpenServiceTicket(key, sealed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return pid, envelope, true
 }
 
-func secure(t *testing.T, a adapter, pid uint32, ticket quazalcrypto.ServiceTicketEnvelope, nonce uint32, register bool) *client {
+func secure(t *testing.T, a adapter, pid uint32, ticket kerberos.ServiceTicketEnvelope, nonce uint32, register bool) *client {
 	t.Helper()
-	payload, err := quazalcrypto.BuildConnect(ticket.Ticket, ticket.SessionKey, quazalcrypto.Challenge{PrincipalID: pid, Nonce: nonce})
+	payload, err := kerberos.BuildConnect(ticket.Ticket, ticket.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: nonce})
 	if err != nil {
 		t.Fatal(err)
 	}
 	c, reply := dial(t, a.secure, payload)
-	if err := quazalcrypto.VerifyConnectReply(reply, nonce); err != nil {
+	if err := kerberos.VerifyConnectReply(reply, nonce); err != nil {
 		t.Fatal(err)
 	}
 	if register {
 		local := "prudp:/address=192.168.1.30;port=3658;stream=3;sid=15;type=2"
 		got := c.rpc(11, 1, cat(u32(1), str(local)))
-		if binary.LittleEndian.Uint32(got) != quazal.Success {
+		if binary.LittleEndian.Uint32(got) != rmc.Success {
 			t.Fatal("registration failed")
 		}
 		if url := readStr(t, got[8:]); !strings.Contains(url, "PID="+strconv.FormatUint(uint64(pid), 10)) {
@@ -361,7 +364,7 @@ func secure(t *testing.T, a adapter, pid uint32, ticket quazalcrypto.ServiceTick
 
 func guest(t *testing.T, a adapter, nonce uint32, register bool) *client {
 	t.Helper()
-	pid, ticket, ok := login(t, a, "guest", quazalcrypto.PasswordKey([]byte("h7fyctiuucf"), quazal.GuestPID))
+	pid, ticket, ok := login(t, a, "guest", kerberos.PasswordKey([]byte("h7fyctiuucf"), quazal.GuestPID))
 	if !ok || pid != quazal.GuestPID {
 		t.Fatal("guest login")
 	}
@@ -386,7 +389,7 @@ func TestSignupWithProfileThenLoginOverUDP(t *testing.T) {
 		t.Fatal("server answered a frame with WCC's checksum seed")
 	}
 
-	if _, _, ok := login(t, a, "Keller", quazalcrypto.Key{}); ok {
+	if _, _, ok := login(t, a, "Keller", kerberos.Key{}); ok {
 		t.Fatal("unknown account logged in")
 	}
 	unregistered := guest(t, a, 1, false)
@@ -423,7 +426,7 @@ func TestSignupWithProfileThenLoginOverUDP(t *testing.T) {
 		t.Fatalf("stored account %+v", account)
 	}
 
-	key := quazalcrypto.ExtendInitial(quazalcrypto.InitialKey([]byte("pass1234")), account.PID)
+	key := kerberos.ExtendInitial(kerberos.InitialKey([]byte("pass1234")), account.PID)
 	pid, ticket, ok := login(t, a, "Keller", key)
 	if !ok || pid != account.PID {
 		t.Fatal("named login")
@@ -549,7 +552,7 @@ func account(t *testing.T, a adapter, name string, nonce uint32) (*client, uint3
 		t.Fatal(err)
 	}
 	acct, _ := store.Lookup(name)
-	key := quazalcrypto.ExtendInitial(quazalcrypto.InitialKey([]byte("pass1234")), acct.PID)
+	key := kerberos.ExtendInitial(kerberos.InitialKey([]byte("pass1234")), acct.PID)
 	pid, ticket, ok := login(t, a, name, key)
 	if !ok {
 		t.Fatal("login")
@@ -588,17 +591,17 @@ func TestHostedGameFlowOverUDP(t *testing.T) {
 		args   []byte
 	}{{20, browseArgs()}, {21, quickMatchArgs()}} {
 		got := joiner.rpc(60, request.method, request.args)
-		r := reader{b: got}
-		if r.u32() != 1 || r.str(64) != sparkGameType {
+		r := ddl.NewReader(got)
+		if r.U32() != 1 || r.String(64) != sparkGameType {
 			t.Fatalf("60/%d games %x", request.method, got)
 		}
-		record := r.take(int(r.u32()))
-		if r.err != nil || binary.LittleEndian.Uint32(record[4:]) != id || binary.LittleEndian.Uint32(record[8:]) != hostPID ||
+		record := r.Raw(int(r.U32()))
+		if r.Err() != nil || binary.LittleEndian.Uint32(record[4:]) != id || binary.LittleEndian.Uint32(record[8:]) != hostPID ||
 			binary.LittleEndian.Uint32(record[12:]) != hostPID || !bytes.Contains(record, []byte("VEGAS")) {
 			t.Fatalf("listed record %x", record)
 		}
-		if r.u32() != 1 || r.u32() != id || r.u32() != 2 ||
-			r.str(256) != "udp:/address=192.168.10.175;port=1000;RVCID=1" || r.str(256) != "udp:/port=1000;address=192.168.10.175;RVCID=1" || !r.done() {
+		if r.U32() != 1 || r.U32() != id || r.U32() != 2 ||
+			r.String(256) != "udp:/address=192.168.10.175;port=1000;RVCID=1" || r.String(256) != "udp:/port=1000;address=192.168.10.175;RVCID=1" || !r.Done() {
 			t.Fatalf("60/%d URLs %x", request.method, got)
 		}
 	}
@@ -608,29 +611,29 @@ func TestHostedGameFlowOverUDP(t *testing.T) {
 	}
 
 	got := joiner.rpc(60, 5, cat(u32(id), []byte{0, 0}))
-	r := reader{b: got}
-	if r.u32() != 2 || r.str(256) != "udp:/address=192.168.10.175;port=1000;RVCID=1" || r.str(256) == "" {
+	r := ddl.NewReader(got)
+	if r.U32() != 2 || r.String(256) != "udp:/address=192.168.10.175;port=1000;RVCID=1" || r.String(256) == "" {
 		t.Fatalf("join reply URLs %x", got)
 	}
 	// Player records: the host, then the joiner (PID, name, status 2, two
 	// empty stat objects).
-	wantPlayers := func(r *reader, pids ...uint32) {
+	wantPlayers := func(r *ddl.Reader, pids ...uint32) {
 		t.Helper()
-		if n := r.u32(); n != uint32(len(pids)) {
+		if n := r.U32(); n != uint32(len(pids)) {
 			t.Fatalf("%d player records", n)
 		}
 		for _, pid := range pids {
-			if r.u32() != pid || r.str(64) == "" || r.u32() != 2 || r.u32() != 0 || r.u32() != 0 {
+			if r.U32() != pid || r.String(64) == "" || r.U32() != 2 || r.U32() != 0 || r.U32() != 0 {
 				t.Fatalf("record for %d", pid)
 			}
 		}
 	}
-	wantPlayers(&r, hostPID, joinerPID)
-	if r.str(64) != sparkGameType {
+	wantPlayers(r, hostPID, joinerPID)
+	if r.String(64) != sparkGameType {
 		t.Fatalf("join reply game %x", got)
 	}
-	r.take(int(r.u32()))
-	if !r.done() {
+	r.Raw(int(r.U32()))
+	if !r.Done() {
 		t.Fatalf("join reply trailing %x", got)
 	}
 
@@ -638,20 +641,20 @@ func TestHostedGameFlowOverUDP(t *testing.T) {
 	// name), then 901000 asking it to refresh records for the game.
 	for _, want := range []struct{ kind, param1, param2 uint32 }{{900002, joinerPID, id}, {901000, id, 0}} {
 		event := host.serverCall()
-		r := reader{b: event.Args}
-		if event.Protocol != 14 || event.Method != 1 || r.u32() != joinerPID || r.u32() != want.kind || r.u32() != want.param1 || r.u32() != want.param2 {
+		r := ddl.NewReader(event.Args)
+		if event.Protocol != 14 || event.Method != 1 || r.U32() != joinerPID || r.U32() != want.kind || r.U32() != want.param1 || r.U32() != want.param2 {
 			t.Fatalf("notification %+v %x", event, event.Args)
 		}
-		name := r.str(64)
-		if (want.kind == 900002) != (name == "Joiner") || !r.done() {
+		name := r.String(64)
+		if (want.kind == 900002) != (name == "Joiner") || !r.Done() {
 			t.Fatalf("notification text %q", name)
 		}
 	}
 	// 60/9 returns records for the requested PIDs that are players.
 	records := host.rpc(60, 9, cat(u32(id), u32(3), u32(hostPID), u32(joinerPID), u32(999), u32(0), u32(20)))
-	r = reader{b: records}
-	wantPlayers(&r, hostPID, joinerPID)
-	if !r.done() {
+	r = ddl.NewReader(records)
+	wantPlayers(r, hostPID, joinerPID)
+	if !r.Done() {
 		t.Fatalf("60/9 trailing %x", records)
 	}
 	if joiner.exchange(60, 5, cat(u32(id+1), []byte{0, 0})).Success {
@@ -747,13 +750,13 @@ func TestHostedGameFlowOverUDP(t *testing.T) {
 	}
 	for _, want := range []struct{ kind, param1, param2 uint32 }{{900002, joinerPID, second}, {901000, second, 0}} {
 		event := host.serverCall()
-		r := reader{b: event.Args}
-		if r.u32() == 0 || r.u32() != want.kind || r.u32() != want.param1 || r.u32() != want.param2 {
+		r := ddl.NewReader(event.Args)
+		if r.U32() == 0 || r.U32() != want.kind || r.U32() != want.param1 || r.U32() != want.param2 {
 			t.Fatalf("next-round notification %x", event.Args)
 		}
 	}
-	r = reader{b: host.rpc(60, 9, cat(u32(second), u32(2), u32(hostPID), u32(joinerPID), u32(0), u32(20)))}
-	wantPlayers(&r, hostPID, joinerPID)
+	r = ddl.NewReader(host.rpc(60, 9, cat(u32(second), u32(2), u32(hostPID), u32(joinerPID), u32(0), u32(20))))
+	wantPlayers(r, hostPID, joinerPID)
 	if got := joiner.rpc(60, 21, quickMatchArgs()); !bytes.Contains(got, []byte("udp:/fullhouse")) {
 		t.Fatalf("next-round game not listed %x", got)
 	}
@@ -766,18 +769,18 @@ func TestHostedGameFlowOverUDP(t *testing.T) {
 	// (captured request: "(1)TRIS", ResultRange 0/20). Here the description
 	// is the captured create's ("VEGAS"); an unknown one finds nothing.
 	got = joiner.rpc(21, 18, cat(str("VEGAS"), u32(0), u32(20)))
-	r = reader{b: got}
-	if r.u32() != 1 || r.str(64) != sparkGameType {
+	r = ddl.NewReader(got)
+	if r.U32() != 1 || r.String(64) != sparkGameType {
 		t.Fatalf("21/18 %x", got)
 	}
-	if record := r.take(int(r.u32())); r.err != nil || binary.LittleEndian.Uint32(record[4:]) != id || !r.done() {
+	if record := r.Raw(int(r.U32())); r.Err() != nil || binary.LittleEndian.Uint32(record[4:]) != id || !r.Done() {
 		t.Fatalf("21/18 record %x", got)
 	}
 	// Joining the next-round game hands out the host's real addresses, not
 	// the "udp:/fullhouse" placeholder.
 	got = joiner.rpc(60, 5, cat(u32(id), []byte{0, 0}))
-	r = reader{b: got}
-	if r.u32() != 2 || r.str(256) != "udp:/address=192.168.10.175;port=1000;RVCID=1" {
+	r = ddl.NewReader(got)
+	if r.U32() != 2 || r.String(256) != "udp:/address=192.168.10.175;port=1000;RVCID=1" {
 		t.Fatalf("next-round join URLs %x", got)
 	}
 	captured, _ := hex.DecodeString("080028312954524953000000000014000000")
@@ -797,11 +800,11 @@ func TestDisconnectsUpdateGames(t *testing.T) {
 	joiner := prudp.Peer{ID: 2, LocalPort: SecurePort}
 	g.registered(host, 1000, "")
 	g.registered(joiner, 1001, "")
-	request := quazal.Request{Protocol: SparkProtocol, Method: 4, Args: createArgs(t)}
+	request := rmc.Request{Protocol: SparkProtocol, Method: 4, Args: createArgs(t)}
 	if _, ok, err := g.spark(host, 1000, request); !ok || err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := g.spark(joiner, 1001, quazal.Request{Protocol: SparkProtocol, Method: 5, Args: cat(u32(1), []byte{0, 0})}); !ok || err != nil {
+	if _, ok, err := g.spark(joiner, 1001, rmc.Request{Protocol: SparkProtocol, Method: 5, Args: cat(u32(1), []byte{0, 0})}); !ok || err != nil {
 		t.Fatal(err)
 	}
 	if calls := g.serverCalls(); len(calls) != 2 || calls[0].Peer != host || calls[1].Peer != host {
@@ -818,8 +821,8 @@ func TestDisconnectsUpdateGames(t *testing.T) {
 	if len(calls) != 1 || calls[0].Peer != host || g.byID[1].has(1001) {
 		t.Fatalf("leave notifications %+v", calls)
 	}
-	r := reader{b: calls[0].Args}
-	if r.u32() != 1001 || r.u32() != 900000 || r.u32() != 1001 || r.u32() != 1 {
+	r := ddl.NewReader(calls[0].Args)
+	if r.U32() != 1001 || r.U32() != 900000 || r.U32() != 1001 || r.U32() != 1 {
 		t.Fatalf("leave event %x", calls[0].Args)
 	}
 	g.disconnect(host, 1000)
@@ -843,7 +846,7 @@ func TestNewGamesTakeTheLowestFreeID(t *testing.T) {
 	g := newGames(log, func(uint32) string { return "" })
 	create := func(peer prudp.Peer, pid uint32) uint32 {
 		t.Helper()
-		reply, ok, err := g.spark(peer, pid, quazal.Request{Protocol: SparkProtocol, Method: 4, Args: createArgs(t)})
+		reply, ok, err := g.spark(peer, pid, rmc.Request{Protocol: SparkProtocol, Method: 4, Args: createArgs(t)})
 		if !ok || err != nil {
 			t.Fatal(err)
 		}
@@ -865,20 +868,20 @@ func TestNewGamesTakeTheLowestFreeID(t *testing.T) {
 }
 
 func TestValidateAccountData(t *testing.T) {
-	public := quazal.AnyData{Type: publicType, Payload: publicRecord()}
-	private := quazal.AnyData{Type: privateType, Payload: privateRecord()}
+	public := ddl.AnyData{Type: publicType, Payload: publicRecord()}
+	private := ddl.AnyData{Type: privateType, Payload: privateRecord()}
 	if err := ValidateAccountData(public, private); err != nil {
 		t.Fatal(err)
 	}
-	long := quazal.AnyData{Type: publicType, Payload: record(str(strings.Repeat("x", maxField+1)), []byte{0}, make([]byte, 8), str(""), str(""), str(""), str(""))}
+	long := ddl.AnyData{Type: publicType, Payload: record(str(strings.Repeat("x", maxField+1)), []byte{0}, make([]byte, 8), str(""), str(""), str(""), str(""))}
 	if ValidateAccountData(long, private) == nil {
 		t.Fatal("overlong field accepted")
 	}
-	inner := quazal.AnyData{Type: privateType, Payload: record([]byte{4, 0, 'a', 0, 'b', 0}, str(""))}
+	inner := ddl.AnyData{Type: privateType, Payload: record([]byte{4, 0, 'a', 0, 'b', 0}, str(""))}
 	if ValidateAccountData(public, inner) == nil {
 		t.Fatal("String with an inner NUL accepted")
 	}
-	err := ValidateAccountData(public, quazal.AnyData{Type: privateType, Payload: record(str("secret"))})
+	err := ValidateAccountData(public, ddl.AnyData{Type: privateType, Payload: record(str("secret"))})
 	if err == nil || strings.Contains(err.Error(), hex.EncodeToString([]byte("secret"))) {
 		t.Fatalf("private record error leaked or missing: %v", err)
 	}
@@ -896,7 +899,7 @@ func TestLeavingAndRejoining(t *testing.T) {
 	g.registered(joiner, 1000, "")
 	call := func(peer prudp.Peer, pid, method uint32, args []byte) []byte {
 		t.Helper()
-		reply, ok, err := g.spark(peer, pid, quazal.Request{Protocol: SparkProtocol, Method: method, Args: args})
+		reply, ok, err := g.spark(peer, pid, rmc.Request{Protocol: SparkProtocol, Method: method, Args: args})
 		if !ok || err != nil {
 			t.Fatalf("60/%d: %v", method, err)
 		}
@@ -913,8 +916,8 @@ func TestLeavingAndRejoining(t *testing.T) {
 	if g.byID[id].has(1000) || len(calls) != 1 || calls[0].Peer != host {
 		t.Fatalf("leave: players %v, calls %+v", g.byID[id].players, calls)
 	}
-	r := reader{b: calls[0].Args}
-	if r.u32() != 1000 || r.u32() != eventParticipation || r.u32() != 1000 || r.u32() != id {
+	r := ddl.NewReader(calls[0].Args)
+	if r.U32() != 1000 || r.U32() != eventParticipation || r.U32() != 1000 || r.U32() != id {
 		t.Fatalf("leave event %x", calls[0].Args)
 	}
 	// The game in play is still listed and joinable from the friends list.
@@ -931,7 +934,7 @@ func TestLeavingAndRejoining(t *testing.T) {
 	}
 	// A leave for another game or a malformed one changes nothing.
 	call(joiner, 1000, 16, cat(u32(id+1), u32(0)))
-	if _, _, err := g.spark(joiner, 1000, quazal.Request{Protocol: SparkProtocol, Method: 16, Args: u32(id)}); err == nil {
+	if _, _, err := g.spark(joiner, 1000, rmc.Request{Protocol: SparkProtocol, Method: 16, Args: u32(id)}); err == nil {
 		t.Fatal("short 60/16 accepted")
 	}
 	if !g.byID[id].has(1000) {

@@ -8,9 +8,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type communityFixture struct {
@@ -28,15 +30,15 @@ func newCommunityFixture(t *testing.T) *communityFixture {
 		t.Fatal(err)
 	}
 	f := &communityFixture{store: store}
-	f.a, err = store.CreateWithContact("Alice", quazalcrypto.Key{1}, "alice@example.test")
+	f.a, err = store.CreateWithContact("Alice", kerberos.Key{1}, "alice@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.b, err = store.Create("Bob", quazalcrypto.Key{2})
+	f.b, err = store.Create("Bob", kerberos.Key{2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.d, err = store.Create("David", quazalcrypto.Key{3})
+	f.d, err = store.Create("David", kerberos.Key{3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +54,7 @@ func newCommunityFixture(t *testing.T) *communityFixture {
 }
 func communityCall(t *testing.T, c *community, peer prudp.Peer, pid, m uint32, args []byte) []byte {
 	t.Helper()
-	b, err := c.handle(peer, pid, quazal.Request{Protocol: 101, Method: m, Args: args})
+	b, err := c.handle(peer, pid, rmc.Request{Protocol: 101, Method: m, Args: args})
 	if err != nil {
 		t.Fatalf("method %d: %v", m, err)
 	}
@@ -180,7 +182,7 @@ func TestStatisticsSnapshotScopesPersistenceAndReplay(t *testing.T) {
 		peer prudp.Peer
 		pid  uint32
 	}{{f.pa, f.a.PID}, {f.pb, f.b.PID}} {
-		b, err = s.lobby(p.peer, p.pid, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+		b, err = s.lobby(p.peer, p.pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -228,14 +230,14 @@ func TestStatisticsSnapshotScopesPersistenceAndReplay(t *testing.T) {
 		t.Fatal("derived browser fields mutated stored counters")
 	}
 	changed := append(rankingU32(nil, 87), floatBytes(append([]float32{2}, personal[1:]...))...)
-	if _, err := c.handle(f.pa, f.a.PID, quazal.Request{Protocol: 101, Method: 9, Args: changed}); err == nil {
+	if _, err := c.handle(f.pa, f.a.PID, rmc.Request{Protocol: 101, Method: 9, Args: changed}); err == nil {
 		t.Fatal("conflicting report accepted")
 	}
-	if _, err := c.handle(f.pd, f.d.PID, quazal.Request{Protocol: 101, Method: 9, Args: pArgs}); err == nil {
+	if _, err := c.handle(f.pd, f.d.PID, rmc.Request{Protocol: 101, Method: 9, Args: pArgs}); err == nil {
 		t.Fatal("unassociated report accepted")
 	}
 	personal[0] = float32(math.NaN())
-	if _, err := c.handle(f.pa, f.a.PID, quazal.Request{Protocol: 101, Method: 9, Args: append(rankingU32(nil, 87), floatBytes(personal)...)}); err == nil {
+	if _, err := c.handle(f.pa, f.a.PID, rmc.Request{Protocol: 101, Method: 9, Args: append(rankingU32(nil, 87), floatBytes(personal)...)}); err == nil {
 		t.Fatal("nonfinite report accepted")
 	}
 	wantStatus(t, communityCall(t, c, f.pa, f.a.PID, 4, rankingU32(nil, f.a.PID)), 1)
@@ -255,7 +257,7 @@ func TestCommunityFailedWritesAndCorruption(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Chmod(filepath.Dir(c.path), 0700)
-	if _, err := c.handle(f.pa, f.a.PID, quazal.Request{Protocol: 101, Method: 11, Args: rankingString(nil, "Bob")}); err == nil {
+	if _, err := c.handle(f.pa, f.a.PID, rmc.Request{Protocol: 101, Method: 11, Args: rankingString(nil, "Bob")}); err == nil {
 		t.Fatal("write succeeded in read-only state directory")
 	}
 	if len(c.state.Invites) != 0 {
@@ -276,7 +278,7 @@ func TestCommunityFailedWritesAndCorruption(t *testing.T) {
 
 func TestCommunityNoClanAndAccountDataWire(t *testing.T) {
 	f := newCommunityFixture(t)
-	want, err := socialBootstrap(quazal.Request{Protocol: 101, Method: 17})
+	want, err := socialBootstrap(rmc.Request{Protocol: 101, Method: 17})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +305,7 @@ func TestAllDocumentedTitleMethodShapes(t *testing.T) {
 		t.Fatal(err)
 	}
 	gid := binary.LittleEndian.Uint32(b)
-	b, err = s.lobby(f.pa, f.a.PID, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+	b, err = s.lobby(f.pa, f.a.PID, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,12 +328,12 @@ func TestAllDocumentedTitleMethodShapes(t *testing.T) {
 		25: rankingString(u(1), "Alice"), 26: rankingString(u(1), "Alice"), 27: rankingString(u(1), "Alice"), 28: {1}, 29: u(f.b.PID), 30: nil, 31: u(f.b.PID), 32: u(f.b.PID), 33: u(f.b.PID), 34: rankingString(nil, "Notice"), 35: nil, 36: nil, 37: u(25), 38: rankingString(nil, "English"), 39: nil,
 	}
 	for method := uint32(1); method <= 39; method++ {
-		request := quazal.Request{Protocol: 101, Method: method, CallID: method, Args: args[method]}
-		wire, err := quazal.EncodeRequest(request)
+		request := rmc.Request{Protocol: 101, Method: method, CallID: method, Args: args[method]}
+		wire, err := rmc.EncodeRequest(request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		parsed, err := quazal.ParseRequest(wire)
+		parsed, err := rmc.ParseRequest(wire)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -339,11 +341,11 @@ func TestAllDocumentedTitleMethodShapes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("documented method %d unavailable: %v", method, err)
 		}
-		reply, err := quazal.SuccessReply(parsed, payload)
+		reply, err := rmc.SuccessReply(parsed, payload)
 		if err != nil {
 			t.Fatal(err)
 		}
-		decoded, err := quazal.ParseResponse(reply)
+		decoded, err := rmc.ParseResponse(reply)
 		if err != nil || !decoded.Success || decoded.Method != method || decoded.CallID != method {
 			t.Fatalf("method %d response envelope", method)
 		}

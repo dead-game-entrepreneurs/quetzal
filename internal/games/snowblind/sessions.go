@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type owner struct {
@@ -60,7 +62,7 @@ func (s *sessions) registered(p prudp.Peer, pid uint32, url string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.peers[identity(p, pid)] = registration{p, quazal.WithRVCID(url)}
+	s.peers[identity(p, pid)] = registration{p, ddl.WithRVCID(url)}
 }
 
 // Only ticket-proven secure registrations reach this registry. Presence follows
@@ -98,11 +100,11 @@ func (r *room) updateCount() {
 	}
 }
 func boolean(v bool) ([]byte, error) {
-	var w quazal.Writer
+	var w ddl.Writer
 	w.Bool(v)
 	return w.Bytes()
 }
-func (s *sessions) handle(p prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if pid < 1000 {
 		return nil, errors.New("Snowblind requires a named account")
 	}
@@ -130,10 +132,10 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request quazal.Request) ([]b
 		return s.extension(who, request)
 	}
 	if request.Protocol == 26 && request.Method == 2 {
-		r := quazal.NewReader(request.Args)
+		r := ddl.NewReader(request.Args)
 		ranking, gid := r.U32(), r.U32()
 		if !r.Done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		room, ok := s.rooms[gid]
 		if !ok || room.owner != who || room.data.Kind != "Gathering" || ranking != 1 {
@@ -148,7 +150,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request quazal.Request) ([]b
 	if request.Protocol != 21 && !(request.Protocol == 101 && request.Method == 5) {
 		return nil, errors.New("unsupported Snowblind matchmaking protocol")
 	}
-	r := quazal.NewReader(request.Args)
+	r := ddl.NewReader(request.Args)
 	id := r.U32()
 	var text string
 	var state uint32
@@ -167,7 +169,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request quazal.Request) ([]b
 		}
 	}
 	if !r.Done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	room, exists := s.rooms[id]
 	if request.Protocol == 101 {
@@ -191,7 +193,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request quazal.Request) ([]b
 		}
 		return s.leave(who, id, room)
 	}
-	var w quazal.Writer
+	var w ddl.Writer
 	switch request.Method {
 	case 21:
 		w.Bool(exists)
@@ -202,7 +204,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request quazal.Request) ([]b
 			}
 			w.Raw(b)
 		} else {
-			w.Any(quazal.AnyData{})
+			w.Any(ddl.AnyData{})
 		}
 		return w.Bytes()
 	case 13, 15:
@@ -286,9 +288,9 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request quazal.Request) ([]b
 		room.data.State = state
 		return boolean(true)
 	}
-	return nil, quazal.ErrRMC
+	return nil, ddl.ErrMalformed
 }
-func (s *sessions) put(who owner, request quazal.Request) ([]byte, error) {
+func (s *sessions) put(who owner, request rmc.Request) ([]byte, error) {
 	g, err := decodeGathering(request.Args)
 	if err != nil {
 		return nil, err
@@ -317,7 +319,7 @@ func (s *sessions) put(who owner, request quazal.Request) ([]byte, error) {
 		return boolean(true)
 	}
 	if g.ID != 0 || g.OwnerPID != 0 || g.HostPID != 0 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	capacity := g.MaxParticipants
 	var parent uint32
@@ -338,7 +340,7 @@ func (s *sessions) put(who owner, request quazal.Request) ([]byte, error) {
 	for id, room := range s.rooms {
 		if room.owner.pid == who.pid && room.data.Kind == g.Kind {
 			if room.owner == who && bytes.Equal(room.input, request.Args) {
-				var w quazal.Writer
+				var w ddl.Writer
 				w.U32(id)
 				return w.Bytes()
 			}
@@ -363,7 +365,7 @@ func (s *sessions) put(who owner, request quazal.Request) ([]byte, error) {
 	}
 	s.rooms[id] = created
 	s.log.Info("matchmaking gathering registered", "gid", id, "pid", who.pid, "kind", g.Kind, "mode", g.Mode, "map", g.Map, "capacity", capacity)
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(id)
 	return w.Bytes()
 }
@@ -391,7 +393,7 @@ func (s *sessions) participants(room *room, detailed bool) ([]byte, error) {
 		}
 	}
 	sort.Slice(members, func(i, j int) bool { return members[i].pid < members[j].pid })
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(uint32(len(members)))
 	for _, p := range members {
 		w.U32(p.pid)
@@ -425,10 +427,10 @@ func (s *sessions) urls(caller owner, id uint32, room *room) []string {
 	return urls
 }
 func (s *sessions) search(caller owner, args []byte) ([]byte, error) {
-	r := quazal.NewReader(args)
+	r := ddl.NewReader(args)
 	query := r.String(2048)
 	if !r.Done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	predicate, err := parseQuery(query)
 	if err != nil {
@@ -442,7 +444,7 @@ func (s *sessions) search(caller owner, args []byte) ([]byte, error) {
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	ids = ids[:min(len(ids), 100)]
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(uint32(len(ids)))
 	for _, id := range ids {
 		room := s.rooms[id]
@@ -460,19 +462,19 @@ func (s *sessions) search(caller owner, args []byte) ([]byte, error) {
 	}
 	return w.Bytes()
 }
-func (s *sessions) extension(who owner, request quazal.Request) ([]byte, error) {
-	r := quazal.NewReader(request.Args)
+func (s *sessions) extension(who owner, request rmc.Request) ([]byte, error) {
+	r := ddl.NewReader(request.Args)
 	id := r.U32()
 	if request.Method == 4 {
 		if id > 32 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		ids := make([]uint32, id)
 		for i := range ids {
 			ids[i] = r.U32()
 		}
 		if !r.Done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		seen := map[uint32]bool{}
 		selected := []uint32{}
@@ -482,7 +484,7 @@ func (s *sessions) extension(who owner, request quazal.Request) ([]byte, error) 
 				seen[gid] = true
 			}
 		}
-		var w quazal.Writer
+		var w ddl.Writer
 		w.U32(uint32(len(selected)))
 		for _, gid := range selected {
 			w.U32(gid)
@@ -498,13 +500,13 @@ func (s *sessions) extension(who owner, request quazal.Request) ([]byte, error) 
 	case 1:
 		r.String(512)
 		if !r.Done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		return s.leave(who, id, s.rooms[id])
 	case 2, 3:
 		r.Bool()
 		if !r.Done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		return s.participants(s.rooms[id], request.Method == 3)
 	default:

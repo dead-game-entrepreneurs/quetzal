@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type sessionOwner struct {
@@ -29,7 +31,7 @@ func ownerOf(peer prudp.Peer, pid uint32) sessionOwner {
 
 type sessionRecord struct {
 	owner   sessionOwner
-	data    quazal.AnyData
+	data    ddl.AnyData
 	fields  map[string]string
 	input   []byte
 	members map[sessionOwner]string
@@ -71,24 +73,24 @@ func newSessions() *sessionRegistry {
 var sessionNumbers = []string{"levelIndex", "gameType", "timeLimit", "scoreLimit", "tagLimit", "bestOfSeries", "maxPlayers", "reservedPlayers", "totalConnectedPlayers"}
 var sessionBools = []string{"isCustomQuery", "isRanked", "isPrivate", "playersRespawn", "friendlyFire", "apprehension", "arcadeDamage", "selfDamage", "alternatingTeams"}
 
-func readNewSession(args []byte) (quazal.AnyData, map[string]string, error) {
+func readNewSession(args []byte) (ddl.AnyData, map[string]string, error) {
 	r := rankingReader{b: args}
-	data := quazal.AnyData{Type: r.str()}
+	data := ddl.AnyData{Type: r.str()}
 	n := r.u32()
 	if (data.Type != "TTLSession" && data.Type != "TTLRound") || n > 2048 {
-		return data, nil, quazal.ErrRMC
+		return data, nil, ddl.ErrMalformed
 	}
 	data.Payload = bytes.Clone(r.take(int(n)))
 	if !r.done() {
-		return data, nil, quazal.ErrRMC
+		return data, nil, ddl.ErrMalformed
 	}
 	r = rankingReader{b: data.Payload}
 	body := r.u32()
-	baseReader := quazal.NewReader(r.b)
+	baseReader := ddl.NewReader(r.b)
 	base := baseReader.Gathering()
 	r.take(len(r.b) - baseReader.Remaining())
 	if baseReader.Err() != nil || len(base.Description) > 255 {
-		r.err = quazal.ErrRMC
+		r.err = ddl.ErrMalformed
 	}
 	id, owner, host := base.ID, base.OwnerPID, base.HostPID
 	min, max := uint32(base.MinParticipants), uint32(base.MaxParticipants)
@@ -102,7 +104,7 @@ func readNewSession(args []byte) (quazal.AnyData, map[string]string, error) {
 		for _, name := range sessionBools {
 			b := r.take(1)
 			if b == nil || b[0] > 1 {
-				return data, nil, quazal.ErrRMC
+				return data, nil, ddl.ErrMalformed
 			}
 			fields[name] = strconv.Itoa(int(b[0]))
 		}
@@ -125,16 +127,16 @@ func readNewSession(args []byte) (quazal.AnyData, map[string]string, error) {
 		fields["totalConnectedPlayers"] = "0"
 	}
 	if !r.done() || uint64(body) != uint64(len(data.Payload)-4) || id != 0 || owner != 0 || host != 0 || min > max || max > 32 {
-		return data, nil, quazal.ErrRMC
+		return data, nil, ddl.ErrMalformed
 	}
 	if data.Type == "TTLSession" && (max == 0 || !acceptsText(description) || fields["levelName"] == "") {
-		return data, nil, quazal.ErrRMC
+		return data, nil, ddl.ErrMalformed
 	}
 	players, _ := strconv.ParseUint(fields["maxPlayers"], 10, 32)
 	reserved, _ := strconv.ParseUint(fields["reservedPlayers"], 10, 32)
 	connected, _ := strconv.ParseUint(fields["totalConnectedPlayers"], 10, 32)
 	if players == 0 || players > 32 || reserved > players || connected > players {
-		return data, nil, quazal.ErrRMC
+		return data, nil, ddl.ErrMalformed
 	}
 	return data, fields, nil
 }
@@ -182,7 +184,7 @@ func (s *sessionRegistry) unregister(peer prudp.Peer, pid uint32, args []byte) (
 	r := rankingReader{b: args}
 	id := r.u32()
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -228,26 +230,26 @@ func parseSessionQuery(query string) (map[string]string, error) {
 	for _, term := range strings.Split(strings.TrimPrefix(query, prefix), " AND ") {
 		parts := strings.SplitN(term, " = ", 2)
 		if len(parts) != 2 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		if parts[0] == "Gatherings.type" {
 			if hasType || parts[1] != "'TTLSession'" {
-				return nil, quazal.ErrRMC
+				return nil, ddl.ErrMalformed
 			}
 			hasType = true
 			continue
 		}
 		if !strings.HasPrefix(parts[0], "TTLSessions.") {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		name := strings.TrimPrefix(parts[0], "TTLSessions.")
 		value := parts[1]
 		if _, duplicate := filters[name]; duplicate {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		if name == "levelName" {
 			if len(value) < 2 || value[0] != '\'' || value[len(value)-1] != '\'' || strings.Contains(value[1:len(value)-1], "'") {
-				return nil, quazal.ErrRMC
+				return nil, ddl.ErrMalformed
 			}
 			filters[name] = value[1 : len(value)-1]
 			continue
@@ -265,28 +267,28 @@ func parseSessionQuery(query string) (map[string]string, error) {
 		}
 		n, err := strconv.ParseUint(value, 10, 32)
 		if !known || err != nil || isBool && n > 1 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		filters[name] = strconv.FormatUint(n, 10)
 	}
 	if !hasType {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	return filters, nil
 }
 
 func (s *sessionRegistry) search(args []byte) ([]byte, error) {
-	return s.searchFor(prudp.Peer{}, 0, quazal.Request{Protocol: 101, Method: 2, Args: args})
+	return s.searchFor(prudp.Peer{}, 0, rmc.Request{Protocol: 101, Method: 2, Args: args})
 }
 
-func (s *sessionRegistry) searchFor(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (s *sessionRegistry) searchFor(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	r := rankingReader{b: request.Args}
 	query := r.strLimit(4096)
 	offset, count := r.u32(), r.u32()
 	log := s.searchLogger(peer, pid, request, query, offset, count)
 	if !r.done() || count > 100 {
 		log.Warn("matchmaking search rejected", "reason", "invalid request envelope or result limit")
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	filters, err := parseSessionQuery(query)
 	if err != nil {

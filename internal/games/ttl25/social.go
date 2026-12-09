@@ -4,13 +4,14 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // socialBootstrap supplies initial empty social/statistics state. Mutation and
 // populated statistics remain unsupported. Access is gated by the shared
 // service's registered named-account proof before calling this adapter.
-func socialBootstrap(request quazal.Request) ([]byte, error) {
+func socialBootstrap(request rmc.Request) ([]byte, error) {
 	if request.Protocol != 101 {
 		return nil, errors.New("unsupported social protocol")
 	}
@@ -22,19 +23,19 @@ func socialBootstrap(request quazal.Request) ([]byte, error) {
 		} // pivot PID
 		count := r.u32()
 		if !r.done() || count > 100 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		return rankingU32(nil, 0), nil
 	case 8: // GetAlerts: friend, clan and match invitation PID lists.
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		return make([]byte, 12), nil
 	case 16, 38: // FriendsQuery / GetMessageOfTheDay: SDK locale String.
 		r := rankingReader{b: request.Args}
 		r.strLimit(64)
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		if request.Method == 38 {
 			return rankingString(nil, ""), nil
@@ -44,7 +45,7 @@ func socialBootstrap(request quazal.Request) ([]byte, error) {
 		r := rankingReader{b: request.Args}
 		text := r.str()
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		if acceptsText(text) {
 			return []byte{1}, nil
@@ -52,7 +53,7 @@ func socialBootstrap(request quazal.Request) ([]byte, error) {
 		return []byte{0}, nil
 	case 17: // ClanGetMyClanInfo: status u32, EidosClanProps, EidosClanMember.
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		// This title uses zero for the application status (not Quazal qResult).
 		b := rankingU32(nil, 0)
@@ -75,13 +76,13 @@ func socialBootstrap(request quazal.Request) ([]byte, error) {
 		r := rankingReader{b: request.Args}
 		n := r.u32()
 		if n > 256 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		for range n {
 			r.u32()
 		}
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		// No statistic records exist until the reporting service is implemented.
 		return rankingU32(nil, 0), nil

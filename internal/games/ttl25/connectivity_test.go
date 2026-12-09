@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func TestAdaptiveBrowseHasGroupedFallbackForEveryParticipant(t *testing.T) {
@@ -24,7 +25,7 @@ func TestAdaptiveBrowseHasGroupedFallbackForEveryParticipant(t *testing.T) {
 		t.Fatal(err)
 	}
 	gid := binary.LittleEndian.Uint32(b)
-	b, err = s.lobby(f.pa, f.a.PID, quazal.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), host.url)})
+	b, err = s.lobby(f.pa, f.a.PID, rmc.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), host.url)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,13 +38,13 @@ func TestAdaptiveBrowseHasGroupedFallbackForEveryParticipant(t *testing.T) {
 			url = relayStationURL(fmt.Sprintf("prudp:/stream=3;sid=15;PID=%d", pid), peer.Addr, uint32(100+i))
 			s.registered(peer, pid, url)
 		}
-		b, err = s.lobby(peer, pid, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+		b, err = s.lobby(peer, pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
 		if err != nil {
 			t.Fatal(err)
 		}
 		wantBool(t, b, true)
 	}
-	b, err = s.lobby(f.pb, f.b.PID, quazal.Request{Method: 16, Args: rankingU32(nil, gid)})
+	b, err = s.lobby(f.pb, f.b.PID, rmc.Request{Method: 16, Args: rankingU32(nil, gid)})
 	reader := rankingReader{b: b}
 	if err != nil || reader.u32() != 32 {
 		t.Fatal("16-player browse lacks all direct and alternate candidates", err)
@@ -88,12 +89,12 @@ func TestForcedRelayAdvertisesEarlyURLsAndKeepsNATIntroductionVirtual(t *testing
 		t.Fatal(err)
 	}
 	gid := binary.LittleEndian.Uint32(b)
-	b, err = s.lobby(f.pa, f.a.PID, quazal.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), host.url)})
+	b, err = s.lobby(f.pa, f.a.PID, rmc.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), host.url)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantBool(t, b, true)
-	b, err = s.lobby(f.pb, f.b.PID, quazal.Request{Method: 16, Args: rankingU32(nil, gid)})
+	b, err = s.lobby(f.pb, f.b.PID, rmc.Request{Method: 16, Args: rankingU32(nil, gid)})
 	reader := rankingReader{b: b}
 	if err != nil || reader.u32() != 1 {
 		t.Fatal("early host URL list", err)
@@ -106,7 +107,7 @@ func TestForcedRelayAdvertisesEarlyURLsAndKeepsNATIntroductionVirtual(t *testing
 	if err != nil || len(urls) != 1 || urls[0] != virtual || r.core.Snapshot().Candidates != 1 {
 		t.Fatal("later lookup changed virtual address", err)
 	}
-	b, err = s.lobby(f.pb, f.b.PID, quazal.Request{Method: 28, Args: rankingU32(nil, gid)})
+	b, err = s.lobby(f.pb, f.b.PID, rmc.Request{Method: 28, Args: rankingU32(nil, gid)})
 	reader = rankingReader{b: b}
 	if err != nil || !reader.boolean() || reader.str() != virtual || !reader.done() {
 		t.Fatal("single host URL bypassed forced route", err)
@@ -156,7 +157,7 @@ func TestProbeTargetsRequirePublishedAccessibleLiveHost(t *testing.T) {
 	}
 	gid := binary.LittleEndian.Uint32(b)
 	url := "prudps:/address=127.0.0.1;port=40000;stream=3;sid=15;PID=1000;CID=1;type=2;RVCID=1"
-	b, err = s.lobby(f.pa, f.a.PID, quazal.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), url)})
+	b, err = s.lobby(f.pa, f.a.PID, rmc.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), url)})
 	if err != nil || len(b) != 1 || b[0] != 1 {
 		t.Fatal("publish host", err)
 	}
@@ -245,7 +246,7 @@ func TestRelayCandidatesRequireAccessibleLiveRoomAndPreserveHostIdentity(t *test
 		t.Fatal(err)
 	}
 	gid := binary.LittleEndian.Uint32(b)
-	b, err = s.lobby(f.pa, f.a.PID, quazal.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), host.url)})
+	b, err = s.lobby(f.pa, f.a.PID, rmc.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), host.url)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +256,7 @@ func TestRelayCandidatesRequireAccessibleLiveRoomAndPreserveHostIdentity(t *test
 		t.Fatal("private uninvited relay access", err)
 	}
 	invite := rankingString(rankingU32(rankingU32(rankingU32(nil, gid), 1), f.b.PID), "")
-	b, err = s.operation(f.pa, f.a.PID, quazal.Request{Method: 5, Args: invite})
+	b, err = s.operation(f.pa, f.a.PID, rmc.Request{Method: 5, Args: invite})
 	if err != nil {
 		t.Fatal(err)
 	}

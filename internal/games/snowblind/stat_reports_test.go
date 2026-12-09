@@ -13,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func reportFixture(t *testing.T) (*startup, []prudp.Peer, uint32, string) {
@@ -31,19 +33,19 @@ func reportFixture(t *testing.T) (*startup, []prudp.Peer, uint32, string) {
 	s.stats = stats
 	registry.stats = stats
 	lobby := createMatch(t, registry, peers[0])
-	round := gathering{Kind: "Gathering", Gathering: quazal.Gathering{Description: "BO3Round", Policy: 1}}
+	round := gathering{Kind: "Gathering", Gathering: ddl.Gathering{Description: "BO3Round", Policy: 1}}
 	body, _ := round.encode()
-	rid := quazal.NewReader(callMatch(t, registry, peers[0], players[0].PID, 21, 1, body)).U32()
-	callMatch(t, registry, peers[0], players[0].PID, 26, 2, encode(func(w *quazal.Writer) { w.U32(1); w.U32(rid) }))
+	rid := ddl.NewReader(callMatch(t, registry, peers[0], players[0].PID, 21, 1, body)).U32()
+	callMatch(t, registry, peers[0], players[0].PID, 26, 2, encode(func(w *ddl.Writer) { w.U32(1); w.U32(rid) }))
 	for i := 0; i < 2; i++ {
 		callMatch(t, registry, peers[i], players[i].PID, 21, 11, messageArgs(lobby, ""))
 		callMatch(t, registry, peers[i], players[i].PID, 21, 11, messageArgs(rid, ""))
 	}
-	callMatch(t, registry, peers[0], players[0].PID, 21, 30, encode(func(w *quazal.Writer) { w.U32(rid); w.U32(2) }))
+	callMatch(t, registry, peers[0], players[0].PID, 21, 30, encode(func(w *ddl.Writer) { w.U32(rid); w.U32(2) }))
 	return s, peers, rid, path
 }
 func summaryArgs(gid uint32, rows []summaryRow) []byte {
-	return encode(func(w *quazal.Writer) {
+	return encode(func(w *ddl.Writer) {
 		w.U32(gid)
 		w.U32(uint32(len(rows)))
 		for _, row := range rows {
@@ -62,7 +64,7 @@ func personalArgs(values map[string]float32) []byte {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	return encode(func(w *quazal.Writer) {
+	return encode(func(w *ddl.Writer) {
 		w.U32(uint32(len(names)))
 		for _, name := range names {
 			w.String(name)
@@ -89,7 +91,7 @@ func fullPersonal() map[string]float32 {
 }
 func reportCall(t *testing.T, s *startup, p prudp.Peer, pid uint32, protocol byte, method uint32, args []byte) []byte {
 	t.Helper()
-	b, err := s.handle(p, pid, quazal.Request{Protocol: protocol, Method: method, Args: args})
+	b, err := s.handle(p, pid, rmc.Request{Protocol: protocol, Method: method, Args: args})
 	if err != nil {
 		t.Fatalf("%d/%d: %v", protocol, method, err)
 	}
@@ -145,12 +147,12 @@ func TestReportsPersistDeduplicateAcrossClientsRetriesAndReload(t *testing.T) {
 	}
 	changed := reportRows()
 	changed[0].Values[0]++
-	if _, err := s.handle(peers[0], 1000, quazal.Request{Protocol: 21, Method: 31, Args: summaryArgs(rid, changed)}); err == nil {
+	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 21, Method: 31, Args: summaryArgs(rid, changed)}); err == nil {
 		t.Fatal("conflicting summary overwrote receipt")
 	}
 	values := fullPersonal()
 	values["numShotsFired"]++
-	if _, err := s.handle(peers[0], 1000, quazal.Request{Protocol: 101, Method: 4, Args: personalArgs(values)}); err == nil {
+	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 101, Method: 4, Args: personalArgs(values)}); err == nil {
 		t.Fatal("conflicting personal overwrote receipt")
 	}
 }
@@ -163,7 +165,7 @@ func TestReportContextSurvivesHostLeaveAndRejectsSpoofs(t *testing.T) {
 	}
 	fresh := peers[1]
 	fresh.ID++
-	if _, err := s.handle(fresh, 1001, quazal.Request{Protocol: 21, Method: 31, Args: args}); err == nil {
+	if _, err := s.handle(fresh, 1001, rmc.Request{Protocol: 21, Method: 31, Args: args}); err == nil {
 		t.Fatal("unregistered generation accepted")
 	}
 	reportCall(t, s, peers[0], 1000, 21, 31, args)
@@ -205,7 +207,7 @@ func TestDefaultReportsNoAwardsAndEmptyPersonalReplay(t *testing.T) {
 	if len(s.stats.totals()) != 0 {
 		t.Fatal("default report invented earned results")
 	}
-	if _, err := s.handle(peers[0], 1000, quazal.Request{Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}); err == nil {
+	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}); err == nil {
 		t.Fatal("empty report upgraded to earned personal stats")
 	}
 }
@@ -215,8 +217,8 @@ func TestNewRoundAndRestartDoNotCollideWithOldGatheringIDs(t *testing.T) {
 	args := summaryArgs(rid, reportRows())
 	reportCall(t, s, peers[0], 1000, 21, 31, args)
 	firstKey := s.sessions.rooms[rid].report.key
-	callMatch(t, s.sessions, peers[0], 1000, 21, 30, encode(func(w *quazal.Writer) { w.U32(rid); w.U32(6) }))
-	callMatch(t, s.sessions, peers[0], 1000, 21, 30, encode(func(w *quazal.Writer) { w.U32(rid); w.U32(2) }))
+	callMatch(t, s.sessions, peers[0], 1000, 21, 30, encode(func(w *ddl.Writer) { w.U32(rid); w.U32(6) }))
+	callMatch(t, s.sessions, peers[0], 1000, 21, 30, encode(func(w *ddl.Writer) { w.U32(rid); w.U32(2) }))
 	if s.sessions.rooms[rid].report.key == firstKey {
 		t.Fatal("new round reused dedup identity")
 	}
@@ -242,9 +244,9 @@ func TestNewRoundAndRestartDoNotCollideWithOldGatheringIDs(t *testing.T) {
 	// New lobbies after restart can reuse the wire ID but have a distinct nonce.
 	lobby := createMatch(t, registry, peers[0])
 	_ = lobby
-	round := gathering{Kind: "Gathering", Gathering: quazal.Gathering{Description: "BO3Round", Policy: 1}}
+	round := gathering{Kind: "Gathering", Gathering: ddl.Gathering{Description: "BO3Round", Policy: 1}}
 	b, _ := round.encode()
-	assigned := quazal.NewReader(callMatch(t, registry, peers[0], 1000, 21, 1, b)).U32()
+	assigned := ddl.NewReader(callMatch(t, registry, peers[0], 1000, 21, 1, b)).U32()
 	if assigned != rid || registry.rooms[rid].report.key == firstKey {
 		t.Fatal("restart round nonce collision")
 	}
@@ -254,14 +256,14 @@ func TestReportWriteFailureDoesNotAcknowledgeOrAward(t *testing.T) {
 	s, peers, rid, path := reportFixture(t)
 	args := summaryArgs(rid, reportRows())
 	s.stats.path = filepath.Join(filepath.Dir(path), "missing", "stats.json")
-	if _, err := s.handle(peers[0], 1000, quazal.Request{Protocol: 21, Method: 31, Args: args}); err == nil || len(s.stats.totals()) != 0 || s.sessions.reporting[identity(peers[0], 1000)] != nil {
+	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 21, Method: 31, Args: args}); err == nil || len(s.stats.totals()) != 0 || s.sessions.reporting[identity(peers[0], 1000)] != nil {
 		t.Fatal("failed summary commit published state")
 	}
 	s.stats.path = path
 	reportCall(t, s, peers[0], 1000, 21, 31, args)
 	before, _ := os.ReadFile(path)
 	s.stats.path = filepath.Join(filepath.Dir(path), "missing", "stats.json")
-	if _, err := s.handle(peers[0], 1000, quazal.Request{Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}); err == nil || len(s.stats.totals()[1000].Counters) != 0 {
+	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}); err == nil || len(s.stats.totals()[1000].Counters) != 0 {
 		t.Fatal("failed personal commit published state")
 	}
 	after, _ := os.ReadFile(path)
@@ -274,7 +276,7 @@ func TestReportWriteFailureDoesNotAcknowledgeOrAward(t *testing.T) {
 
 func TestReportValidationAndRoundBinding(t *testing.T) {
 	s, peers, rid, _ := reportFixture(t)
-	for _, request := range []quazal.Request{{Protocol: 21, Method: 31, Args: summaryArgs(rid, reportRows())}, {Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}} {
+	for _, request := range []rmc.Request{{Protocol: 21, Method: 31, Args: summaryArgs(rid, reportRows())}, {Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}} {
 		for n := range len(request.Args) {
 			truncated := request
 			truncated.Args = request.Args[:n]
@@ -287,7 +289,7 @@ func TestReportValidationAndRoundBinding(t *testing.T) {
 			t.Fatal("trailing report fields")
 		}
 	}
-	if _, err := s.handle(peers[0], 1000, quazal.Request{Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}); err == nil {
+	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}); err == nil {
 		t.Fatal("personal report without summary")
 	}
 	for _, bad := range []map[string]float32{{"unknown": 1}, {"numEnemiesKilled": -1}, {"numShotsFired": float32(math.Inf(1))}, {"timeAlive": float32(math.NaN())}, {"numHitsTaken": 1.5}, {"mapId": 300}, {"mapId": 300, "mapWins": 3}} {
@@ -295,7 +297,7 @@ func TestReportValidationAndRoundBinding(t *testing.T) {
 			t.Fatal("invalid personal values accepted")
 		}
 	}
-	dup := encode(func(w *quazal.Writer) {
+	dup := encode(func(w *ddl.Writer) {
 		w.U32(2)
 		for range 2 {
 			w.String("numShotsFired")
@@ -322,7 +324,7 @@ func TestReportValidationAndRoundBinding(t *testing.T) {
 	reportCall(t, s, peers[0], 1000, 21, 31, summaryArgs(rid, reportRows()))
 	values := fullPersonal()
 	values["mapId"] = 301
-	if _, err := s.handle(peers[0], 1000, quazal.Request{Protocol: 101, Method: 4, Args: personalArgs(values)}); err == nil {
+	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 101, Method: 4, Args: personalArgs(values)}); err == nil {
 		t.Fatal("foreign map dimension accepted")
 	}
 }
@@ -378,7 +380,7 @@ func menuRows(t *testing.T, s *startup, pid uint32, selector byte, name string, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := quazal.NewReader(b)
+	r := ddl.NewReader(b)
 	n := r.U32()
 	if n > count {
 		t.Fatal("menu row bound")
@@ -419,11 +421,11 @@ func TestLeaderboardsActualSocialFiltersRankAndSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.friends = friends
-	friends.handle(1000, quazal.Request{Protocol: 103, Method: 1, Args: noticeArgs("Second")})
+	friends.handle(1000, rmc.Request{Protocol: 103, Method: 1, Args: noticeArgs("Second")})
 	if len(menuRows(t, s, 1000, 2, "", 15)) != 0 {
 		t.Fatal("pending friend leaked into stats")
 	}
-	friends.handle(1001, quazal.Request{Protocol: 103, Method: 2, Args: gidArgs(1000)})
+	friends.handle(1001, rmc.Request{Protocol: 103, Method: 2, Args: gidArgs(1000)})
 	rows = menuRows(t, s, 1000, 2, "", 15)
 	if len(rows) != 1 || rows[0].PID != 1001 || rows[0].Values[1] != 2 {
 		t.Fatal("friends filter or global rank")
@@ -452,7 +454,7 @@ func TestSearchWindowCentersTargetAndStableTies(t *testing.T) {
 	s, _, _, _ := reportFixture(t)
 	// Populate synthetic earned players through persisted report receipts.
 	for i := 0; i < 20; i++ {
-		account, err := s.accounts.Create(fmt.Sprintf("Ranked%d", i), quazalcrypto.Key{1})
+		account, err := s.accounts.Create(fmt.Sprintf("Ranked%d", i), kerberos.Key{1})
 		if err != nil {
 			t.Fatal(err)
 		}

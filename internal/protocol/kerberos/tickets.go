@@ -1,5 +1,5 @@
 // Adapted from sibling tdu-server; title differences are documented in docs/games/25tolife/analysis.md.
-package quazalcrypto
+package kerberos
 
 import (
 	"encoding/binary"

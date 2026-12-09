@@ -17,6 +17,9 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type clanRecord struct {
@@ -227,7 +230,7 @@ func (r *rankingReader) boolean() bool {
 		return false
 	}
 	if b[0] > 1 {
-		r.err = quazal.ErrRMC
+		r.err = ddl.ErrMalformed
 	}
 	return b[0] != 0
 }
@@ -273,7 +276,7 @@ func clanInviteKey(cid, pid uint32) string {
 	return strconv.FormatUint(uint64(cid), 10) + ":" + strconv.FormatUint(uint64(pid), 10)
 }
 
-func (c *community) handle(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (c *community) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if request.Protocol != 101 {
 		return nil, errors.New("unsupported community protocol")
 	}
@@ -299,7 +302,7 @@ func (c *community) handle(peer prudp.Peer, pid uint32, request quazal.Request) 
 		r := rankingReader{b: request.Args}
 		locale := r.strLimit(64)
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		return rankingString(nil, c.motd.message(locale)), nil
 	default:
@@ -330,7 +333,7 @@ func (c *community) competition(pid uint32, args []byte) ([]byte, error) {
 	r := rankingReader{b: args}
 	gid := r.u32()
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if gid != 1 {
 		return boolReply(false), nil

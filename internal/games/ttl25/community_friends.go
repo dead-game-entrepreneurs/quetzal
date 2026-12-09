@@ -3,7 +3,8 @@ package ttl25
 import (
 	"sort"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // 0x348930 maps these wire values to OSIPlayer flags; the UI filter at
@@ -14,12 +15,12 @@ const (
 	friendAccepted byte = 2
 )
 
-func (c *community) friends(pid uint32, request quazal.Request) ([]byte, error) {
+func (c *community) friends(pid uint32, request rmc.Request) ([]byte, error) {
 	r := rankingReader{b: request.Args}
 	if request.Method == 16 {
 		r.strLimit(64)
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		targets := map[uint32]byte{}
 		for key := range c.state.Friends {
@@ -71,7 +72,7 @@ func (c *community) friends(pid uint32, request quazal.Request) ([]byte, error) 
 		block = r.boolean()
 	}
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if target == 0 || target == pid || c.accountName(target) == "" {
 		return boolReply(false), nil

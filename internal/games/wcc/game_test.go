@@ -15,9 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // client speaks the retail byte shapes over real loopback UDP: checksum seed
@@ -96,10 +98,10 @@ func dial(t *testing.T, addr netip.AddrPort, security []byte) (*client, []byte) 
 	return c, ack.Payload[1:]
 }
 
-func (c *client) exchange(protocol byte, method uint32, args []byte) quazal.Response {
+func (c *client) exchange(protocol byte, method uint32, args []byte) rmc.Response {
 	c.t.Helper()
 	c.call++
-	message, err := quazal.EncodeRequest(quazal.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
+	message, err := rmc.EncodeRequest(rmc.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -117,7 +119,7 @@ func (c *client) exchange(protocol byte, method uint32, args []byte) quazal.Resp
 			c.t.Fatalf("unexpected RPC packet %+v", p)
 		}
 		c.send(prudp.Packet{Type: prudp.DATA, Flags: prudp.FlagAck, Sequence: p.Sequence}, ChecksumSeed)
-		reply, err := quazal.ParseResponse(p.Payload[1:])
+		reply, err := rmc.ParseResponse(p.Payload[1:])
 		if err != nil {
 			c.t.Fatal(err)
 		}
@@ -127,12 +129,12 @@ func (c *client) exchange(protocol byte, method uint32, args []byte) quazal.Resp
 		return reply
 	}
 	c.t.Fatalf("no reply to %d/%d", protocol, method)
-	return quazal.Response{}
+	return rmc.Response{}
 }
 
 // serverCall reads one server-initiated request, acknowledges the transport
 // and answers it with an empty success, as the retail dispatcher does for 3/2.
-func (c *client) serverCall() quazal.Request {
+func (c *client) serverCall() rmc.Request {
 	c.t.Helper()
 	for range 8 {
 		p, ok := c.read(3 * time.Second)
@@ -143,11 +145,11 @@ func (c *client) serverCall() quazal.Request {
 			continue
 		}
 		c.send(prudp.Packet{Type: prudp.DATA, Flags: prudp.FlagAck, Sequence: p.Sequence}, ChecksumSeed)
-		request, err := quazal.ParseRequest(p.Payload[1:])
+		request, err := rmc.ParseRequest(p.Payload[1:])
 		if err != nil {
 			c.t.Fatalf("server request %x: %v", p.Payload, err)
 		}
-		reply, err := quazal.SuccessReply(request, nil)
+		reply, err := rmc.SuccessReply(request, nil)
 		if err != nil {
 			c.t.Fatal(err)
 		}
@@ -156,7 +158,7 @@ func (c *client) serverCall() quazal.Request {
 		return request
 	}
 	c.t.Fatal("no server-initiated request")
-	return quazal.Request{}
+	return rmc.Request{}
 }
 
 func (c *client) rpc(protocol byte, method uint32, args []byte) []byte {
@@ -168,8 +170,8 @@ func (c *client) rpc(protocol byte, method uint32, args []byte) []byte {
 	return reply.Payload
 }
 
-func str(v string) []byte        { return putString(nil, v) }
-func u32(v uint32) []byte        { return putU32(nil, v) }
+func str(v string) []byte        { return ddl.AppendString(nil, v) }
+func u32(v uint32) []byte        { return ddl.AppendU32(nil, v) }
 func cat(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
 
 func buffer(t *testing.T, b []byte) ([]byte, []byte) {
@@ -198,7 +200,7 @@ func start(t *testing.T) adapter {
 	}
 	authPort := uint16(conns[0].LocalAddr().(*net.UDPAddr).Port)
 	securePort := uint16(conns[1].LocalAddr().(*net.UDPAddr).Port)
-	var key quazalcrypto.Key
+	var key kerberos.Key
 	if _, err := rand.Read(key[:]); err != nil {
 		t.Fatal(err)
 	}
@@ -232,21 +234,21 @@ func start(t *testing.T) adapter {
 }
 
 // login performs 10/1 and 10/3 and returns the PID and service ticket.
-func login(t *testing.T, a adapter, name, password string) (uint32, quazalcrypto.ServiceTicketEnvelope) {
+func login(t *testing.T, a adapter, name, password string) (uint32, kerberos.ServiceTicketEnvelope) {
 	t.Helper()
 	c, _ := dial(t, a.auth, nil)
 	reply := c.rpc(10, 1, str(name))
-	if binary.LittleEndian.Uint32(reply) != quazal.Success {
+	if binary.LittleEndian.Uint32(reply) != rmc.Success {
 		t.Fatal("login result")
 	}
 	pid := binary.LittleEndian.Uint32(reply[4:])
 	proof, rest := buffer(t, reply[8:])
-	r := reader{b: rest}
-	url := r.str(512)
+	r := ddl.NewReader(rest)
+	url := r.String(512)
 	if !strings.HasPrefix(url, "prudps:/") || !strings.Contains(url, ";port="+strconv.Itoa(int(a.secure.Port()))+";") {
 		t.Fatalf("secure URL %q", url)
 	}
-	if _, err := quazalcrypto.Open(quazalcrypto.PasswordKey([]byte(password), pid), proof); err != nil {
+	if _, err := kerberos.Open(kerberos.PasswordKey([]byte(password), pid), proof); err != nil {
 		t.Fatalf("login proof: %v", err)
 	}
 	reply = c.rpc(10, 3, cat(u32(pid), u32(2)))
@@ -254,30 +256,30 @@ func login(t *testing.T, a adapter, name, password string) (uint32, quazalcrypto
 	if len(rest) != 0 {
 		t.Fatal("ticket trailing bytes")
 	}
-	envelope, err := quazalcrypto.OpenServiceTicket(quazalcrypto.PasswordKey([]byte(password), pid), sealed)
+	envelope, err := kerberos.OpenServiceTicket(kerberos.PasswordKey([]byte(password), pid), sealed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return pid, envelope
 }
 
-func secure(t *testing.T, a adapter, pid uint32, ticket quazalcrypto.ServiceTicketEnvelope, nonce uint32, port int) (*client, string) {
+func secure(t *testing.T, a adapter, pid uint32, ticket kerberos.ServiceTicketEnvelope, nonce uint32, port int) (*client, string) {
 	t.Helper()
-	payload, err := quazalcrypto.BuildConnect(ticket.Ticket, ticket.SessionKey, quazalcrypto.Challenge{PrincipalID: pid, Nonce: nonce})
+	payload, err := kerberos.BuildConnect(ticket.Ticket, ticket.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: nonce})
 	if err != nil {
 		t.Fatal(err)
 	}
 	c, reply := dial(t, a.secure, payload)
-	if err := quazalcrypto.VerifyConnectReply(reply, nonce); err != nil {
+	if err := kerberos.VerifyConnectReply(reply, nonce); err != nil {
 		t.Fatal(err)
 	}
 	local := "prudp:/address=192.168.1.20;port=" + strconv.Itoa(port) + ";stream=3;sid=15;type=2"
 	got := c.rpc(11, 1, cat(u32(1), str(local)))
-	if binary.LittleEndian.Uint32(got) != quazal.Success {
+	if binary.LittleEndian.Uint32(got) != rmc.Success {
 		t.Fatal("registration failed")
 	}
-	r := reader{b: got[8:]}
-	url := r.str(512)
+	r := ddl.NewReader(got[8:])
+	url := r.String(512)
 	if !strings.HasPrefix(url, "prudp:/") || !strings.Contains(url, "PID="+strconv.FormatUint(uint64(pid), 10)) {
 		t.Fatalf("registered URL %q", url)
 	}
@@ -295,9 +297,9 @@ func signup(t *testing.T, a adapter, name, password string) {
 	if guest.exchange(21, 17, cat(str("WCCGathering"), u32(0), u32(10))).Success {
 		t.Fatal("guest reached matchmaking")
 	}
-	initial := quazalcrypto.InitialKey([]byte(password))
+	initial := kerberos.InitialKey([]byte(password))
 	args := cat(str(name), str(hex.EncodeToString(initial[:])), u32(0x20), str("qwerty@keyboard.com"))
-	if got := guest.rpc(25, 1, args); !bytes.Equal(got, u32(quazal.Success)) {
+	if got := guest.rpc(25, 1, args); !bytes.Equal(got, u32(rmc.Success)) {
 		t.Fatalf("signup %x", got)
 	}
 }
@@ -309,9 +311,9 @@ func wccGathering(id, max uint16, private bool) []byte {
 	body = cat(body, u32(0), u32(0), u32(0), u32(0), str("Howard's Game"))
 	// gameRules, eyeToyOnly, pad, timeout, isPrivate, rating, numPlayers(i16),
 	// isTournament, zStarted, strPassword[16]
-	body = append(body, 3, 0, 1, 30, putBool(nil, private)[0], 0, 1, 0, 0, 0)
+	body = append(body, 3, 0, 1, 30, ddl.AppendBool(nil, private)[0], 0, 1, 0, 0, 0)
 	body = append(body, make([]byte, 16)...)
-	return putAny(nil, quazal.AnyData{Type: "WCCGathering", Payload: cat(u32(uint32(len(body))), body)})
+	return ddl.AppendAny(nil, ddl.AnyData{Type: "WCCGathering", Payload: cat(u32(uint32(len(body))), body)})
 }
 
 func TestRetailFlowOverUDP(t *testing.T) {
@@ -350,14 +352,14 @@ func TestRetailFlowOverUDP(t *testing.T) {
 	}
 	// The retail joiner resolves the host (11/3, CID 0) before 21/11.
 	lookup := join.rpc(11, 3, cat(u32(0), u32(hostPID)))
-	lr := reader{b: lookup[1:]}
-	if lookup[0] != 1 || lr.u32() != 1 || lr.str(512) != hostURL || !lr.done() {
+	lr := ddl.NewReader(lookup[1:])
+	if lookup[0] != 1 || lr.U32() != 1 || lr.String(512) != hostURL || !lr.Done() {
 		t.Fatalf("host lookup before joining %x", lookup)
 	}
 	// The lookup makes the server ask the host to probe the joiner (3/2).
 	probeCall := host.serverCall()
-	pr := reader{b: probeCall.Args}
-	if probeCall.Protocol != 3 || probeCall.Method != 2 || pr.str(512) != joinURL+";RVCID="+urlField(joinURL, "CID") || !pr.done() {
+	pr := ddl.NewReader(probeCall.Args)
+	if probeCall.Protocol != 3 || probeCall.Method != 2 || pr.String(512) != joinURL+";RVCID="+urlField(joinURL, "CID") || !pr.Done() {
 		t.Fatalf("host probe instruction %+v", probeCall)
 	}
 	sessionURL := "prudp:/address=192.168.1.20;port=4000;stream=6;sid=1;PID=" + strconv.FormatUint(uint64(hostPID), 10)
@@ -366,12 +368,12 @@ func TestRetailFlowOverUDP(t *testing.T) {
 	}
 
 	list := join.rpc(21, 17, cat(str("WCCGathering"), u32(0), u32(0xffffffff)))
-	r := reader{b: list}
-	if n := r.u32(); n != 1 {
+	r := ddl.NewReader(list)
+	if n := r.U32(); n != 1 {
 		t.Fatalf("FindByType returned %d gatherings", n)
 	}
-	found := r.any(maxGatheringPayload)
-	if !r.done() || found.Type != "WCCGathering" ||
+	found := readAny(r, maxGatheringPayload)
+	if !r.Done() || found.Type != "WCCGathering" ||
 		binary.LittleEndian.Uint32(found.Payload[offsetID:]) != gid ||
 		binary.LittleEndian.Uint32(found.Payload[offsetOwner:]) != hostPID ||
 		binary.LittleEndian.Uint32(found.Payload[offsetHost:]) != hostPID {
@@ -389,13 +391,13 @@ func TestRetailFlowOverUDP(t *testing.T) {
 		t.Fatal("join participation")
 	}
 	urls := join.rpc(21, 16, u32(gid))
-	r = reader{b: urls}
-	n := r.u32()
+	r = ddl.NewReader(urls)
+	n := r.U32()
 	var got []string
 	for range n {
-		got = append(got, r.str(512))
+		got = append(got, r.String(512))
 	}
-	if !r.done() || len(got) != 3 || got[0] != sessionURL || !containsAll(got, hostURL, joinURL) {
+	if !r.Done() || len(got) != 3 || got[0] != sessionURL || !containsAll(got, hostURL, joinURL) {
 		t.Fatalf("participant URLs %q", got)
 	}
 
@@ -423,9 +425,9 @@ func TestRetailFlowOverUDP(t *testing.T) {
 		t.Fatal("handoff")
 	}
 	event := join.serverCall()
-	er := reader{b: event.Args}
-	if event.Protocol != 14 || event.Method != 1 || er.u32() != hostPID || er.u32() != ownershipChanged ||
-		er.u32() != gid || er.u32() != joinPID || er.str(64) != "" || !er.done() {
+	er := ddl.NewReader(event.Args)
+	if event.Protocol != 14 || event.Method != 1 || er.U32() != hostPID || er.U32() != ownershipChanged ||
+		er.U32() != gid || er.U32() != joinPID || er.String(64) != "" || !er.Done() {
 		t.Fatalf("ownership notification %+v", event)
 	}
 	if !bytes.Equal(host.rpc(21, 12, cat(u32(gid), str(""))), []byte{1}) {
@@ -484,8 +486,8 @@ func TestThirdPlayerReachesSeatedPlayerOverUDP(t *testing.T) {
 		t.Fatal("3/1 toward the seated player rejected")
 	}
 	probe := seated.serverCall()
-	pr := reader{b: probe.Args}
-	if probe.Protocol != 3 || probe.Method != 2 || !strings.HasPrefix(pr.str(512), urls[2]+";RVCID=") || !pr.done() {
+	pr := ddl.NewReader(probe.Args)
+	if probe.Protocol != 3 || probe.Method != 2 || !strings.HasPrefix(pr.String(512), urls[2]+";RVCID=") || !pr.Done() {
 		t.Fatalf("seated player was not asked to probe the newcomer: %+v", probe)
 	}
 	if !bytes.Equal(newbie.rpc(21, 11, cat(u32(gid), str(""))), []byte{1}) {
@@ -503,7 +505,7 @@ func TestNamesWithInnerSpacesOverUDP(t *testing.T) {
 	}
 	guestPID, guestTicket := login(t, a, "guest", "h7fyctiuucf")
 	guest, _ := secure(t, a, guestPID, guestTicket, 0x7001, 4101)
-	initial := quazalcrypto.InitialKey([]byte("PASSWORD"))
+	initial := kerberos.InitialKey([]byte("PASSWORD"))
 	for _, name := range []string{" Leading", "Trailing "} {
 		args := cat(str(name), str(hex.EncodeToString(initial[:])), u32(0x20), str("qwerty@keyboard.com"))
 		if guest.exchange(25, 1, args).Success {

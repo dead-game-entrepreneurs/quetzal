@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 var errUnsupported = errors.New("rsvpsp: unsupported title RPC")
@@ -26,7 +26,7 @@ const (
 //     and related fields; order not yet matched to the form).
 //   - AccountInfoPrivateData 0x08b9bf58: two Strings (most likely the secret
 //     question and answer).
-func ValidateAccountData(public, private quazal.AnyData) error {
+func ValidateAccountData(public, private ddl.AnyData) error {
 	if public.Type != publicType || private.Type != privateType {
 		return fmt.Errorf("rsvpsp: unexpected profile record types %q and %q", public.Type, private.Type)
 	}

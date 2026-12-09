@@ -4,8 +4,11 @@ import (
 	"context"
 	"testing"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func TestFreshRegistrationRetiresOnlyTheSameNamedAccount(t *testing.T) {
@@ -13,12 +16,12 @@ func TestFreshRegistrationRetiresOnlyTheSameNamedAccount(t *testing.T) {
 		t.Run(map[bool]string{false: "opt_out", true: "single_registration"}[enabled], func(t *testing.T) {
 			f := newFixture(t)
 			f.secure.options.SingleRegistration = enabled
-			key := quazalcrypto.Key{1}
+			key := kerberos.Key{1}
 			account, err := f.store.Create("Lifecycle", key)
 			if err != nil {
 				t.Fatal(err)
 			}
-			key = quazalcrypto.ExtendInitial(key, account.PID)
+			key = kerberos.ExtendInitial(key, account.PID)
 			pid, ticket := startAuth(t, f, authPeer(1), account.Name, key)
 			old, fresh := securePeer(1), securePeer(2)
 			startSecure(t, f, old, pid, ticket, 11)
@@ -45,7 +48,7 @@ func TestFreshRegistrationRetiresOnlyTheSameNamedAccount(t *testing.T) {
 			if enabled {
 				queued := f.secure.outbound
 				f.secure.outbound = make([]prudp.OutboundMessage, 128)
-				args := arguments(func(w *writer) { w.u32(0) })
+				args := arguments(func(w *ddl.Writer) { w.U32(0) })
 				if rpc(t, f.secure, fresh, 11, 1, 8, args).Success || len(disconnected) != 0 || f.secure.peers[peerKey(old)] == nil {
 					t.Fatal("full retirement queue partially replaced the registration")
 				}
@@ -60,7 +63,7 @@ func TestFreshRegistrationRetiresOnlyTheSameNamedAccount(t *testing.T) {
 				if len(out) != 1 || !out[0].Retire || out[0].Peer != old || len(out[0].Payload) != 0 {
 					t.Fatal("old transport was not retired or a queued probe survived")
 				}
-				wire, err := EncodeRequest(Request{Protocol: 11, Method: 1, CallID: 10})
+				wire, err := rmc.EncodeRequest(rmc.Request{Protocol: 11, Method: 1, CallID: 10})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -82,7 +85,7 @@ func TestSingleRegistrationKeepsOtherAccountsAndGuests(t *testing.T) {
 	f := newFixture(t)
 	f.secure.options.SingleRegistration = true
 	for i, name := range []string{"First", "Second", guestName, guestName} {
-		key := quazalcrypto.Key{byte(i + 1)}
+		key := kerberos.Key{byte(i + 1)}
 		if name == guestName {
 			key = f.secure.guestKey
 		} else {
@@ -90,7 +93,7 @@ func TestSingleRegistrationKeepsOtherAccountsAndGuests(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			key = quazalcrypto.ExtendInitial(key, account.PID)
+			key = kerberos.ExtendInitial(key, account.PID)
 		}
 		pid, ticket := startAuth(t, f, authPeer(uint64(i+1)), name, key)
 		peer := securePeer(uint64(i + 1))

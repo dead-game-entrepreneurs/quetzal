@@ -8,7 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func rankingCreate() []byte {
@@ -20,13 +21,13 @@ func rankingCreate() []byte {
 	b = rankingString(b, "NonladderRanking")
 	b = rankingU32(b, 0)
 	b = append(rankingU32(nil, uint32(len(b))), b...)
-	return rankingAny(nil, quazal.AnyData{Type: "Ranking", Payload: b})
+	return rankingAny(nil, ddl.AnyData{Type: "Ranking", Payload: b})
 }
-func rankingLookup(offset, count uint32) quazal.Request {
+func rankingLookup(offset, count uint32) rmc.Request {
 	b := rankingString(nil, "Nonladder")
 	b = rankingU32(b, offset)
 	b = rankingU32(b, count)
-	return quazal.Request{Protocol: 21, Method: 18, Args: b}
+	return rmc.Request{Protocol: 21, Method: 18, Args: b}
 }
 func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
 	// Retail startup request: public shared metadata, no account fields.
@@ -44,7 +45,7 @@ func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
 	if err != nil || !bytes.Equal(got, []byte{0, 0, 0, 0}) {
 		t.Fatalf("empty lookup: %x %v", got, err)
 	}
-	create := quazal.Request{Protocol: 21, Method: 1, Args: rankingCreate()}
+	create := rmc.Request{Protocol: 21, Method: 1, Args: rankingCreate()}
 	for _, pid := range []uint32{1000, 1001} {
 		got, err = s.handle(pid, create)
 		if err != nil || !bytes.Equal(got, []byte{1, 0, 0, 0}) {
@@ -68,14 +69,14 @@ func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
 		t.Fatal("lookup response shape")
 	}
 	n := r.u32()
-	data := quazal.AnyData{Type: "Ranking", Payload: r.take(int(n))}
+	data := ddl.AnyData{Type: "Ranking", Payload: r.take(int(n))}
 	if !r.done() || validateRanking(data, false) != nil {
 		t.Fatal("stored Ranking shape")
 	}
 	if binary.LittleEndian.Uint32(data.Payload[8:]) != 1000 {
 		t.Fatal("duplicate changed original owner")
 	}
-	for _, q := range []quazal.Request{rankingLookup(1, 25), rankingLookup(0, 0)} {
+	for _, q := range []rmc.Request{rankingLookup(1, 25), rankingLookup(0, 0)} {
 		got, err = s.handle(1001, q)
 		if err != nil || !bytes.Equal(got, []byte{0, 0, 0, 0}) {
 			t.Fatal("pagination", err)
@@ -84,7 +85,7 @@ func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
 }
 func TestRankingRejectsMalformedAndDoesNotPublishFailedWrite(t *testing.T) {
 	s, _ := openRanking(filepath.Join(t.TempDir(), "missing", "ranking.json"))
-	create := quazal.Request{Protocol: 21, Method: 1, Args: rankingCreate()}
+	create := rmc.Request{Protocol: 21, Method: 1, Args: rankingCreate()}
 	for n := 0; n < len(create.Args); n++ {
 		bad := create
 		bad.Args = bad.Args[:n]

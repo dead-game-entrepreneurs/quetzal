@@ -6,8 +6,9 @@ import (
 	"strconv"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 // URL publication is limited to the ticket-proven owner and observed source IP.
@@ -17,22 +18,22 @@ func (s *sessions) validateURL(who owner, text string) (string, error) {
 	if text == "" {
 		text = reg.url
 	}
-	endpoint, err := quazal.ParseStationURL(text)
+	endpoint, err := ddl.ParseStationURL(text)
 	if err != nil || endpoint.PID != who.pid || endpoint.Address.Addr() != reg.peer.Addr.Addr() {
-		return "", quazal.ErrRMC
+		return "", ddl.ErrMalformed
 	}
-	original, err := quazal.ParseStationURL(reg.url)
+	original, err := ddl.ParseStationURL(reg.url)
 	if err != nil {
 		return "", err
 	}
 	for _, key := range []string{"CID", "RVCID"} {
 		if endpoint.Fields[key] != "" && endpoint.Fields[key] != original.Fields[key] {
-			return "", quazal.ErrRMC
+			return "", ddl.ErrMalformed
 		}
 	}
-	published := quazal.WithRVCID(text)
+	published := ddl.WithRVCID(text)
 	if len(published) > 512 {
-		return "", quazal.ErrRMC
+		return "", ddl.ErrMalformed
 	}
 	return published, nil
 }
@@ -118,13 +119,13 @@ func (s *sessions) probe(peer prudp.Peer, pid uint32, urls []string) ([]prudp.Pe
 	// attempt its direct candidate normally.
 	virtualIntroduction := map[owner]bool{}
 	for _, url := range urls {
-		normalized := quazal.WithRVCID(url)
+		normalized := ddl.WithRVCID(url)
 		if target, _, issued := s.relay.ProbeTarget(relayOwner(who), normalized); issued && peerrelay.Field(normalized, "address") == peer.Addr.Addr().String() {
 			virtualIntroduction[owner{port: target.LocalPort, peer: target.PeerID, pid: target.PID}] = true
 		}
 	}
 	for _, url := range urls {
-		normalized := quazal.WithRVCID(url)
+		normalized := ddl.WithRVCID(url)
 		if target, gid, issued := s.relay.ProbeTarget(relayOwner(who), normalized); issued {
 			remote := owner{port: target.LocalPort, peer: target.PeerID, pid: target.PID}
 			if _, live := s.peers[remote]; !live || !s.accessibleInRoom(who, remote, s.rooms[gid]) {
@@ -185,7 +186,7 @@ func (s *sessions) connectionURLs(peer prudp.Peer, pid, connectionID, targetPID 
 			continue
 		}
 		// Bind both lookup identifiers to this title's proven live registration.
-		parsed, err := quazal.ParseStationURL(reg.url)
+		parsed, err := ddl.ParseStationURL(reg.url)
 		if err != nil {
 			continue
 		}

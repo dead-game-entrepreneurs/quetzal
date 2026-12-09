@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func TestLobbyParticipationHostURLsInvitationsAndCleanup(t *testing.T) {
@@ -28,7 +29,7 @@ func TestLobbyParticipationHostURLsInvitationsAndCleanup(t *testing.T) {
 		if pid == f.b.PID {
 			peer = f.pb
 		}
-		b, err := s.operation(peer, pid, quazal.Request{Protocol: 21, Method: method, Args: args})
+		b, err := s.operation(peer, pid, rmc.Request{Protocol: 21, Method: method, Args: args})
 		if err != nil {
 			t.Fatalf("lobby %d: %v", method, err)
 		}
@@ -92,13 +93,13 @@ func TestRoundSchemaAndURLIdentityValidation(t *testing.T) {
 	}
 	body = rankingString(body, "Test Level")
 	body = rankingU32(body, 1)
-	args := rankingAny(nil, quazal.AnyData{Type: "TTLRound", Payload: append(rankingU32(nil, uint32(len(body))), body...)})
+	args := rankingAny(nil, ddl.AnyData{Type: "TTLRound", Payload: append(rankingU32(nil, uint32(len(body))), body...)})
 	b, err := f.c.sessions.register(f.pa, f.a.PID, args)
 	if err != nil || len(b) != 4 {
 		t.Fatal("round registration", err)
 	}
 	gid := binary.LittleEndian.Uint32(b)
-	b, err = f.c.sessions.lobby(f.pa, f.a.PID, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+	b, err = f.c.sessions.lobby(f.pa, f.a.PID, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
 	if err != nil || !bytes.Equal(b, []byte{1}) {
 		t.Fatal("round participation", err)
 	}

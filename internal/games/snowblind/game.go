@@ -10,19 +10,19 @@ import (
 	"path/filepath"
 
 	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
 )
 
 var rankingSpec = quazal.RankingSpec{Description: "BO3Stats", Name: "BO3Stats"}
 
-func Definition(log *slog.Logger, c Config, key quazalcrypto.Key) (game.Definition, error) {
+func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, error) {
 	if err := c.Validate(); err != nil {
 		return game.Definition{}, err
 	}
-	if key == (quazalcrypto.Key{}) {
+	if key == (kerberos.Key{}) {
 		return game.Definition{}, errors.New("Snowblind principal key must not be zero")
 	}
 	store, err := quazal.OpenStore(filepath.Join(c.StateDir, "accounts.json"))

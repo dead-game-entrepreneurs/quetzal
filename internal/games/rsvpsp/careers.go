@@ -11,7 +11,8 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // Statistics. Every stat record (0x08ba6b38) carries two float vectors. The
@@ -190,23 +191,23 @@ func (c *careers) putLocked(b []byte, pid uint32, rank int) []byte {
 	if value.Matches > 0 {
 		rating = float32(value.Rating)
 	}
-	b = putU32(b, pid)
+	b = ddl.AppendU32(b, pid)
 	b = putString(b, c.games.name(pid))
-	b = putU32(b, statusPlaying)
-	b = putU32(b, statValues)
+	b = ddl.AppendU32(b, statusPlaying)
+	b = ddl.AppendU32(b, statValues)
 	for _, v := range [statValues]float32{rating, 0, float32(value.Change), float32(rank), 0,
 		float32(value.Stat5), float32(value.Hits), float32(value.Shots)} {
-		b = putU32(b, math.Float32bits(v))
+		b = ddl.AppendU32(b, math.Float32bits(v))
 	}
-	b = putU32(b, 1)
-	return putU32(b, math.Float32bits(float32(value.Seconds/60)))
+	b = ddl.AppendU32(b, 1)
+	return ddl.AppendU32(b, math.Float32bits(float32(value.Seconds/60)))
 }
 
 // listLocked writes List<stat record> for pids, ranked by position in the
 // leaderboard.
 func (c *careers) listLocked(pids []uint32) []byte {
 	ranked := c.rankedLocked()
-	b := putU32(nil, uint32(len(pids)))
+	b := ddl.AppendU32(nil, uint32(len(pids)))
 	for _, pid := range pids {
 		b = c.putLocked(b, pid, slices.Index(ranked, pid)+1)
 	}
@@ -214,27 +215,27 @@ func (c *careers) listLocked(pids []uint32) []byte {
 }
 
 // statsRange reads the stat set and a ResultRange (offset, size).
-func statsRange(r *reader) (int, int) {
-	if r.u32() != statSet {
-		r.err = quazal.ErrRMC
+func statsRange(r *ddl.Reader) (int, int) {
+	if r.U32() != statSet {
+		r.Fail()
 	}
-	return int(min(r.u32(), 1<<20)), int(min(r.u32(), maxRange))
+	return int(min(r.U32(), 1<<20)), int(min(r.U32(), maxRange))
 }
 
 // spark answers the statistics views (StatsState 0x08bc11b4, modes 1–4):
 // 7 own (stat set, range; the client then highlights its row), 6 friends
 // (stat set), 8 participants (stat set, game ID, range) and 17 leaderboard
 // (stat set, range). All reply List<stat record>.
-func (c *careers) spark(pid uint32, request quazal.Request) ([]byte, error) {
-	r := reader{b: request.Args}
+func (c *careers) spark(pid uint32, request rmc.Request) ([]byte, error) {
+	r := ddl.NewReader(request.Args)
 	var pids []uint32
 	switch request.Method {
 	case 6:
-		if r.u32() != statSet {
-			r.err = quazal.ErrRMC
+		if r.U32() != statSet {
+			r.Fail()
 		}
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		pids = append([]uint32{pid}, c.friends(pid)...)
 		c.mu.Lock()
@@ -242,14 +243,14 @@ func (c *careers) spark(pid uint32, request quazal.Request) ([]byte, error) {
 		sort.SliceStable(pids, func(i, j int) bool { return c.players[pids[i]].Rating > c.players[pids[j]].Rating })
 		return c.listLocked(pids), nil
 	case 8:
-		if r.u32() != statSet {
-			r.err = quazal.ErrRMC
+		if r.U32() != statSet {
+			r.Fail()
 		}
-		id := r.u32()
-		r.u32()
-		size := int(min(r.u32(), maxRange))
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		id := r.U32()
+		r.U32()
+		size := int(min(r.U32(), maxRange))
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		pids = c.games.players(id)
 		if len(pids) > size {
@@ -259,9 +260,9 @@ func (c *careers) spark(pid uint32, request quazal.Request) ([]byte, error) {
 		defer c.mu.Unlock()
 		return c.listLocked(pids), nil
 	case 7, 17:
-		offset, size := statsRange(&r)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		offset, size := statsRange(r)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()

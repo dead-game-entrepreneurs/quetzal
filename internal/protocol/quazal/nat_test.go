@@ -6,19 +6,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func TestNATProbeInitiationAndCorrelatedServerReply(t *testing.T) {
 	f := newFixture(t)
 	for i, name := range []string{"Prober", "Hoster"} {
-		initial := quazalcrypto.InitialKey([]byte(name))
+		initial := kerberos.InitialKey([]byte(name))
 		a, err := f.store.Create(name, initial)
 		if err != nil {
 			t.Fatal(err)
 		}
-		pid, ticket := startAuth(t, f, authPeer(uint64(i+1)), name, quazalcrypto.ExtendInitial(initial, a.PID))
+		pid, ticket := startAuth(t, f, authPeer(uint64(i+1)), name, kerberos.ExtendInitial(initial, a.PID))
 		startSecure(t, f, securePeer(uint64(i+11)), pid, ticket, uint32(i+1))
 		registerPeer(t, f, securePeer(uint64(i+11)))
 	}
@@ -29,17 +32,17 @@ func TestNATProbeInitiationAndCorrelatedServerReply(t *testing.T) {
 		}
 		return []prudp.Peer{target}, nil
 	}
-	args := arguments(func(w *writer) { w.u32(1); w.str("published-host") })
+	args := arguments(func(w *ddl.Writer) { w.U32(1); w.String("published-host") })
 	f.secure.options.GameConnectionURLs = func(peer prudp.Peer, pid, cid, targetPID uint32) ([]string, error) {
 		if peer != caller || pid != 1000 || cid != 0 || targetPID != 1001 {
 			t.Fatal("connection lookup selectors/proof")
 		}
 		return []string{"published-host"}, nil
 	}
-	lookupArgs := arguments(func(w *writer) { w.u32(0); w.u32(1001) })
+	lookupArgs := arguments(func(w *ddl.Writer) { w.U32(0); w.U32(1001) })
 	lookup := rpc(t, f.secure, caller, 11, 3, 30, lookupArgs)
-	lr := reader{data: lookup.Payload}
-	if !lookup.Success || string(lr.take(1)) != "\x01" || lr.u32() != 1 || lr.str(512) != "published-host" || !lr.done() {
+	lr := ddl.NewReader(lookup.Payload)
+	if !lookup.Success || string(lr.Raw(1)) != "\x01" || lr.U32() != 1 || lr.String(512) != "published-host" || !lr.Done() {
 		t.Fatal("connection lookup bool/list reply shape")
 	}
 	if rpc(t, f.secure, caller, 11, 3, 31, append(lookupArgs, 0)).Success {
@@ -53,13 +56,13 @@ func TestNATProbeInitiationAndCorrelatedServerReply(t *testing.T) {
 	if len(out) != 1 || out[0].Peer != target {
 		t.Fatal("wrong probe recipient")
 	}
-	call, err := ParseRequest(out[0].Payload)
+	call, err := rmc.ParseRequest(out[0].Payload)
 	if err != nil || call.Protocol != 3 || call.Method != 2 {
 		t.Fatal("probe instruction shape", err)
 	}
-	r := reader{data: call.Args}
-	url := r.str(512)
-	if !r.done() || !strings.HasPrefix(url, "prudp:/") || !strings.Contains(url, "PID=1000;") || !strings.HasSuffix(url, ";RVCID=1") || !strings.Contains(url, "address=127.0.0.1;") {
+	r := ddl.NewReader(call.Args)
+	url := r.String(512)
+	if !r.Done() || !strings.HasPrefix(url, "prudp:/") || !strings.Contains(url, "PID=1000;") || !strings.HasSuffix(url, ";RVCID=1") || !strings.Contains(url, "address=127.0.0.1;") {
 		t.Fatal("probe did not use observed caller URL/RVCID")
 	}
 	// Repeated client calls use the RMC cache, without extra introductions.
@@ -67,7 +70,7 @@ func TestNATProbeInitiationAndCorrelatedServerReply(t *testing.T) {
 	if len(f.secure.DrainOutbound()) != 0 {
 		t.Fatal("duplicate probe forwarded twice")
 	}
-	reply, _ := SuccessReply(call, nil)
+	reply, _ := rmc.SuccessReply(call, nil)
 	if _, err := f.secure.Handle(context.Background(), caller, reply); err != nil {
 		t.Fatal(err)
 	}
@@ -116,15 +119,15 @@ func TestNATProbeInitiationAndCorrelatedServerReply(t *testing.T) {
 	if len(out) != 1 || out[0].Peer != target {
 		t.Fatal("async title instruction not sent")
 	}
-	request, err := ParseRequest(out[0].Payload)
+	request, err := rmc.ParseRequest(out[0].Payload)
 	if err != nil || request.Protocol != 3 || request.Method != 2 {
 		t.Fatal("async instruction envelope", err)
 	}
-	r = reader{data: request.Args}
-	if r.str(512) != virtual || !r.done() {
+	r = ddl.NewReader(request.Args)
+	if r.String(512) != virtual || !r.Done() {
 		t.Fatal("async virtual URL changed")
 	}
-	reply, err = SuccessReply(request, nil)
+	reply, err = rmc.SuccessReply(request, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,12 +144,12 @@ func TestNATProbeInitiationAndCorrelatedServerReply(t *testing.T) {
 
 func TestGameServerCallsReachOnlyRegisteredNamedPeers(t *testing.T) {
 	f := newFixture(t)
-	initial := quazalcrypto.InitialKey([]byte("Notified"))
+	initial := kerberos.InitialKey([]byte("Notified"))
 	a, err := f.store.Create("Notified", initial)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pid, ticket := startAuth(t, f, authPeer(1), "Notified", quazalcrypto.ExtendInitial(initial, a.PID))
+	pid, ticket := startAuth(t, f, authPeer(1), "Notified", kerberos.ExtendInitial(initial, a.PID))
 	startSecure(t, f, securePeer(11), pid, ticket, 1)
 	registerPeer(t, f, securePeer(11))
 	unknown := securePeer(99)
@@ -160,12 +163,12 @@ func TestGameServerCallsReachOnlyRegisteredNamedPeers(t *testing.T) {
 	if len(out) != 1 || out[0].Peer != securePeer(11) {
 		t.Fatalf("outbound %+v", out)
 	}
-	r, err := ParseRequest(out[0].Payload)
+	r, err := rmc.ParseRequest(out[0].Payload)
 	if err != nil || r.Protocol != 14 || r.Method != 1 || r.CallID&0x80000000 == 0 || string(r.Args) != "\x01\x02\x03" {
 		t.Fatalf("server call %+v %v", r, err)
 	}
 	// The client's reply is ignored rather than answered or treated as an error.
-	reply, _ := SuccessReply(r, nil)
+	reply, _ := rmc.SuccessReply(r, nil)
 	if got, err := f.secure.Handle(context.Background(), securePeer(11), reply); err != nil || got != nil {
 		t.Fatalf("reply handling %v %v", got, err)
 	}

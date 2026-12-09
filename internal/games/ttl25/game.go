@@ -12,12 +12,14 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key quazalcrypto.Key, connectivity ...RelayConfig) (game.Definition, error) {
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, connectivity ...RelayConfig) (game.Definition, error) {
 	store, err := quazal.OpenStore(filepath.Join(stateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, err
@@ -76,7 +78,7 @@ func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key quaz
 		sessions.registered(peer, pid, url)
 	}
 	options.GameDisconnect = func(peer prudp.Peer, pid uint32) { community.disconnect(peer, pid); sessions.disconnect(peer, pid) }
-	options.GameRPC = func(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+	options.GameRPC = func(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 		if request.Protocol == 26 && request.Method == 1 {
 			return community.competition(pid, request.Args)
 		}

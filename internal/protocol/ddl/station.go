@@ -1,4 +1,4 @@
-package quazal
+package ddl
 
 import (
 	"net/netip"
@@ -36,27 +36,27 @@ func WithRVCID(url string) string {
 func ParseStationURL(url string) (StationURL, error) {
 	scheme, body, ok := strings.Cut(url, ":/")
 	if !ok || len(url) > 512 || (scheme != "prudp" && scheme != "prudps") {
-		return StationURL{}, ErrRMC
+		return StationURL{}, ErrMalformed
 	}
 	fields := map[string]string{}
 	for _, part := range strings.Split(body, ";") {
 		k, v, ok := strings.Cut(part, "=")
 		if !ok || k == "" || v == "" || fields[k] != "" {
-			return StationURL{}, ErrRMC
+			return StationURL{}, ErrMalformed
 		}
 		fields[k] = v
 	}
 	ip, err := netip.ParseAddr(fields["address"])
 	if err != nil || !ip.Is4() || ip.IsUnspecified() || ip.IsMulticast() {
-		return StationURL{}, ErrRMC
+		return StationURL{}, ErrMalformed
 	}
 	port, err := strconv.ParseUint(fields["port"], 10, 16)
 	if err != nil || port == 0 {
-		return StationURL{}, ErrRMC
+		return StationURL{}, ErrMalformed
 	}
 	pid, err := strconv.ParseUint(fields["PID"], 10, 32)
 	if err != nil {
-		return StationURL{}, ErrRMC
+		return StationURL{}, ErrMalformed
 	}
 	return StationURL{Address: netip.AddrPortFrom(ip, uint16(port)), PID: uint32(pid), Fields: fields}, nil
 }

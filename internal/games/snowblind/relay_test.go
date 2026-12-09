@@ -16,8 +16,9 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 func snowblindRelayFixture(t *testing.T, mode, publicIP string) (*sessions, *peerrelay.Relay, []prudp.Peer, []string, uint32) {
@@ -44,7 +45,7 @@ func snowblindRelayFixture(t *testing.T, mode, publicIP string) (*sessions, *pee
 }
 func snowblindReturnedURLs(t *testing.T, s *sessions, p prudp.Peer, pid, gid uint32) []string {
 	t.Helper()
-	r := quazal.NewReader(callMatch(t, s, p, pid, 21, 16, gidArgs(gid)))
+	r := ddl.NewReader(callMatch(t, s, p, pid, 21, 16, gidArgs(gid)))
 	n := r.U32()
 	if n > 64 {
 		t.Fatal("unbounded URLs")
@@ -61,11 +62,11 @@ func snowblindReturnedURLs(t *testing.T, s *sessions, p prudp.Peer, pid, gid uin
 func TestSnowblindAdaptiveCandidatesAuthorizationAndCleanup(t *testing.T) {
 	s, r, peers, urls, gid := snowblindRelayFixture(t, "adaptive", "127.0.0.1")
 	candidates := snowblindReturnedURLs(t, s, peers[1], 1001, gid)
-	if len(candidates) != 2 || candidates[0] != quazal.WithRVCID(urls[0]) {
+	if len(candidates) != 2 || candidates[0] != ddl.WithRVCID(urls[0]) {
 		t.Fatal("adaptive candidates not direct-first", candidates)
 	}
 	for _, url := range candidates {
-		p, err := quazal.ParseStationURL(url)
+		p, err := ddl.ParseStationURL(url)
 		if err != nil || p.PID != 1000 || p.Fields["CID"] != "7" || p.Fields["RVCID"] != "7" {
 			t.Fatal("native identity lost", err)
 		}
@@ -80,8 +81,8 @@ func TestSnowblindAdaptiveCandidatesAuthorizationAndCleanup(t *testing.T) {
 	if got, err := s.connectionURLs(peers[1], 1001, 99, 1000); err != nil || len(got) != 0 {
 		t.Fatal("foreign CID lookup admitted")
 	}
-	query := encode(func(w *quazal.Writer) { w.String(queryPrefix + "1" + queryPopulation) })
-	found := quazal.NewReader(callMatch(t, s, peers[1], 1001, 101, 3, query))
+	query := encode(func(w *ddl.Writer) { w.String(queryPrefix + "1" + queryPopulation) })
+	found := ddl.NewReader(callMatch(t, s, peers[1], 1001, 101, 3, query))
 	if found.U32() != 1 {
 		t.Fatal("relay search result")
 	}
@@ -94,7 +95,7 @@ func TestSnowblindAdaptiveCandidatesAuthorizationAndCleanup(t *testing.T) {
 		t.Fatal("probe authority", targets, err)
 	}
 	instructions := r.DrainInstructions()
-	if len(instructions) != 1 || instructions[0].Peer != peers[0] || instructions[0].URL == quazal.WithRVCID(urls[1]) || r.Snapshot().Active != 0 {
+	if len(instructions) != 1 || instructions[0].Peer != peers[0] || instructions[0].URL == ddl.WithRVCID(urls[1]) || r.Snapshot().Active != 0 {
 		t.Fatal("virtual counterpart introduction or premature activation")
 	}
 	if _, err := s.probe(peers[2], 1002, []string{candidates[1]}); err == nil {
@@ -124,21 +125,21 @@ func TestSnowblindSameIPAndForcedModes(t *testing.T) {
 			if len(candidates) != 1 {
 				t.Fatal("same-IP candidates merged by native cache", candidates)
 			}
-			host := quazal.NewReader(callMatch(t, s, peers[1], 1001, 21, 28, gidArgs(gid)))
+			host := ddl.NewReader(callMatch(t, s, peers[1], 1001, 21, 28, gidArgs(gid)))
 			if !host.Bool() || host.String(512) != candidates[0] || !host.Done() {
 				t.Fatal("single host URL bypassed configured mode")
 			}
-			batch := quazal.NewReader(callMatch(t, s, peers[1], 1001, 50, 4, encode(func(w *quazal.Writer) { w.U32(1); w.U32(gid) })))
+			batch := ddl.NewReader(callMatch(t, s, peers[1], 1001, 50, 4, encode(func(w *ddl.Writer) { w.U32(1); w.U32(gid) })))
 			if batch.U32() != 1 || batch.U32() != gid || batch.U32() != 1 || batch.String(512) != candidates[0] || !batch.Done() {
 				t.Fatal("URL batch bypassed configured mode")
 			}
 			if mode == "direct" {
-				if candidates[0] != quazal.WithRVCID(urls[0]) || r.Snapshot().Candidates != 0 {
+				if candidates[0] != ddl.WithRVCID(urls[0]) || r.Snapshot().Candidates != 0 {
 					t.Fatal("direct mode used relay")
 				}
 				return
 			}
-			if candidates[0] == quazal.WithRVCID(urls[0]) {
+			if candidates[0] == ddl.WithRVCID(urls[0]) {
 				t.Fatal("same-IP virtual candidate missing")
 			}
 			if mode == "relay" {
@@ -157,7 +158,7 @@ func TestSnowblindSameIPAndForcedModes(t *testing.T) {
 			}
 			callMatch(t, s, peers[1], 1001, 21, 11, messageArgs(gid, ""))
 			returned := snowblindReturnedURLs(t, s, peers[1], 1001, gid)
-			if len(returned) != 2 || returned[1] != quazal.WithRVCID(urls[1]) {
+			if len(returned) != 2 || returned[1] != ddl.WithRVCID(urls[1]) {
 				t.Fatal("own URL rewritten or candidate grouping lost")
 			}
 			s.disconnect(peers[0], 1000)
@@ -195,7 +196,7 @@ func TestSnowblindMixedProbeWithSameIPRequesterIntroducesOnlyVirtual(t *testing.
 		t.Fatal("mixed batch queued conflicting direct requester introduction", targets, err)
 	}
 	instructions := r.DrainInstructions()
-	if len(instructions) != 1 || instructions[0].Peer != peers[0] || instructions[0].URL == quazal.WithRVCID(urls[1]) || peerrelay.Field(instructions[0].URL, "address") != "192.0.2.11" {
+	if len(instructions) != 1 || instructions[0].Peer != peers[0] || instructions[0].URL == ddl.WithRVCID(urls[1]) || peerrelay.Field(instructions[0].URL, "address") != "192.0.2.11" {
 		t.Fatal("virtual counterpart instruction missing", instructions)
 	}
 	if r.Snapshot().Active != 0 {
@@ -211,9 +212,9 @@ func TestSnowblindMixedProbeWithSameIPRequesterIntroducesOnlyVirtual(t *testing.
 func TestSnowblindLobbyRemovalReleasesRoundRoutes(t *testing.T) {
 	s, r, peers, _, gid := snowblindRelayFixture(t, "adaptive", "127.0.0.1")
 	snowblindReturnedURLs(t, s, peers[1], 1001, gid)
-	round := gathering{Kind: "Gathering", Gathering: quazal.Gathering{Description: "BO3Round", Policy: 1}}
+	round := gathering{Kind: "Gathering", Gathering: ddl.Gathering{Description: "BO3Round", Policy: 1}}
 	body, _ := round.encode()
-	rid := quazal.NewReader(callMatch(t, s, peers[0], 1000, 21, 1, body)).U32()
+	rid := ddl.NewReader(callMatch(t, s, peers[0], 1000, 21, 1, body)).U32()
 	callMatch(t, s, peers[0], 1000, 21, 11, messageArgs(rid, ""))
 	callMatch(t, s, peers[0], 1000, 21, 26, messageArgs(rid, s.peers[identity(peers[0], 1000)].url))
 	snowblindReturnedURLs(t, s, peers[1], 1001, rid)
@@ -287,7 +288,7 @@ func TestSnowblindRelayForwardsAfterNativeProofAndSYN(t *testing.T) {
 	}
 	s.rooms[gid].url = s.peers[identity(peers[0], 1000)].url
 	candidates := snowblindReturnedURLs(t, s, peers[1], 1001, gid)
-	hostVirtual, err := quazal.ParseStationURL(candidates[1])
+	hostVirtual, err := ddl.ParseStationURL(candidates[1])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +299,7 @@ func TestSnowblindRelayForwardsAfterNativeProofAndSYN(t *testing.T) {
 	if len(instructions) != 1 {
 		t.Fatal("missing host introduction")
 	}
-	guestVirtual, err := quazal.ParseStationURL(instructions[0].URL)
+	guestVirtual, err := ddl.ParseStationURL(instructions[0].URL)
 	if err != nil {
 		t.Fatal(err)
 	}

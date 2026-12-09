@@ -10,6 +10,9 @@ import (
 	"sync"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 const (
@@ -126,7 +129,7 @@ func clanText(text string, limit int) bool {
 }
 
 func clanStatus(status uint32) ([]byte, error) {
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(status)
 	return w.Bytes()
 }
@@ -143,10 +146,10 @@ func clanNoticeText(text string) bool {
 	return true
 }
 
-func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
+func (s *clanStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 	account, ok := s.accounts.LookupPID(pid)
 	if request.Protocol != 102 || !ok || pid < 1000 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -159,12 +162,12 @@ func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
 	switch request.Method {
 	case 3:
 		// Native 0x16f660 writes ClanDesc through 0x173950; reply is u32.
-		r := quazal.NewReader(request.Args)
+		r := ddl.NewReader(request.Args)
 		abbr, name := r.String(255), r.String(255)
 		r.U32() // Client rank is not authoritative.
 		notices := r.U32()
 		if !r.Done() || notices != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		if !clanText(abbr, 3) || !clanText(name, 20) {
 			return clanStatus(clanIllegalText)
@@ -202,23 +205,23 @@ func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
 		return clanStatus(0)
 	case 2:
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		return s.fetchClan(pid)
 	case 16:
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
-		var w quazal.Writer
+		var w ddl.Writer
 		w.U32(0)
 		s.writeAlerts(&w, pid)
 		return w.Bytes()
 	case 17:
 		// Native 0x170f50: one notice String, then a u32 application status.
-		r := quazal.NewReader(request.Args)
+		r := ddl.NewReader(request.Args)
 		body := r.String(1024)
 		if !r.Done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		for i, clan := range s.records {
 			if !clanCanRecruit(clan, pid) {
@@ -252,7 +255,7 @@ func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
 	case 18:
 		// Native 0x171110: MarkNoticesRead has no arguments and a u32 status.
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		for i, clan := range s.records {
 			if clanHasMember(clan, pid) {
@@ -273,7 +276,7 @@ func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
 	}
 }
 
-func writeClanMember(w *quazal.Writer, name string, leader, officer, accepting, online bool) {
+func writeClanMember(w *ddl.Writer, name string, leader, officer, accepting, online bool) {
 	w.String(name)
 	w.String("")
 	w.Bool(leader)    // Leader: UI controls at 0x207a18/0x207b60 consume member +0x10.

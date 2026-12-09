@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 func nativeGathering(t *testing.T) (gathering, []byte) {
@@ -31,14 +31,14 @@ func nativeGathering(t *testing.T) (gathering, []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var w quazal.Writer
-	var data quazal.Writer
+	var w ddl.Writer
+	var data ddl.Writer
 	data.Buffer(body)
 	wrapped, err := data.Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Any(quazal.AnyData{Type: gatheringType, Payload: wrapped})
+	w.Any(ddl.AnyData{Type: gatheringType, Payload: wrapped})
 	wire, err := w.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestRetailSizedInitialGatheringRegistration(t *testing.T) {
 	s := newSessions()
 	peer := testPeer(1)
 	s.registered(peer, 1000, testURL(1000))
-	r := quazal.NewReader(call(t, s, peer, 1000, 21, 1, wire))
+	r := ddl.NewReader(call(t, s, peer, 1000, 21, 1, wire))
 	if r.U32() == 0 || !r.Done() || s.count() != 1 {
 		t.Fatal("retail-sized host registration failed")
 	}

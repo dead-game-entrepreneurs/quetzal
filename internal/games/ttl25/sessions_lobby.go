@@ -8,11 +8,13 @@ import (
 	"strconv"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func validSessionURL(url string, pid uint32) bool {
-	endpoint, err := quazal.ParseStationURL(url)
+	endpoint, err := ddl.ParseStationURL(url)
 	return err == nil && endpoint.PID == pid
 }
 func uniqueMembers(room sessionRecord) []uint32 {
@@ -31,7 +33,7 @@ func roomMember(room sessionRecord, pid uint32) bool {
 	return false
 }
 
-func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	r := rankingReader{b: request.Args}
 	gid := r.u32()
 	owner := ownerOf(peer, pid)
@@ -46,7 +48,7 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request quazal.Requ
 		state = r.u32()
 	}
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -194,7 +196,7 @@ func (s *sessionRegistry) updateCount(room *sessionRecord) {
 	}
 }
 
-func (s *sessionRegistry) forPlayer(pid uint32) []quazal.AnyData {
+func (s *sessionRegistry) forPlayer(pid uint32) []ddl.AnyData {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pruneMigrations()
@@ -205,7 +207,7 @@ func (s *sessionRegistry) forPlayer(pid uint32) []quazal.AnyData {
 		}
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	v := make([]quazal.AnyData, 0, len(ids))
+	v := make([]ddl.AnyData, 0, len(ids))
 	for _, id := range ids {
 		data := s.rooms[id].data
 		data.Payload = append([]byte(nil), data.Payload...)

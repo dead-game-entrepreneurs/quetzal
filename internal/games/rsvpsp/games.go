@@ -13,6 +13,9 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 const (
@@ -119,10 +122,10 @@ func (g *games) serverCalls() []quazal.ServerCall {
 // notifyLocked queues ProcessNotificationEvent (14/1: pidSource, type,
 // param1, param2, String) to every player of m except skip.
 func (g *games) notifyLocked(m *match, skip, source, kind, param1, param2 uint32, text string) {
-	args := putU32(nil, source)
-	args = putU32(args, kind)
-	args = putU32(args, param1)
-	args = putU32(args, param2)
+	args := ddl.AppendU32(nil, source)
+	args = ddl.AppendU32(args, kind)
+	args = ddl.AppendU32(args, param1)
+	args = ddl.AppendU32(args, param2)
 	args = putString(args, text)
 	for _, pid := range m.players {
 		peer, live := g.peers[pid]
@@ -141,11 +144,11 @@ func (g *games) putRecord(b []byte, m *match, pid uint32) []byte {
 	if record, ok := m.stats[pid]; ok {
 		return append(b, record...)
 	}
-	b = putU32(b, pid)
+	b = ddl.AppendU32(b, pid)
 	b = putString(b, g.name(pid))
-	b = putU32(b, statusPlaying)
-	b = putU32(b, 0)
-	return putU32(b, 0)
+	b = ddl.AppendU32(b, statusPlaying)
+	b = ddl.AppendU32(b, 0)
+	return ddl.AppendU32(b, 0)
 }
 
 func (m *match) has(pid uint32) bool { return slices.Contains(m.players, pid) }
@@ -180,10 +183,10 @@ func checkGame(payload []byte) error {
 	if len(payload) < 4+baseFixed+2+sparkFields || uint64(binary.LittleEndian.Uint32(payload)) != uint64(len(payload)-4) {
 		return errGame
 	}
-	r := reader{b: payload[4+baseFixed:]}
-	r.str(maxDescription)
-	r.take(sparkFields)
-	if !r.done() {
+	r := ddl.NewReader(payload[4+baseFixed:])
+	r.String(maxDescription)
+	r.Raw(sparkFields)
+	if !r.Done() {
 		return errGame
 	}
 	return nil
@@ -192,21 +195,21 @@ func checkGame(payload []byte) error {
 // description returns a stored SparkGame record's description (the Gathering
 // base String after the fixed fields).
 func description(record []byte) string {
-	r := reader{b: record[4+baseFixed:]}
-	return r.str(maxDescription)
+	r := ddl.NewReader(record[4+baseFixed:])
+	return r.String(maxDescription)
 }
 
-func readURLs(r *reader) []string {
-	count := r.u32()
+func readURLs(r *ddl.Reader) []string {
+	count := r.U32()
 	if count > maxURLs {
-		r.err = quazal.ErrRMC
+		r.Fail()
 		return nil
 	}
 	urls := make([]string, 0, count)
 	for range count {
-		url := r.str(maxURL)
-		if r.err == nil && !strings.HasPrefix(url, "udp:/") && !strings.HasPrefix(url, "prudp:/") {
-			r.err = quazal.ErrRMC
+		url := r.String(maxURL)
+		if r.Err() == nil && !strings.HasPrefix(url, "udp:/") && !strings.HasPrefix(url, "prudp:/") {
+			r.Fail()
 		}
 		urls = append(urls, url)
 	}
@@ -216,12 +219,12 @@ func readURLs(r *reader) []string {
 // create is Spark 60/4: any<SparkGame>, bool, List<StationURL> (the host's
 // game socket addresses). The reply is the new game ID (u32).
 func (g *games) create(peer prudp.Peer, pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	kind := r.str(64)
-	payload := r.take(int(r.u32()))
-	flag := r.bool()
-	urls := readURLs(&r)
-	if !r.done() || kind != sparkGameType || len(urls) == 0 || checkGame(payload) != nil {
+	r := ddl.NewReader(args)
+	kind := r.String(64)
+	payload := r.Raw(int(r.U32()))
+	flag := r.Bool()
+	urls := readURLs(r)
+	if !r.Done() || kind != sparkGameType || len(urls) == 0 || checkGame(payload) != nil {
 		return nil, errGame
 	}
 	g.mu.Lock()
@@ -284,19 +287,19 @@ func (g *games) create(peer prudp.Peer, pid uint32, args []byte) ([]byte, error)
 		}
 	}
 	g.log.Info("rsvpsp game created", "game", id, "owner", pid, "flag", flag, "urls", urls, "players", m.players)
-	return putU32(nil, id), nil
+	return ddl.AppendU32(nil, id), nil
 }
 
 // join is Spark 60/5: game ID, bool, bool. The reply carries the host's
 // addresses (List<String>), the players' records (the joiner's new player
 // list) and the game. The other players are told through notifications.
 func (g *games) join(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	id := r.u32()
-	r.bool()
-	r.bool()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	id := r.U32()
+	r.Bool()
+	r.Bool()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -313,15 +316,15 @@ func (g *games) join(pid uint32, args []byte) ([]byte, error) {
 		g.notifyLocked(m, pid, pid, eventRefreshStats, id, 0, "")
 	}
 	m.joined[pid] = true
-	reply := putU32(nil, uint32(len(m.hostURLs)))
+	reply := ddl.AppendU32(nil, uint32(len(m.hostURLs)))
 	for _, url := range m.hostURLs {
 		reply = putString(reply, url)
 	}
-	reply = putU32(reply, uint32(len(m.players)))
+	reply = ddl.AppendU32(reply, uint32(len(m.players)))
 	for _, player := range m.players {
 		reply = g.putRecord(reply, m, player)
 	}
-	reply = putAny(reply, quazal.AnyData{Type: sparkGameType, Payload: m.record})
+	reply = sparkAny(reply, ddl.AnyData{Type: sparkGameType, Payload: m.record})
 	g.log.Info("rsvpsp game joined", "game", id, "pid", pid, "owner", m.owner, "players", m.players)
 	return reply, nil
 }
@@ -334,10 +337,10 @@ func (g *games) join(pid uint32, args []byte) ([]byte, error) {
 // ("Join in progress", T_MsgBoxText_JoinServerGame). Calls by anyone else do
 // nothing.
 func (g *games) start(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	id := r.u32()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	id := r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -354,10 +357,10 @@ func (g *games) start(pid uint32, args []byte) ([]byte, error) {
 // are told (900000, status 0), so a later 60/5 adds and announces them again.
 // The host leaving closes the game.
 func (g *games) leave(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	id, seconds := r.u32(), r.u32()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	id, seconds := r.U32(), r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -383,10 +386,10 @@ func (g *games) leave(pid uint32, args []byte) ([]byte, error) {
 // compares it with its own PID and, if equal, sets the match up again from
 // the current settings. The current host keeps hosting.
 func (g *games) nextHost(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	id := r.u32()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	id := r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -395,7 +398,7 @@ func (g *games) nextHost(pid uint32, args []byte) ([]byte, error) {
 		return nil, errGame
 	}
 	g.log.Info("rsvpsp next host", "game", id, "pid", pid, "host", m.owner)
-	return putU32(nil, m.owner), nil
+	return ddl.AppendU32(nil, m.owner), nil
 }
 
 // records is Spark 60/9: u32 stat set, List<u32> PIDs, ResultRange, sent
@@ -408,20 +411,20 @@ func (g *games) nextHost(pid uint32, args []byte) ([]byte, error) {
 // empty list, so the results screen never moved on; that was the reason only
 // game 1 reached the next round.
 func (g *games) records(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	r.u32()
-	count := r.u32()
+	r := ddl.NewReader(args)
+	r.U32()
+	count := r.U32()
 	if count > maxPlayers {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	pids := make([]uint32, 0, count)
 	for range count {
-		pids = append(pids, r.u32())
+		pids = append(pids, r.U32())
 	}
-	r.u32()
-	r.u32()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r.U32()
+	r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -434,7 +437,7 @@ func (g *games) records(pid uint32, args []byte) ([]byte, error) {
 			}
 		}
 	}
-	reply := putU32(nil, uint32(len(listed)))
+	reply := ddl.AppendU32(nil, uint32(len(listed)))
 	for _, pid := range listed {
 		reply = g.putRecord(reply, m, pid)
 	}
@@ -445,20 +448,20 @@ func (g *games) records(pid uint32, args []byte) ([]byte, error) {
 // match (60/21: bool, u32, u32, ResultRange). Filters are not applied yet:
 // every other player's game is listed. The reply is List<any<SparkGame>> then
 // List<GatheringURLs> (u32 ID, List<StationURL>).
-func (g *games) search(pid uint32, request quazal.Request) ([]byte, error) {
-	r := reader{b: request.Args}
+func (g *games) search(pid uint32, request rmc.Request) ([]byte, error) {
+	r := ddl.NewReader(request.Args)
 	if request.Method == 20 {
 		for range 7 {
-			r.str(256)
+			r.String(256)
 		}
 	} else {
-		r.bool()
-		r.u32()
-		r.u32()
+		r.Bool()
+		r.U32()
+		r.U32()
 	}
-	offset, size := r.u32(), r.u32()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	offset, size := r.U32(), r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -480,14 +483,14 @@ func (g *games) search(pid uint32, request quazal.Request) ([]byte, error) {
 	if uint64(len(listed)) > uint64(size) {
 		listed = listed[:size]
 	}
-	reply := putU32(nil, uint32(len(listed)))
+	reply := ddl.AppendU32(nil, uint32(len(listed)))
 	for _, m := range listed {
-		reply = putAny(reply, quazal.AnyData{Type: sparkGameType, Payload: m.record})
+		reply = sparkAny(reply, ddl.AnyData{Type: sparkGameType, Payload: m.record})
 	}
-	reply = putU32(reply, uint32(len(listed)))
+	reply = ddl.AppendU32(reply, uint32(len(listed)))
 	for _, m := range listed {
-		reply = putU32(reply, m.id)
-		reply = putU32(reply, uint32(len(m.urls)))
+		reply = ddl.AppendU32(reply, m.id)
+		reply = ddl.AppendU32(reply, uint32(len(m.urls)))
 		for _, url := range m.urls {
 			reply = putString(reply, url)
 		}
@@ -508,33 +511,33 @@ func (g *games) search(pid uint32, request quazal.Request) ([]byte, error) {
 // the host stays on "Waiting for other players". Every report therefore
 // sends the game's players 901000, which makes them fetch 60/9 again.
 func (g *games) report(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	id, value, count := r.u32(), r.u32(), r.u32()
-	if r.err != nil || count > maxPlayers || len(args) > 4096 {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	id, value, count := r.U32(), r.U32(), r.U32()
+	if r.Err() != nil || count > maxPlayers || len(args) > 4096 {
+		return nil, ddl.ErrMalformed
 	}
 	records := make(map[uint32][]byte, count)
 	results := make(map[uint32]matchResult, count)
 	for range count {
-		start := len(args) - len(r.b)
-		player := r.u32()
-		r.str(64)
-		r.u32()
+		start := len(args) - r.Remaining()
+		player := r.U32()
+		r.String(64)
+		r.U32()
 		var first []byte
 		for i := range 2 {
-			n := r.u32()
+			n := r.U32()
 			if n > 64 {
-				r.err = quazal.ErrRMC
+				r.Fail()
 			}
-			values := r.take(int(n) * 4)
+			values := r.Raw(int(n) * 4)
 			if i == 0 {
 				first = values
 			}
 		}
-		if r.err != nil {
+		if r.Err() != nil {
 			break
 		}
-		records[player] = bytes.Clone(args[start : len(args)-len(r.b)])
+		records[player] = bytes.Clone(args[start : len(args)-r.Remaining()])
 		if len(first) == statValues*4 {
 			result := matchResult{pid: player}
 			for i := range result.values {
@@ -543,7 +546,7 @@ func (g *games) report(pid uint32, args []byte) ([]byte, error) {
 			results[player] = result
 		}
 	}
-	parsed := r.done()
+	parsed := r.Done()
 	g.log.Info("rsvpsp match report", "game", id, "pid", pid, "value", value, "records", count, "parsed", parsed)
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -587,11 +590,11 @@ func (g *games) report(pid uint32, args []byte) ([]byte, error) {
 // updateURLs is MatchMaking 21/39: game ID and the caller's StationURLs,
 // sent by a player after joining. The reply is void (stub 0x8027).
 func (g *games) updateURLs(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	id := r.u32()
-	urls := readURLs(&r)
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	id := r.U32()
+	urls := readURLs(r)
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.log.Info("rsvpsp player URLs", "game", id, "pid", pid, "urls", urls)
 	return nil, nil
@@ -602,11 +605,11 @@ func (g *games) updateURLs(pid uint32, args []byte) ([]byte, error) {
 // (stub 0x8003). On one LAN the players reach each other directly, so it is
 // acknowledged without sending probes; play across NATs will need them.
 func (g *games) probeExt(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	targets := readURLs(&r)
-	source := r.str(maxURL)
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	targets := readURLs(r)
+	source := r.String(maxURL)
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.log.Info("rsvpsp probe request acknowledged", "pid", pid, "targets", targets, "source", source)
 	return nil, nil
@@ -618,11 +621,11 @@ func (g *games) probeExt(pid uint32, args []byte) ([]byte, error) {
 // game's description, "(<previous game ID>)<host name>" (format "(%d)%s",
 // 0x08bb896c), then joins the game it finds.
 func (g *games) findByDescription(args []byte) ([]byte, error) {
-	r := reader{b: args}
-	text := r.str(maxDescription)
-	offset, size := r.u32(), r.u32()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	text := r.String(maxDescription)
+	offset, size := r.U32(), r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -641,9 +644,9 @@ func (g *games) findByDescription(args []byte) ([]byte, error) {
 	if uint64(len(found)) > uint64(min(size, maxPage)) {
 		found = found[:min(size, maxPage)]
 	}
-	reply := putU32(nil, uint32(len(found)))
+	reply := ddl.AppendU32(nil, uint32(len(found)))
 	for _, m := range found {
-		reply = putAny(reply, quazal.AnyData{Type: sparkGameType, Payload: m.record})
+		reply = sparkAny(reply, ddl.AnyData{Type: sparkGameType, Payload: m.record})
 	}
 	g.log.Info("rsvpsp game search by description", "description", text, "found", len(found))
 	return reply, nil

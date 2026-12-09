@@ -9,16 +9,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func noticeArgs(text string) []byte {
-	return encode(func(w *quazal.Writer) { w.String(text) })
+	return encode(func(w *ddl.Writer) { w.String(text) })
 }
 
 func readClanNotices(t *testing.T, s *startup, pid uint32) []clanNotice {
 	t.Helper()
-	r := quazal.NewReader(clanCall(t, s, pid, 2, nil))
+	r := ddl.NewReader(clanCall(t, s, pid, 2, nil))
 	if r.U32() != 0 {
 		t.Fatal("clan lookup failed")
 	}
@@ -133,18 +134,18 @@ func TestClanNoticeMalformedRequestAndFailedWriteLeaveBoardUnchanged(t *testing.
 	clanWantStatus(t, clanCall(t, s, pid, 3, clanCreateArgs("TAG", "Synthetic Clan")), 0)
 	args := noticeArgs("Synthetic notice")
 	for n := range len(args) {
-		if _, err := s.clans.handle(pid, quazal.Request{Protocol: 102, Method: 17, Args: args[:n]}); err == nil {
+		if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: 17, Args: args[:n]}); err == nil {
 			t.Fatalf("accepted notice truncation %d", n)
 		}
 	}
-	for _, request := range []quazal.Request{{Protocol: 102, Method: 17, Args: append(bytes.Clone(args), 0)}, {Protocol: 102, Method: 18, Args: []byte{0}}} {
+	for _, request := range []rmc.Request{{Protocol: 102, Method: 17, Args: append(bytes.Clone(args), 0)}, {Protocol: 102, Method: 18, Args: []byte{0}}} {
 		if _, err := s.clans.handle(pid, request); err == nil {
 			t.Fatal("accepted trailing notice/read arguments")
 		}
 	}
 	before, _ := os.ReadFile(path)
 	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
-	if _, err := s.clans.handle(pid, quazal.Request{Protocol: 102, Method: 17, Args: args}); err == nil {
+	if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: 17, Args: args}); err == nil {
 		t.Fatal("acknowledged a failed notice commit")
 	}
 	s.clans.path = path

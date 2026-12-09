@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 const (
@@ -38,11 +40,11 @@ const (
 )
 
 // Definition returns the retail-port tenant.
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key quazalcrypto.Key) (game.Definition, error) {
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key) (game.Definition, error) {
 	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key)
 }
 
-func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key quazalcrypto.Key) (game.Definition, error) {
+func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key) (game.Definition, error) {
 	store, err := quazal.OpenStore(filepath.Join(stateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, err
@@ -81,7 +83,7 @@ func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint
 	options.GameDisconnect = hosted.disconnect
 	options.GameRegistered = hosted.registered
 	options.GameServerCalls = hosted.serverCalls
-	options.GameRPC = func(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+	options.GameRPC = func(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 		switch {
 		case request.Protocol == SparkProtocol && request.Method == 10:
 			return friends.list(pid, request.Args)

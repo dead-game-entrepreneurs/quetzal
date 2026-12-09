@@ -1,6 +1,8 @@
-package quazal
+package ddl
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestWithRVCIDPreservesNativeProbeIdentity(t *testing.T) {
 	for _, test := range []struct{ input, want string }{

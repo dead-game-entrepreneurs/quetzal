@@ -4,7 +4,8 @@ import (
 	"strconv"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 // Competition 26/2 registers a round with its ranking. The retail round-create
@@ -13,7 +14,7 @@ func (s *sessionRegistry) registerCompetitionRound(peer prudp.Peer, pid uint32, 
 	r := rankingReader{b: args}
 	competition, gid := r.u32(), r.u32()
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

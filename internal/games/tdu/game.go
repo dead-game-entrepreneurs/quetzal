@@ -18,19 +18,21 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/games/tdu/sessionmaster"
 	"github.com/princebyyourlogic/quetzal/internal/games/tdu/social"
 	"github.com/princebyyourlogic/quetzal/internal/games/tdu/titledata"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // Definition creates tenant state and public resource handlers without binding
 // sockets or starting goroutines. The app owns the tenant lock and supplies the
 // four bound sockets in auth, secure, native master, native proxy order.
-func Definition(log *slog.Logger, c Config, key quazalcrypto.Key) (game.Definition, error) {
+func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, error) {
 	if err := c.Validate(); err != nil {
 		return game.Definition{}, err
 	}
-	if key == (quazalcrypto.Key{}) {
+	if key == (kerberos.Key{}) {
 		return game.Definition{}, errors.New("TDU principal key must not be zero")
 	}
 	if log == nil {
@@ -162,10 +164,10 @@ func Definition(log *slog.Logger, c Config, key quazalcrypto.Key) (game.Definiti
 				}
 			}
 			options := quazal.Options{Role: quazal.Auth, PublicIP: c.PublicIP, SecurePort: sockets[1].LocalAddr().(*net.UDPAddr).AddrPort().Port(), ServerPID: 2, PrincipalKey: key, Store: store, Log: log, RegisteredURLScheme: "prudps",
-				AllowGuestGameRPC: func(request quazal.Request) bool { return request.Protocol == 104 && request.Method == 1 },
+				AllowGuestGameRPC: func(request rmc.Request) bool { return request.Protocol == 104 && request.Method == 1 },
 				GameRegistered:    links.Registered, GameDisconnect: links.Disconnect,
 				GameConnectionURLs: links.ConnectionURLs, GameProbe: links.Probe, GameProbeInstructions: links.ProbeInstructions,
-				GameRPC: func(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+				GameRPC: func(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 					if request.Protocol == 11 && request.Method == 2 {
 						return links.HandleRPC(peer, pid, request)
 					}

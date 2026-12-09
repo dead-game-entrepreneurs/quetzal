@@ -8,8 +8,9 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 func relayFixture(t *testing.T, mode string) (*sessions, *peerrelay.Relay, uint32) {
@@ -35,10 +36,10 @@ func relayFixtureAt(t *testing.T, mode, publicIP string) (*sessions, *peerrelay.
 func TestSameIPHostUsesSingleRelayCandidate(t *testing.T) {
 	s, r, id := relayFixtureAt(t, "adaptive", "192.0.2.10")
 	urls := returnedURLs(t, s, id)
-	if len(urls) != 1 || urls[0] == quazal.WithRVCID(testURL(1000)) {
+	if len(urls) != 1 || urls[0] == ddl.WithRVCID(testURL(1000)) {
 		t.Fatal("same-IP host retained indistinguishable direct candidate", urls)
 	}
-	hostURL, err := quazal.ParseStationURL(urls[0])
+	hostURL, err := ddl.ParseStationURL(urls[0])
 	if err != nil || hostURL.Address.Addr().String() != "192.0.2.10" || hostURL.PID != 1000 || hostURL.Fields["RVCID"] != "1" {
 		t.Fatal("virtual host lost registered identity", urls, err)
 	}
@@ -46,7 +47,7 @@ func TestSameIPHostUsesSingleRelayCandidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	instructions := r.DrainInstructions()
-	if len(instructions) != 1 || instructions[0].Peer != testPeer(1) || instructions[0].URL == quazal.WithRVCID(testURL(1001)) {
+	if len(instructions) != 1 || instructions[0].Peer != testPeer(1) || instructions[0].URL == ddl.WithRVCID(testURL(1001)) {
 		t.Fatal("same-IP counterpart was not introduced via relay", instructions)
 	}
 	if state := r.Snapshot(); state.Candidates != 1 || state.Active != 0 {
@@ -55,27 +56,27 @@ func TestSameIPHostUsesSingleRelayCandidate(t *testing.T) {
 	// Once admitted, the caller still gets its own registration unchanged.
 	call(t, s, testPeer(2), 1001, 21, 11, messageArgs(id, ""))
 	urls = returnedURLs(t, s, id)
-	if len(urls) != 2 || urls[0] == quazal.WithRVCID(testURL(1000)) || urls[1] != quazal.WithRVCID(testURL(1001)) {
+	if len(urls) != 2 || urls[0] == ddl.WithRVCID(testURL(1000)) || urls[1] != ddl.WithRVCID(testURL(1001)) {
 		t.Fatal("participant URL grouping or own endpoint changed", urls)
 	}
 	// The reverse room lookup must also select a single virtual endpoint.
 	s.mu.Lock()
 	reverse := s.participantURLs(identity(testPeer(1), 1000), id, s.rooms[id])
 	s.mu.Unlock()
-	if len(reverse) != 2 || reverse[0] != quazal.WithRVCID(testURL(1000)) || reverse[1] != instructions[0].URL {
+	if len(reverse) != 2 || reverse[0] != ddl.WithRVCID(testURL(1000)) || reverse[1] != instructions[0].URL {
 		t.Fatal("reverse lookup reintroduced duplicate-IP candidates", reverse)
 	}
 }
 func TestSameIPHostPreservesExplicitDirectMode(t *testing.T) {
 	s, r, id := relayFixtureAt(t, "direct", "192.0.2.10")
 	urls := returnedURLs(t, s, id)
-	if len(urls) != 1 || urls[0] != quazal.WithRVCID(testURL(1000)) || r.Snapshot().Candidates != 0 {
+	if len(urls) != 1 || urls[0] != ddl.WithRVCID(testURL(1000)) || r.Snapshot().Candidates != 0 {
 		t.Fatal("direct mode allocated or selected a relay", urls)
 	}
 }
 func returnedURLs(t *testing.T, s *sessions, id uint32) []string {
 	t.Helper()
-	reader := quazal.NewReader(call(t, s, testPeer(2), 1001, 21, 16, roomArgs(id)))
+	reader := ddl.NewReader(call(t, s, testPeer(2), 1001, 21, 16, roomArgs(id)))
 	count := reader.U32()
 	var urls []string
 	for range count {
@@ -89,11 +90,11 @@ func returnedURLs(t *testing.T, s *sessions, id uint32) []string {
 func TestAdaptiveRoomCandidatesRetainDirectPathAndConnectionAuthority(t *testing.T) {
 	s, r, id := relayFixture(t, "adaptive")
 	urls := returnedURLs(t, s, id)
-	if len(urls) != 2 || urls[0] != quazal.WithRVCID(testURL(1000)) || urls[1] == urls[0] {
+	if len(urls) != 2 || urls[0] != ddl.WithRVCID(testURL(1000)) || urls[1] == urls[0] {
 		t.Fatal("direct-first candidates", urls)
 	}
 	for _, url := range urls {
-		p, err := quazal.ParseStationURL(url)
+		p, err := ddl.ParseStationURL(url)
 		if err != nil || p.PID != 1000 || p.Fields["RVCID"] != "1" {
 			t.Fatal("host identity changed", url, err)
 		}
@@ -123,7 +124,7 @@ func TestAdaptiveRoomCandidatesRetainDirectPathAndConnectionAuthority(t *testing
 func TestForcedRoomCandidateRejectsDirectBypassAndHostExitCleansPairs(t *testing.T) {
 	s, r, id := relayFixture(t, "relay")
 	urls := returnedURLs(t, s, id)
-	if len(urls) != 1 || urls[0] == quazal.WithRVCID(testURL(1000)) {
+	if len(urls) != 1 || urls[0] == ddl.WithRVCID(testURL(1000)) {
 		t.Fatal("forced mode leaked direct endpoint")
 	}
 	if _, err := s.probe(testPeer(2), 1001, []string{testURL(1000)}); err == nil {

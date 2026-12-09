@@ -5,7 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 const (
@@ -66,7 +67,7 @@ func (s *clanStore) memberClan(pid uint32) int {
 
 func (s *clanStore) accepting(pid uint32) bool { return !containsPID(s.declined, pid) }
 
-func (s *clanStore) writeMember(w *quazal.Writer, pid uint32) {
+func (s *clanStore) writeMember(w *ddl.Writer, pid uint32) {
 	account, _ := s.accounts.LookupPID(pid)
 	index := s.memberClan(pid)
 	leader := index >= 0 && s.records[index].FounderPID == pid
@@ -75,7 +76,7 @@ func (s *clanStore) writeMember(w *quazal.Writer, pid uint32) {
 	writeClanMember(w, account.Name, leader, officer, s.accepting(pid), online)
 }
 
-func (s *clanStore) writeAlerts(w *quazal.Writer, pid uint32) {
+func (s *clanStore) writeAlerts(w *ddl.Writer, pid uint32) {
 	invitation := ""
 	for _, inv := range s.invitations {
 		if inv.To == pid && !inv.Seen {
@@ -93,7 +94,7 @@ func (s *clanStore) writeAlerts(w *quazal.Writer, pid uint32) {
 }
 
 func (s *clanStore) fetchClan(pid uint32) ([]byte, error) {
-	var w quazal.Writer
+	var w ddl.Writer
 	index := s.memberClan(pid)
 	if index < 0 {
 		w.U32(clanNotMember)
@@ -126,8 +127,8 @@ func (s *clanStore) fetchClan(pid uint32) ([]byte, error) {
 	return w.Bytes()
 }
 
-func (s *clanStore) invitationRPC(pid uint32, request quazal.Request) ([]byte, error) {
-	r := quazal.NewReader(request.Args)
+func (s *clanStore) invitationRPC(pid uint32, request rmc.Request) ([]byte, error) {
+	r := ddl.NewReader(request.Args)
 	var first, second string
 	var accepting bool
 	switch request.Method {
@@ -139,13 +140,13 @@ func (s *clanStore) invitationRPC(pid uint32, request quazal.Request) ([]byte, e
 	case 10:
 		accepting = r.Bool()
 	default:
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if !r.Done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if request.Method == 4 {
-		var w quazal.Writer
+		var w ddl.Writer
 		w.U32(0)
 		incoming, outgoing := []clanInvitation{}, []clanInvitation{}
 		for _, inv := range s.invitations {
@@ -275,7 +276,7 @@ func (s *clanStore) invitationRPC(pid uint32, request quazal.Request) ([]byte, e
 	return clanStatus(0)
 }
 
-func (s *clanStore) writeInvitation(w *quazal.Writer, inv clanInvitation) {
+func (s *clanStore) writeInvitation(w *ddl.Writer, inv clanInvitation) {
 	var clan clanRecord
 	for _, record := range s.records {
 		if record.Abbreviation == inv.Clan {

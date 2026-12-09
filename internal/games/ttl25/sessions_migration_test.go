@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func migrationFixture(t *testing.T, private byte) (*communityFixture, uint32) {
@@ -42,7 +44,7 @@ func migrationFixture(t *testing.T, private byte) (*communityFixture, uint32) {
 
 func migrationCall(t *testing.T, s *sessionRegistry, peer prudp.Peer, pid uint32, protocol byte, method uint32, args []byte, want bool) {
 	t.Helper()
-	request := quazal.Request{Protocol: protocol, Method: method, Args: args}
+	request := rmc.Request{Protocol: protocol, Method: method, Args: args}
 	var b []byte
 	var err error
 	if protocol == 50 {
@@ -74,7 +76,7 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 			if room, exists := s.rooms[gid]; !exists || room.migrationUntil.IsZero() || room.url != "" || len(room.members) != 1 {
 				t.Fatal("departure did not retain an endpoint-free migration vacancy")
 			}
-			lookup, err := s.operation(f.pb, f.b.PID, quazal.Request{Method: 21, Args: rankingU32(nil, gid)})
+			lookup, err := s.operation(f.pb, f.b.PID, rmc.Request{Method: 21, Args: rankingU32(nil, gid)})
 			if err != nil || len(lookup) < 22 || lookup[0] != 1 {
 				t.Fatal("remaining client lost its gathering record", err)
 			}
@@ -98,7 +100,7 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 			}{{f.pd, f.d.PID}, {otherPeer, f.b.PID}, {f.pa, f.a.PID}} {
 				migrationCall(t, s, who.peer, who.pid, 21, 27, clearURL, false)
 				migrationCall(t, s, who.peer, who.pid, 21, 11, leave, false)
-				lookup, err := s.operation(who.peer, who.pid, quazal.Request{Method: 21, Args: rankingU32(nil, gid)})
+				lookup, err := s.operation(who.peer, who.pid, rmc.Request{Method: 21, Args: rankingU32(nil, gid)})
 				if err != nil || len(lookup) == 0 || lookup[0] != 0 {
 					t.Fatal("foreign connection retrieved a migrating record", err)
 				}
@@ -113,7 +115,7 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 			if err != nil || !bytes.Equal(b, rankingU32(nil, 0)) {
 				t.Fatal("vacancy remained discoverable", err)
 			}
-			b, err = s.operation(f.pd, f.d.PID, quazal.Request{Method: 20, Args: rankingU32(rankingU32(nil, 1), gid)})
+			b, err = s.operation(f.pd, f.d.PID, rmc.Request{Method: 20, Args: rankingU32(rankingU32(nil, 1), gid)})
 			if err != nil || !bytes.Equal(b, rankingU32(nil, 0)) {
 				t.Fatal("generic gathering list exposed a migration vacancy", err)
 			}
@@ -142,7 +144,7 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 			if err != nil || len(urls) != 1 || urls[0] != room.url {
 				t.Fatal("new host is not discoverable", err)
 			}
-			if _, err := s.update(f.pb, f.b.PID, rankingAny(nil, quazal.AnyData{Payload: make([]byte, 50)})); err == nil {
+			if _, err := s.update(f.pb, f.b.PID, rankingAny(nil, ddl.AnyData{Payload: make([]byte, 50)})); err == nil {
 				t.Fatal("empty-type zero-ID update accepted")
 			}
 		})

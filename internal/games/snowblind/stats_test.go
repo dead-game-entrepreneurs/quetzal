@@ -6,13 +6,16 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func statsArgs(selector byte, name string, count uint32) []byte {
-	return encode(func(w *quazal.Writer) { w.U8(selector); w.String(name); w.U32(count) })
+	return encode(func(w *ddl.Writer) { w.U8(selector); w.String(name); w.U32(count) })
 }
 
 func TestStatsMenusReturnEmptyStateAndKnownPlayerBaseline(t *testing.T) {
@@ -20,14 +23,14 @@ func TestStatsMenusReturnEmptyStateAndKnownPlayerBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	account, err := accounts.Create("Synthetic", quazalcrypto.Key{1})
+	account, err := accounts.Create("Synthetic", kerberos.Key{1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := &startup{accounts: accounts}
 	call := func(args []byte) []byte {
 		t.Helper()
-		b, err := s.handle(prudp.Peer{}, account.PID, quazal.Request{Protocol: 101, Method: 2, Args: args})
+		b, err := s.handle(prudp.Peer{}, account.PID, rmc.Request{Protocol: 101, Method: 2, Args: args})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -38,7 +41,7 @@ func TestStatsMenusReturnEmptyStateAndKnownPlayerBaseline(t *testing.T) {
 			t.Fatal("invented stats rows")
 		}
 	}
-	r := quazal.NewReader(call(statsArgs(0, "sYnThEtIc", 15)))
+	r := ddl.NewReader(call(statsArgs(0, "sYnThEtIc", 15)))
 	if r.U32() != 1 || r.String(255) != account.Name || r.String(255) != "" || r.U32() != account.PID || r.U32() != 6 {
 		t.Fatal("native StatsRow header")
 	}
@@ -50,7 +53,7 @@ func TestStatsMenusReturnEmptyStateAndKnownPlayerBaseline(t *testing.T) {
 	if !r.Done() {
 		t.Fatal("trailing reply fields")
 	}
-	request := quazal.Request{Protocol: 101, Method: 2, Args: statsArgs(1, "", 15)}
+	request := rmc.Request{Protocol: 101, Method: 2, Args: statsArgs(1, "", 15)}
 	if _, err := s.handle(prudp.Peer{}, quazal.GuestPID, request); err == nil {
 		t.Fatal("guest stats query")
 	}

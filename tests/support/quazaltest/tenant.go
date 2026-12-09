@@ -13,16 +13,16 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
 )
 
 // Loopback is the bind and public address used by tenant tests.
 var Loopback = netip.MustParseAddr("127.0.0.1")
 
 // Key is a fixed nonzero principal key for tests.
-func Key() quazalcrypto.Key {
-	var key quazalcrypto.Key
+func Key() kerberos.Key {
+	var key kerberos.Key
 	key[0] = 42
 	return key
 }
@@ -39,7 +39,7 @@ func Accounts(t testing.TB, stateDir string, names ...string) {
 		t.Fatal(err)
 	}
 	for _, name := range names {
-		if _, err := store.Create(name, quazalcrypto.InitialKey([]byte(Password(name)))); err != nil {
+		if _, err := store.Create(name, kerberos.InitialKey([]byte(Password(name)))); err != nil {
 			t.Fatal(err)
 		}
 	}

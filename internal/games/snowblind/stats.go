@@ -5,6 +5,8 @@ import (
 	"sort"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 // The native menu uses six values. Rank is ordinal; the unrecovered historical
@@ -13,12 +15,12 @@ func statsQuery(accounts *quazal.Store, args []byte, clans *clanStore) ([]byte, 
 	return (&startup{accounts: accounts, clans: clans}).queryStats(0, args)
 }
 func (s *startup) queryStats(pid uint32, args []byte) ([]byte, error) {
-	r := quazal.NewReader(args)
+	r := ddl.NewReader(args)
 	selector, name, count := r.U8(), r.String(255), r.U32()
 	if !r.Done() || selector > 3 || count > 100 || (selector != 0 && name != "") {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
-	var w quazal.Writer
+	var w ddl.Writer
 	if count == 0 || s.accounts == nil {
 		w.U32(0)
 		return w.Bytes()

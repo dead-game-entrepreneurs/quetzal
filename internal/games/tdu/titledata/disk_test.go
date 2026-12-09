@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func challengeUpload(name, description string) []byte {
@@ -37,7 +37,7 @@ func TestSDKChallengeTextSurvivesRestart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			after, err := service.Handle(f.bee.PID, quazal.Request{Protocol: 102, Method: 3, Args: put32(nil, 7)})
+			after, err := service.Handle(f.bee.PID, rmc.Request{Protocol: 102, Method: 3, Args: put32(nil, 7)})
 			if err != nil || !bytes.Equal(before, after) {
 				t.Fatalf("listing changed across restart: %x != %x: %v", before, after, err)
 			}
@@ -51,7 +51,7 @@ func TestSDKChallengeTextSurvivesRestart(t *testing.T) {
 			if r.u8() != 0 || !r.done() {
 				t.Fatal("malformed listing")
 			}
-			again, err := service.Handle(f.ace.PID, quazal.Request{Protocol: 102, Method: 1, Args: upload})
+			again, err := service.Handle(f.ace.PID, rmc.Request{Protocol: 102, Method: 1, Args: upload})
 			if err != nil || !bytes.Equal(id, again) || len(store.data.Files) != 1 {
 				t.Fatal("restarted upload lost idempotency", err)
 			}
@@ -97,7 +97,7 @@ func TestVersionOneStateMigratesOnSuccessfulCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = service.Handle(f.ace.PID, quazal.Request{Protocol: 102, Method: 1, Args: challengeUpload("Café", "legacy UTF-8 description")}); err != nil {
+	if _, err = service.Handle(f.ace.PID, rmc.Request{Protocol: 102, Method: 1, Args: challengeUpload("Café", "legacy UTF-8 description")}); err != nil {
 		t.Fatal(err)
 	}
 	committed, err := os.ReadFile(f.store.path)
@@ -178,7 +178,7 @@ func TestFailedSDKTextCommitRetainsPriorSnapshotAndFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.store.path = blocked // The temporary file can be written, but rename must fail.
-	if _, err = f.service.Handle(f.ace.PID, quazal.Request{Protocol: 102, Method: 1, Args: challengeUpload(string(bytes.Repeat([]byte{0x80}, 255)), "uncommitted")}); err == nil {
+	if _, err = f.service.Handle(f.ace.PID, rmc.Request{Protocol: 102, Method: 1, Args: challengeUpload(string(bytes.Repeat([]byte{0x80}, 255)), "uncommitted")}); err == nil {
 		t.Fatal("failed rename returned success")
 	}
 	if f.store.data.NextFile != 2 || len(f.store.data.Files) != 1 || f.store.data.Files[1].Stats.Name != string([]byte{0xff}) {

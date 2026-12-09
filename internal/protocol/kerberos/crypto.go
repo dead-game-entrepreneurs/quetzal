@@ -1,7 +1,7 @@
 // Adapted from sibling tdu-server; title differences are documented in docs/games/25tolife/analysis.md.
-// Package quazalcrypto implements the legacy authentication containers used by
+// Package kerberos implements the legacy authentication containers used by
 // TDU's Quazal client. These formats are for game compatibility, not new systems.
-package quazalcrypto
+package kerberos
 
 import (
 	"crypto/hmac"

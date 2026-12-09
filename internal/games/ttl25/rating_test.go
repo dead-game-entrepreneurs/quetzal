@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func performance(law bool, kills, deaths float32) []float32 {
@@ -24,7 +25,7 @@ func performance(law bool, kills, deaths float32) []float32 {
 
 func TestRatingUsesFAQWorkedExampleAndSurvivesReplayAndReload(t *testing.T) {
 	f := newCommunityFixture(t)
-	extra, err := f.store.Create("Carol", quazalcrypto.Key{4})
+	extra, err := f.store.Create("Carol", kerberos.Key{4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func TestRatingUsesFAQWorkedExampleAndSurvivesReplayAndReload(t *testing.T) {
 	}
 	wantBool(t, b, true)
 	for i, pid := range ids {
-		b, err = s.lobby(peers[i], pid, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+		b, err = s.lobby(peers[i], pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -16,6 +16,9 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/games/tdu/sessionmaster"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 var ErrAdmission = errors.New("TDU connectivity introduction is unavailable")
@@ -255,9 +258,9 @@ func (r *Registry) ProbeInstructions() []quazal.ProbeInstruction {
 // HandleRPC implements TDU SecureConnection 11/2, which differs from the shared
 // 11/3 URL-list result: bool, u32 row count, then (StationURL, u32 CID) rows.
 // Evidence: writers 1f61a0/1f4b20, readers 1f51a0/1f5880/1f5df0 and consumer1f8240.
-func (r *Registry) HandleRPC(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (r *Registry) HandleRPC(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if request.Protocol != 11 || request.Method != 2 || len(request.Args) != 8 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	cid, targetPID := binary.LittleEndian.Uint32(request.Args), binary.LittleEndian.Uint32(request.Args[4:])
 	urls, err := r.ConnectionURLs(peer, pid, cid, targetPID)

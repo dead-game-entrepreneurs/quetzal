@@ -4,11 +4,13 @@ import (
 	"errors"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // MatchMakingProtocolExt (50), dispatcher 0x540908, has four methods.
-func (s *sessionRegistry) extension(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (s *sessionRegistry) extension(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	r := rankingReader{b: request.Args}
 	if request.Method < 1 || request.Method > 4 {
 		return nil, errors.New("unsupported matchmaking extension method")
@@ -23,7 +25,7 @@ func (s *sessionRegistry) extension(peer prudp.Peer, pid uint32, request quazal.
 		r.boolean()
 	}
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	owner := ownerOf(peer, pid)
 	s.mu.Lock()
@@ -51,14 +53,14 @@ func (s *sessionRegistry) extension(peer prudp.Peer, pid uint32, request quazal.
 	if request.Method == 3 {
 		method = 15
 	}
-	return s.lobby(peer, pid, quazal.Request{Method: method, Args: rankingU32(nil, gid)})
+	return s.lobby(peer, pid, rmc.Request{Method: method, Args: rankingU32(nil, gid)})
 }
 
 func (s *sessionRegistry) gatheringURLs(peer prudp.Peer, pid uint32, args []byte) ([]byte, error) {
 	r := rankingReader{b: args}
 	ids := r.ids(32)
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

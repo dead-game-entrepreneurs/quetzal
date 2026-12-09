@@ -13,7 +13,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 const GuestPID uint32 = 100
@@ -31,18 +33,18 @@ var (
 type Account struct {
 	Name                    string
 	PID                     uint32
-	InitialKey              quazalcrypto.Key
-	PublicData, PrivateData *AnyData
+	InitialKey              kerberos.Key
+	PublicData, PrivateData *ddl.AnyData
 	Contact                 string
 }
 
 type diskAccount struct {
-	Name        string   `json:"name"`
-	PID         uint32   `json:"pid"`
-	InitialHash string   `json:"initial_hash"`
-	PublicData  *AnyData `json:"public_data,omitempty"`
-	PrivateData *AnyData `json:"private_data,omitempty"`
-	Contact     string   `json:"contact,omitempty"`
+	Name        string       `json:"name"`
+	PID         uint32       `json:"pid"`
+	InitialHash string       `json:"initial_hash"`
+	PublicData  *ddl.AnyData `json:"public_data,omitempty"`
+	PrivateData *ddl.AnyData `json:"private_data,omitempty"`
+	Contact     string       `json:"contact,omitempty"`
 }
 type diskStore struct {
 	Version  int           `json:"version"`
@@ -58,7 +60,7 @@ type Store struct {
 	nextPID            uint32
 	accounts           map[string]Account
 	reserved           map[uint32]bool
-	tickets            map[quazalcrypto.Key]*issuedTicket
+	tickets            map[kerberos.Key]*issuedTicket
 	credentialVersions map[uint32]uint64
 	names              NamePolicy
 }
@@ -103,7 +105,7 @@ func OpenStoreWithNames(path string, names NamePolicy) (*Store, error) {
 	if path == "" {
 		return nil, errors.New("quazal: account store path is required")
 	}
-	s := &Store{path: path, nextPID: 1000, accounts: make(map[string]Account), reserved: map[uint32]bool{0: true, GuestPID: true}, tickets: make(map[quazalcrypto.Key]*issuedTicket), credentialVersions: make(map[uint32]uint64), names: names}
+	s := &Store{path: path, nextPID: 1000, accounts: make(map[string]Account), reserved: map[uint32]bool{0: true, GuestPID: true}, tickets: make(map[kerberos.Key]*issuedTicket), credentialVersions: make(map[uint32]uint64), names: names}
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -154,7 +156,7 @@ func OpenStoreWithNames(path string, names NamePolicy) (*Store, error) {
 		if err != nil || len(key) != 16 {
 			return nil, errors.New("quazal: invalid account hash in store")
 		}
-		var initial quazalcrypto.Key
+		var initial kerberos.Key
 		copy(initial[:], key)
 		if row.PublicData != nil || row.PrivateData != nil {
 			if !validData(row.PublicData) || !validData(row.PrivateData) {
@@ -253,7 +255,7 @@ func (s *Store) LookupPID(pid uint32) (Account, bool) {
 	return Account{}, false
 }
 
-func (s *Store) UpdateData(pid uint32, public, private AnyData) error {
+func (s *Store) UpdateData(pid uint32, public, private ddl.AnyData) error {
 	if !validData(&public) || !validData(&private) {
 		return errors.New("quazal: invalid account data")
 	}
@@ -279,7 +281,7 @@ func (s *Store) UpdateData(pid uint32, public, private AnyData) error {
 	return nil
 }
 
-func (s *Store) Create(name string, initial quazalcrypto.Key) (Account, error) {
+func (s *Store) Create(name string, initial kerberos.Key) (Account, error) {
 	return s.CreateWithContact(name, initial, "")
 }
 
@@ -307,20 +309,20 @@ func (s *Store) UpdateContact(pid uint32, contact string) error {
 	s.accounts = updated
 	return nil
 }
-func (s *Store) CreateWithContact(name string, initial quazalcrypto.Key, contact string) (Account, error) {
+func (s *Store) CreateWithContact(name string, initial kerberos.Key, contact string) (Account, error) {
 	return s.create(name, initial, contact, nil, nil)
 }
 
 // CreateWithData creates an account and its public/private records in one
 // write, for titles whose signup carries the profile (AccountManagement 25/21).
-func (s *Store) CreateWithData(name string, initial quazalcrypto.Key, contact string, public, private AnyData) (Account, error) {
+func (s *Store) CreateWithData(name string, initial kerberos.Key, contact string, public, private ddl.AnyData) (Account, error) {
 	if !validData(&public) || !validData(&private) {
 		return Account{}, errors.New("quazal: invalid account data")
 	}
 	return s.create(name, initial, contact, &public, &private)
 }
 
-func (s *Store) create(name string, initial quazalcrypto.Key, contact string, public, private *AnyData) (Account, error) {
+func (s *Store) create(name string, initial kerberos.Key, contact string, public, private *ddl.AnyData) (Account, error) {
 	if len(contact) > 255 || strings.IndexByte(contact, 0) >= 0 {
 		return Account{}, errors.New("quazal: invalid contact")
 	}

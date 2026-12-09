@@ -16,8 +16,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type Role uint8
@@ -32,13 +35,13 @@ type Options struct {
 	PublicIP            netip.Addr
 	SecurePort          uint16
 	ServerPID           uint32
-	PrincipalKey        quazalcrypto.Key
+	PrincipalKey        kerberos.Key
 	Store               *Store
 	Log                 *slog.Logger
 	Random              io.Reader
 	Now                 func() time.Time
 	TicketTTL           time.Duration
-	ValidateAccountData func(public, private AnyData) error
+	ValidateAccountData func(public, private ddl.AnyData) error
 	// Signup selects the shipped account-creation principal and request policy.
 	// Nil preserves the existing SDK guest identity and parameter 0x20.
 	Signup *SignupPolicy
@@ -53,10 +56,10 @@ type Options struct {
 	SingleRegistration bool
 	// GameRPC requires registration and ticket proof. Guests are denied unless
 	// AllowGuestGameRPC explicitly allows that operation.
-	GameRPC func(peer prudp.Peer, pid uint32, request Request) ([]byte, error)
+	GameRPC func(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error)
 	// AllowGuestGameRPC applies only to title RPCs handled by GameRPC, after
 	// registration and ticket proof. Nil preserves named-account-only access.
-	AllowGuestGameRPC     func(request Request) bool
+	AllowGuestGameRPC     func(request rmc.Request) bool
 	GameDisconnect        func(peer prudp.Peer, pid uint32)
 	GameStatus            func(peer prudp.Peer, pid uint32, status string)
 	GameRegistered        func(peer prudp.Peer, pid uint32, url string)
@@ -121,7 +124,7 @@ type Service struct {
 	mu        sync.Mutex
 	options   Options
 	peers     map[peerID]*peerState
-	guestKey  quazalcrypto.Key
+	guestKey  kerberos.Key
 	outbound  []prudp.OutboundMessage
 	nextProbe uint32
 }
@@ -163,7 +166,7 @@ func New(options Options) (*Service, error) {
 	if options.Role == Auth && options.SecurePort == 0 {
 		return nil, errors.New("quazal: auth role requires the advertised secure port")
 	}
-	if options.Store == nil || options.PrincipalKey == (quazalcrypto.Key{}) {
+	if options.Store == nil || options.PrincipalKey == (kerberos.Key{}) {
 		return nil, errors.New("quazal: shared account store and nonzero principal key required")
 	}
 	if err := options.Store.reservePID(options.ServerPID); err != nil {
@@ -184,7 +187,7 @@ func New(options Options) (*Service, error) {
 	if options.TicketTTL < 0 || options.TicketTTL > 24*time.Hour {
 		return nil, errors.New("quazal: ticket lifetime must be positive and at most 24 hours")
 	}
-	return &Service{options: options, peers: make(map[peerID]*peerState), guestKey: quazalcrypto.PasswordKey([]byte(policy.Password), GuestPID)}, nil
+	return &Service{options: options, peers: make(map[peerID]*peerState), guestKey: kerberos.PasswordKey([]byte(policy.Password), GuestPID)}, nil
 }
 
 func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (prudp.ConnectResult, error) {
@@ -210,11 +213,11 @@ func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (p
 			return prudp.ConnectResult{}, errors.New("quazal: auth CONNECT must have an empty security payload")
 		}
 	} else {
-		ticket, challenge, err := quazalcrypto.OpenConnect(s.options.PrincipalKey, payload)
+		ticket, challenge, err := kerberos.OpenConnect(s.options.PrincipalKey, payload)
 		if err != nil {
 			return prudp.ConnectResult{}, err
 		}
-		request, err := quazalcrypto.ParseConnectRequest(payload)
+		request, err := kerberos.ParseConnectRequest(payload)
 		if err != nil {
 			return prudp.ConnectResult{}, err
 		}
@@ -241,7 +244,7 @@ func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (p
 		state.proof = true
 		state.credentialVersion = issued.credentialVersion
 		store.mu.Unlock()
-		state.connectReply = quazalcrypto.ConnectReply(challenge.Nonce)
+		state.connectReply = kerberos.ConnectReply(challenge.Nonce)
 	}
 	s.peers[key] = state
 	s.options.Log.Info("quazal connection established", "role", s.options.Role, "peer", peer.ID,
@@ -278,7 +281,7 @@ func (s *Service) Handle(_ context.Context, peer prudp.Peer, wire []byte) ([][]b
 	if len(wire) >= 5 && wire[4]&0x80 == 0 {
 		return s.probeResponse(peer, wire)
 	}
-	request, err := ParseRequest(wire)
+	request, err := rmc.ParseRequest(wire)
 	if err != nil {
 		return nil, err
 	}
@@ -289,13 +292,13 @@ func (s *Service) Handle(_ context.Context, peer prudp.Peer, wire []byte) ([][]b
 		return nil, errors.New("quazal: RPC before CONNECT")
 	}
 	if state.proof && !s.currentCredentials(state) {
-		return [][]byte{ErrorReply(request, GenericFailure)}, nil
+		return [][]byte{rmc.ErrorReply(request, rmc.GenericFailure)}, nil
 	}
 	id := callID{request.Protocol, request.CallID}
 	digest := sha256.Sum256(wire)
 	if old, exists := state.cache[id]; exists {
 		if old.digest != digest {
-			return [][]byte{ErrorReply(request, GenericFailure)}, nil
+			return [][]byte{rmc.ErrorReply(request, rmc.GenericFailure)}, nil
 		}
 		return [][]byte{append([]byte(nil), old.reply...)}, nil
 	}
@@ -314,9 +317,9 @@ func (s *Service) Handle(_ context.Context, peer prudp.Peer, wire []byte) ([][]b
 	var reply []byte
 	if err != nil {
 		requestLog.Warn("quazal RPC rejected", "reason", err.Error())
-		reply = ErrorReply(request, GenericFailure)
+		reply = rmc.ErrorReply(request, rmc.GenericFailure)
 	} else {
-		reply, err = SuccessReply(request, payload)
+		reply, err = rmc.SuccessReply(request, payload)
 		if err != nil {
 			return nil, err
 		}
@@ -331,7 +334,7 @@ func (s *Service) Handle(_ context.Context, peer prudp.Peer, wire []byte) ([][]b
 	return [][]byte{reply}, nil
 }
 
-func (s *Service) dispatch(peer prudp.Peer, state *peerState, request Request) ([]byte, error) {
+func (s *Service) dispatch(peer prudp.Peer, state *peerState, request rmc.Request) ([]byte, error) {
 	switch {
 	case s.options.Role == Auth && request.Protocol == 10 && request.Method == 1:
 		return s.login(state, request.Args)
@@ -374,10 +377,10 @@ func (s *Service) secureURL() string {
 }
 
 func (s *Service) login(state *peerState, args []byte) ([]byte, error) {
-	r := reader{data: args}
-	name := r.str(max(15, len(s.options.Signup.Name)))
-	if !r.done() {
-		return nil, ErrRMC
+	r := ddl.NewReader(args)
+	name := r.String(max(15, len(s.options.Signup.Name)))
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	guest := strings.EqualFold(name, s.options.Signup.Name)
 	_, err := s.options.Store.canonicalName(name)
@@ -392,26 +395,27 @@ func (s *Service) login(state *peerState, args []byte) ([]byte, error) {
 			return nil, errors.New("account unavailable")
 		}
 		pid = account.PID
-		key = quazalcrypto.ExtendInitial(account.InitialKey, pid)
+		key = kerberos.ExtendInitial(account.InitialKey, pid)
 	}
 	validation := make([]byte, 16)
 	if _, err := io.ReadFull(s.options.Random, validation); err != nil {
 		return nil, fmt.Errorf("validation randomness unavailable: %w", err)
 	}
-	w := writer{}
-	w.u32(Success)
-	w.u32(pid)
-	w.buffer(quazalcrypto.Seal(key, validation))
-	w.str(s.secureURL())
-	w.u32(0)
-	w.str("")
-	w.str("")
-	if w.err != nil {
-		return nil, w.err
+	w := &ddl.Writer{}
+	w.U32(rmc.Success)
+	w.U32(pid)
+	w.Buffer(kerberos.Seal(key, validation))
+	w.String(s.secureURL())
+	w.U32(0)
+	w.String("")
+	w.String("")
+	reply, err := w.Bytes()
+	if err != nil {
+		return nil, err
 	}
 	state.pid = pid
 	state.guest = guest
-	return w.data, nil
+	return reply, nil
 }
 
 func (s *Service) purgeTicketsLocked(now time.Time) {
@@ -423,9 +427,9 @@ func (s *Service) purgeTicketsLocked(now time.Time) {
 }
 
 func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
-	r := reader{data: args}
-	source, destination := r.u32(), r.u32()
-	if !r.done() || state.pid == 0 || source != state.pid || destination != s.options.ServerPID {
+	r := ddl.NewReader(args)
+	source, destination := r.U32(), r.U32()
+	if !r.Done() || state.pid == 0 || source != state.pid || destination != s.options.ServerPID {
 		return nil, errors.New("ticket request is not bound to the selected account and service")
 	}
 	store := s.options.Store
@@ -436,7 +440,7 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 		found := false
 		for _, account := range store.accounts {
 			if account.PID == state.pid {
-				clientKey = quazalcrypto.ExtendInitial(account.InitialKey, account.PID)
+				clientKey = kerberos.ExtendInitial(account.InitialKey, account.PID)
 				found = true
 				break
 			}
@@ -449,13 +453,13 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 	if len(store.tickets) >= 65536 {
 		return nil, errors.New("ticket capacity reached")
 	}
-	var sessionKey quazalcrypto.Key
+	var sessionKey kerberos.Key
 	unique := false
 	for tries := 0; tries < 4; tries++ {
 		if _, err := io.ReadFull(s.options.Random, sessionKey[:]); err != nil {
 			return nil, errors.New("session randomness unavailable")
 		}
-		if sessionKey != (quazalcrypto.Key{}) && store.tickets[sessionKey] == nil {
+		if sessionKey != (kerberos.Key{}) && store.tickets[sessionKey] == nil {
 			unique = true
 			break
 		}
@@ -463,38 +467,38 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 	if !unique {
 		return nil, errors.New("could not allocate a unique session key")
 	}
-	sealed, err := quazalcrypto.IssueServiceTicket(clientKey, s.options.PrincipalKey, source, destination, sessionKey)
+	sealed, err := kerberos.IssueServiceTicket(clientKey, s.options.PrincipalKey, source, destination, sessionKey)
 	if err != nil {
 		return nil, err
 	}
-	envelope, err := quazalcrypto.OpenServiceTicket(clientKey, sealed)
+	envelope, err := kerberos.OpenServiceTicket(clientKey, sealed)
 	if err != nil {
 		return nil, err
 	}
 	store.tickets[sessionKey] = &issuedTicket{pid: source, destination: destination, guest: state.guest, digest: sha256.Sum256(envelope.Ticket), expires: s.options.Now().Add(s.options.TicketTTL), nonces: make(map[uint32]peerID), credentialVersion: store.credentialVersions[source]}
-	w := writer{}
-	w.u32(Success)
-	w.buffer(sealed)
-	return w.data, w.err
+	w := &ddl.Writer{}
+	w.U32(rmc.Success)
+	w.Buffer(sealed)
+	return w.Bytes()
 }
 
 func (s *Service) register(peer prudp.Peer, state *peerState, args []byte) ([]byte, error) {
 	if !state.proof {
 		return nil, errors.New("registration requires secure ticket proof")
 	}
-	r := reader{data: args}
-	count := r.u32()
+	r := ddl.NewReader(args)
+	count := r.U32()
 	if count > 32 {
-		return nil, ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	for n := uint32(0); n < count; n++ {
-		url := r.str(512)
+		url := r.String(512)
 		if !strings.HasPrefix(url, "prudp:/") && !strings.HasPrefix(url, "prudps:/") {
 			return nil, errors.New("invalid StationURL")
 		}
 	}
-	if !r.done() {
-		return nil, ErrRMC
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	if state.connectionID == 0 {
 		// Connection IDs need only be unique among this service's live peers.
@@ -535,43 +539,43 @@ func (s *Service) register(peer prudp.Peer, state *peerState, args []byte) ([]by
 	if !state.guest && s.options.GameRegistered != nil {
 		s.options.GameRegistered(peer, state.pid, url)
 	}
-	w := writer{}
-	w.u32(Success)
-	w.u32(state.connectionID)
-	w.str(url)
-	return w.data, w.err
+	w := &ddl.Writer{}
+	w.U32(rmc.Success)
+	w.U32(state.connectionID)
+	w.String(url)
+	return w.Bytes()
 }
 
 func (s *Service) signup(state *peerState, args []byte) ([]byte, error) {
 	if !state.proof || !state.guest || !state.registered {
 		return nil, errors.New("signup requires a registered guest connection")
 	}
-	r := reader{data: args}
-	name, initial, contact, err := s.signupFields(&r)
+	r := ddl.NewReader(args)
+	name, initial, contact, err := s.signupFields(r)
 	if err != nil {
 		return nil, err
 	}
-	if !r.done() {
+	if !r.Done() {
 		return nil, errors.New("unsupported signup shape")
 	}
 	if _, err := s.options.Store.CreateWithContact(name, initial, contact); err != nil {
 		return nil, err
 	}
-	w := writer{}
-	w.u32(Success)
-	return w.data, w.err
+	w := &ddl.Writer{}
+	w.U32(rmc.Success)
+	return w.Bytes()
 }
 
 // signupFields reads the CreateAccount fields shared by 25/1 and 25/21:
 // name, the 32-hex initial password hash, the title's signup parameter and
 // contact, checked against the Signup policy.
-func (s *Service) signupFields(r *reader) (string, quazalcrypto.Key, string, error) {
-	name := r.str(15)
-	text := r.str(32)
-	parameter := r.u32()
-	contact := r.str(255)
-	var initial quazalcrypto.Key
-	if r.err != nil || parameter != s.options.Signup.Parameter || len(text) != 32 || strings.EqualFold(name, s.options.Signup.Name) {
+func (s *Service) signupFields(r *ddl.Reader) (string, kerberos.Key, string, error) {
+	name := r.String(15)
+	text := r.String(32)
+	parameter := r.U32()
+	contact := r.String(255)
+	var initial kerberos.Key
+	if r.Err() != nil || parameter != s.options.Signup.Parameter || len(text) != 32 || strings.EqualFold(name, s.options.Signup.Name) {
 		return "", initial, "", errors.New("unsupported signup shape")
 	}
 	raw, err := hex.DecodeString(text)

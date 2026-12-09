@@ -6,6 +6,9 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // ProbeInstruction is a title-authorized native traversal request to a live,
@@ -30,17 +33,17 @@ func (s *Service) requestProbes(peer prudp.Peer, state *peerState, args []byte) 
 	if !state.proof || !state.registered || state.guest || state.stationURL == "" || s.options.GameProbe == nil {
 		return nil, errors.New("probe request requires registered account proof")
 	}
-	r := reader{data: args}
-	n := r.u32()
+	r := ddl.NewReader(args)
+	n := r.U32()
 	if n > 32 {
-		return nil, ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	urls := make([]string, 0, n)
 	for range n {
-		urls = append(urls, r.str(512))
+		urls = append(urls, r.String(512))
 	}
-	if !r.done() {
-		return nil, ErrRMC
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	targets, err := s.options.GameProbe(peer, state.pid, urls)
 	if err != nil {
@@ -75,9 +78,9 @@ func (s *Service) requestProbes(peer prudp.Peer, state *peerState, args []byte) 
 		// Server calls and client requests have separate RMC directions.
 		s.nextProbe++
 		id := s.nextProbe | 0x80000000
-		w := writer{}
-		w.str(state.stationURL + ";RVCID=" + strconv.FormatUint(uint64(state.connectionID), 10))
-		wire, err := EncodeRequest(Request{Protocol: 3, Method: 2, CallID: id, Args: w.data})
+		w := &ddl.Writer{}
+		w.String(state.stationURL + ";RVCID=" + strconv.FormatUint(uint64(state.connectionID), 10))
+		wire, err := rmc.EncodeRequest(rmc.Request{Protocol: 3, Method: 2, CallID: id, Args: written(w)})
 		if err != nil {
 			return nil, err
 		}
@@ -111,9 +114,9 @@ func (s *Service) DrainOutbound() []prudp.OutboundMessage {
 			}
 			s.nextProbe++
 			id := s.nextProbe | 0x80000000
-			w := writer{}
-			w.str(instruction.URL)
-			wire, err := EncodeRequest(Request{Protocol: 3, Method: 2, CallID: id, Args: w.data})
+			w := &ddl.Writer{}
+			w.String(instruction.URL)
+			wire, err := rmc.EncodeRequest(rmc.Request{Protocol: 3, Method: 2, CallID: id, Args: written(w)})
 			if err != nil {
 				continue
 			}
@@ -128,7 +131,7 @@ func (s *Service) DrainOutbound() []prudp.OutboundMessage {
 				continue
 			}
 			s.nextProbe++
-			wire, err := EncodeRequest(Request{Protocol: call.Protocol, Method: call.Method, CallID: s.nextProbe | 0x80000000, Args: call.Args})
+			wire, err := rmc.EncodeRequest(rmc.Request{Protocol: call.Protocol, Method: call.Method, CallID: s.nextProbe | 0x80000000, Args: call.Args})
 			if err != nil {
 				continue
 			}
@@ -141,7 +144,7 @@ func (s *Service) DrainOutbound() []prudp.OutboundMessage {
 }
 
 func (s *Service) probeResponse(peer prudp.Peer, wire []byte) ([][]byte, error) {
-	r, err := ParseResponse(wire)
+	r, err := rmc.ParseResponse(wire)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +159,7 @@ func (s *Service) probeResponse(peer prudp.Peer, wire []byte) ([][]byte, error) 
 		return nil, nil // ignore unsolicited/duplicate replies; never answer replies
 	}
 	if r.Success && (r.Method != 2 || len(r.Payload) != 0) {
-		return nil, ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	delete(state.probes, r.CallID)
 	s.options.Log.Info("quazal probe initiation acknowledged", "pid", state.pid, "success", r.Success, "expired", !s.options.Now().Before(expiry))
@@ -169,30 +172,36 @@ func (s *Service) connectionURLs(peer prudp.Peer, state *peerState, args []byte)
 	if !state.proof || !state.registered || state.guest || s.options.GameConnectionURLs == nil {
 		return nil, errors.New("connection lookup requires registered account proof")
 	}
-	r := reader{data: args}
-	cid, targetPID := r.u32(), r.u32()
-	if !r.done() {
-		return nil, ErrRMC
+	r := ddl.NewReader(args)
+	cid, targetPID := r.U32(), r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	urls, err := s.options.GameConnectionURLs(peer, state.pid, cid, targetPID)
 	if err != nil {
 		return nil, err
 	}
 	if len(urls) > 32 {
-		return nil, ErrRMC
+		return nil, ddl.ErrMalformed
 	}
-	w := writer{}
+	w := &ddl.Writer{}
 	if len(urls) > 0 {
-		w.raw([]byte{1})
+		w.Raw([]byte{1})
 	} else {
-		w.raw([]byte{0})
+		w.Raw([]byte{0})
 	}
-	w.u32(uint32(len(urls)))
+	w.U32(uint32(len(urls)))
 	for _, url := range urls {
 		if len(url) > 512 {
-			return nil, ErrRMC
+			return nil, ddl.ErrMalformed
 		}
-		w.str(url)
+		w.String(url)
 	}
-	return w.data, w.err
+	return w.Bytes()
+}
+
+// written returns a writer's bytes; callers only write bounded values.
+func written(w *ddl.Writer) []byte {
+	b, _ := w.Bytes()
+	return b
 }

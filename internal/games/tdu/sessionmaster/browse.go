@@ -1,6 +1,8 @@
 package sessionmaster
 
-import "time"
+import (
+	"time"
+)
 
 const maxBrowseTargets = 32
 

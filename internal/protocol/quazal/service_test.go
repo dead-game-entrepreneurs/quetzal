@@ -15,8 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type fixture struct {
@@ -24,7 +27,7 @@ type fixture struct {
 	auth, secure *Service
 	now          time.Time
 	path         string
-	serverKey    quazalcrypto.Key
+	serverKey    kerberos.Key
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -60,17 +63,18 @@ func securePeer(id uint64) prudp.Peer {
 	p.Addr = netip.MustParseAddrPort("127.0.0.1:45001")
 	return p
 }
-func arguments(fn func(*writer)) []byte {
-	var w writer
+func arguments(fn func(*ddl.Writer)) []byte {
+	var w ddl.Writer
 	fn(&w)
-	if w.err != nil {
-		panic(w.err)
+	b, err := w.Bytes()
+	if err != nil {
+		panic(err)
 	}
-	return w.data
+	return b
 }
-func rpc(t *testing.T, s *Service, p prudp.Peer, protocol byte, method, call uint32, args []byte) Response {
+func rpc(t *testing.T, s *Service, p prudp.Peer, protocol byte, method, call uint32, args []byte) rmc.Response {
 	t.Helper()
-	wire, err := EncodeRequest(Request{Protocol: protocol, CallID: call, Method: method, Args: args})
+	wire, err := rmc.EncodeRequest(rmc.Request{Protocol: protocol, CallID: call, Method: method, Args: args})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +82,7 @@ func rpc(t *testing.T, s *Service, p prudp.Peer, protocol byte, method, call uin
 	if err != nil || len(replies) != 1 {
 		t.Fatalf("RPC: %v, %d replies", err, len(replies))
 	}
-	response, err := ParseResponse(replies[0])
+	response, err := rmc.ParseResponse(replies[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,43 +91,43 @@ func rpc(t *testing.T, s *Service, p prudp.Peer, protocol byte, method, call uin
 	}
 	return response
 }
-func startAuth(t *testing.T, f *fixture, p prudp.Peer, name string, key quazalcrypto.Key) (uint32, quazalcrypto.ServiceTicketEnvelope) {
+func startAuth(t *testing.T, f *fixture, p prudp.Peer, name string, key kerberos.Key) (uint32, kerberos.ServiceTicketEnvelope) {
 	t.Helper()
 	if _, err := f.auth.Connect(context.Background(), p, nil); err != nil {
 		t.Fatal(err)
 	}
-	response := rpc(t, f.auth, p, 10, 1, 1, arguments(func(w *writer) { w.str(name) }))
+	response := rpc(t, f.auth, p, 10, 1, 1, arguments(func(w *ddl.Writer) { w.String(name) }))
 	if !response.Success {
 		t.Fatalf("login failure: %+v", response)
 	}
-	r := reader{data: response.Payload}
-	if r.u32() != Success {
+	r := ddl.NewReader(response.Payload)
+	if r.U32() != rmc.Success {
 		t.Fatal("login qResult")
 	}
-	pid := r.u32()
-	proof := r.buffer(128)
-	if _, err := quazalcrypto.Open(key, proof); err != nil {
+	pid := r.U32()
+	proof := r.Buffer(128)
+	if _, err := kerberos.Open(key, proof); err != nil {
 		t.Fatalf("password proof: %v", err)
 	}
-	if got := r.str(512); got != "prudps:/address=127.0.0.1;port=30121;stream=3;sid=1;PID=2;CID=1;type=2" {
+	if got := r.String(512); got != "prudps:/address=127.0.0.1;port=30121;stream=3;sid=1;PID=2;CID=1;type=2" {
 		t.Fatalf("secure URL %q", got)
 	}
-	if r.u32() != 0 || r.str(512) != "" || r.str(255) != "" || !r.done() {
+	if r.U32() != 0 || r.String(512) != "" || r.String(255) != "" || !r.Done() {
 		t.Fatal("RVConnectionData/result shape")
 	}
-	response = rpc(t, f.auth, p, 10, 3, 2, arguments(func(w *writer) { w.u32(pid); w.u32(2) }))
+	response = rpc(t, f.auth, p, 10, 3, 2, arguments(func(w *ddl.Writer) { w.U32(pid); w.U32(2) }))
 	if !response.Success {
 		t.Fatalf("ticket failure: %+v", response)
 	}
-	r = reader{data: response.Payload}
-	if r.u32() != Success {
+	r = ddl.NewReader(response.Payload)
+	if r.U32() != rmc.Success {
 		t.Fatal("ticket qResult")
 	}
-	sealed := r.buffer(512)
-	if !r.done() {
+	sealed := r.Buffer(512)
+	if !r.Done() {
 		t.Fatal("ticket result shape")
 	}
-	envelope, err := quazalcrypto.OpenServiceTicket(key, sealed)
+	envelope, err := kerberos.OpenServiceTicket(key, sealed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,9 +136,9 @@ func startAuth(t *testing.T, f *fixture, p prudp.Peer, name string, key quazalcr
 	}
 	return pid, envelope
 }
-func startSecure(t *testing.T, f *fixture, p prudp.Peer, pid uint32, envelope quazalcrypto.ServiceTicketEnvelope, nonce uint32) []byte {
+func startSecure(t *testing.T, f *fixture, p prudp.Peer, pid uint32, envelope kerberos.ServiceTicketEnvelope, nonce uint32) []byte {
 	t.Helper()
-	wire, err := quazalcrypto.BuildConnect(envelope.Ticket, envelope.SessionKey, quazalcrypto.Challenge{PrincipalID: pid, ConnectionID: 77, Nonce: nonce})
+	wire, err := kerberos.BuildConnect(envelope.Ticket, envelope.SessionKey, kerberos.Challenge{PrincipalID: pid, ConnectionID: 77, Nonce: nonce})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,23 +146,23 @@ func startSecure(t *testing.T, f *fixture, p prudp.Peer, pid uint32, envelope qu
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := quazalcrypto.VerifyConnectReply(result.Payload, nonce); err != nil {
+	if err := kerberos.VerifyConnectReply(result.Payload, nonce); err != nil {
 		t.Fatal(err)
 	}
 	return wire
 }
 func registerPeer(t *testing.T, f *fixture, p prudp.Peer) {
 	t.Helper()
-	response := rpc(t, f.secure, p, 11, 1, 10, arguments(func(w *writer) { w.u32(1); w.str("prudp:/address=192.0.2.100;port=3658;stream=3;sid=1;type=2") }))
+	response := rpc(t, f.secure, p, 11, 1, 10, arguments(func(w *ddl.Writer) { w.U32(1); w.String("prudp:/address=192.0.2.100;port=3658;stream=3;sid=1;type=2") }))
 	if !response.Success {
 		t.Fatal("registration failed")
 	}
-	r := reader{data: response.Payload}
-	if r.u32() != Success || r.u32() == 0 {
+	r := ddl.NewReader(response.Payload)
+	if r.U32() != rmc.Success || r.U32() == 0 {
 		t.Fatal("registration result")
 	}
-	url := r.str(512)
-	if !strings.HasPrefix(url, "prudp:/") || !strings.Contains(url, "address=127.0.0.1;port=45001") || !r.done() {
+	url := r.String(512)
+	if !strings.HasPrefix(url, "prudp:/") || !strings.Contains(url, "address=127.0.0.1;port=45001") || !r.Done() {
 		t.Fatalf("must report observed endpoint, got %q", url)
 	}
 }
@@ -173,27 +177,27 @@ func TestGameRPCRequiresRegisteredNamedAccount(t *testing.T) {
 		}
 		disconnects++
 	}
-	f.secure.options.GameRPC = func(_ prudp.Peer, pid uint32, request Request) ([]byte, error) {
+	f.secure.options.GameRPC = func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 		calls++
 		if pid != 1000 || request.Protocol != 21 {
 			t.Fatal("game RPC identity")
 		}
 		return []byte{1, 0, 0, 0}, nil
 	}
-	guestKey := quazalcrypto.PasswordKey([]byte(guestPassword), GuestPID)
+	guestKey := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
 	pid, ticket := startAuth(t, f, authPeer(1), "guest", guestKey)
 	startSecure(t, f, securePeer(2), pid, ticket, 1)
 	registerPeer(t, f, securePeer(2))
 	if rpc(t, f.secure, securePeer(2), 21, 18, 11, nil).Success || calls != 0 {
 		t.Fatal("guest reached game services")
 	}
-	var initial quazalcrypto.Key
+	var initial kerberos.Key
 	initial[0] = 1
 	account, err := f.store.Create("example", initial)
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := quazalcrypto.ExtendInitial(initial, account.PID)
+	key := kerberos.ExtendInitial(initial, account.PID)
 	pid, ticket = startAuth(t, f, authPeer(3), "example", key)
 	startSecure(t, f, securePeer(4), pid, ticket, 2)
 	if rpc(t, f.secure, securePeer(4), 21, 18, 11, nil).Success || calls != 0 {
@@ -213,7 +217,7 @@ func TestGameRPCRequiresRegisteredNamedAccount(t *testing.T) {
 
 func TestGuestSignupAccountLoginAndRejectTitleSpecificBootstrap(t *testing.T) {
 	f := newFixture(t)
-	guestKey := quazalcrypto.PasswordKey([]byte(guestPassword), GuestPID)
+	guestKey := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
 	pid, guestTicket := startAuth(t, f, authPeer(1), "guest", guestKey)
 	startSecure(t, f, securePeer(2), pid, guestTicket, 0xffffffff)
 	denied := rpc(t, f.secure, securePeer(2), 104, 1, 8, nil)
@@ -226,12 +230,12 @@ func TestGuestSignupAccountLoginAndRejectTitleSpecificBootstrap(t *testing.T) {
 		t.Fatal("TDU-specific bootstrap enabled for 25 to Life")
 	}
 	password := []byte("synthetic-password")
-	initial := quazalcrypto.InitialKey(password)
-	signupArgs := arguments(func(w *writer) {
-		w.str("DriverOne")
-		w.str(hex.EncodeToString(initial[:]))
-		w.u32(0x20)
-		w.str("fixture@example.test")
+	initial := kerberos.InitialKey(password)
+	signupArgs := arguments(func(w *ddl.Writer) {
+		w.String("DriverOne")
+		w.String(hex.EncodeToString(initial[:]))
+		w.U32(0x20)
+		w.String("fixture@example.test")
 	})
 	response := rpc(t, f.secure, securePeer(2), 25, 1, 11, signupArgs)
 	if !response.Success || !bytes.Equal(response.Payload, []byte{1, 0, 1, 0}) {
@@ -264,7 +268,7 @@ func TestGuestSignupAccountLoginAndRejectTitleSpecificBootstrap(t *testing.T) {
 	if a, ok := reloaded.Lookup("DRIVERONE"); !ok || a.InitialKey != initial {
 		t.Fatal("persistent credential reload")
 	}
-	accountKey := quazalcrypto.PasswordKey(password, account.PID)
+	accountKey := kerberos.PasswordKey(password, account.PID)
 	userPID, userTicket := startAuth(t, f, authPeer(3), "driverone", accountKey)
 	startSecure(t, f, securePeer(4), userPID, userTicket, 12)
 	if rpc(t, f.secure, securePeer(4), 104, 1, 8, nil).Success {
@@ -285,7 +289,7 @@ func TestGuestSignupAccountLoginAndRejectTitleSpecificBootstrap(t *testing.T) {
 
 func TestTicketPeerBindingExpiryAndReplay(t *testing.T) {
 	f := newFixture(t)
-	guestKey := quazalcrypto.PasswordKey([]byte(guestPassword), GuestPID)
+	guestKey := kerberos.PasswordKey([]byte(guestPassword), GuestPID)
 	pid, envelope := startAuth(t, f, authPeer(1), "guest", guestKey)
 	if _, err := f.auth.Connect(context.Background(), authPeer(9), []byte{1}); err == nil {
 		t.Fatal("auth accepted security payload")
@@ -293,11 +297,11 @@ func TestTicketPeerBindingExpiryAndReplay(t *testing.T) {
 	if _, err := f.auth.Connect(context.Background(), authPeer(9), nil); err != nil {
 		t.Fatal(err)
 	}
-	if rpc(t, f.auth, authPeer(9), 10, 3, 1, arguments(func(w *writer) { w.u32(pid); w.u32(2) })).Success {
+	if rpc(t, f.auth, authPeer(9), 10, 3, 1, arguments(func(w *ddl.Writer) { w.U32(pid); w.U32(2) })).Success {
 		t.Fatal("ticket from peer without selected account")
 	}
 	for _, source := range []uint32{0, pid + 1} {
-		if rpc(t, f.auth, authPeer(1), 10, 3, 10+source, arguments(func(w *writer) { w.u32(source); w.u32(2) })).Success {
+		if rpc(t, f.auth, authPeer(1), 10, 3, 10+source, arguments(func(w *ddl.Writer) { w.U32(source); w.U32(2) })).Success {
 			t.Fatal("spoofed source PID")
 		}
 	}
@@ -318,7 +322,7 @@ func TestTicketPeerBindingExpiryAndReplay(t *testing.T) {
 	if _, err := f.secure.Connect(context.Background(), securePeer(4), changed); err == nil {
 		t.Fatal("tampered ticket")
 	}
-	next, err := quazalcrypto.BuildConnect(envelope.Ticket, envelope.SessionKey, quazalcrypto.Challenge{PrincipalID: pid, Nonce: 9})
+	next, err := kerberos.BuildConnect(envelope.Ticket, envelope.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: 9})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +334,7 @@ func TestTicketPeerBindingExpiryAndReplay(t *testing.T) {
 
 func TestWrongPasswordUnsupportedAndMalformedRPC(t *testing.T) {
 	f := newFixture(t)
-	initial := quazalcrypto.InitialKey([]byte("right-password"))
+	initial := kerberos.InitialKey([]byte("right-password"))
 	account, err := f.store.Create("Player", initial)
 	if err != nil {
 		t.Fatal(err)
@@ -339,15 +343,15 @@ func TestWrongPasswordUnsupportedAndMalformedRPC(t *testing.T) {
 	if _, err := f.auth.Connect(context.Background(), p, nil); err != nil {
 		t.Fatal(err)
 	}
-	result := rpc(t, f.auth, p, 10, 1, 1, arguments(func(w *writer) { w.str("Player") }))
-	r := reader{data: result.Payload}
-	r.u32()
-	r.u32()
-	proof := r.buffer(256)
-	if _, err := quazalcrypto.Open(quazalcrypto.PasswordKey([]byte("wrong-password"), account.PID), proof); err == nil {
+	result := rpc(t, f.auth, p, 10, 1, 1, arguments(func(w *ddl.Writer) { w.String("Player") }))
+	r := ddl.NewReader(result.Payload)
+	r.U32()
+	r.U32()
+	proof := r.Buffer(256)
+	if _, err := kerberos.Open(kerberos.PasswordKey([]byte("wrong-password"), account.PID), proof); err == nil {
 		t.Fatal("wrong password opened proof")
 	}
-	if _, err := quazalcrypto.Open(quazalcrypto.PasswordKey([]byte("right-password"), account.PID), proof); err != nil {
+	if _, err := kerberos.Open(kerberos.PasswordKey([]byte("right-password"), account.PID), proof); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
@@ -359,7 +363,7 @@ func TestWrongPasswordUnsupportedAndMalformedRPC(t *testing.T) {
 		}
 	}
 	// Same call ID with different input must not reuse a prior successful reply.
-	if rpc(t, f.auth, p, 10, 1, 1, arguments(func(w *writer) { w.str("guest") })).Success {
+	if rpc(t, f.auth, p, 10, 1, 1, arguments(func(w *ddl.Writer) { w.String("guest") })).Success {
 		t.Fatal("conflicting call reused cached success")
 	}
 	bad := []byte{0xff, 0xff, 0xff, 0xff, 0x8a, 0, 0, 0, 0, 1, 0, 0, 0}
@@ -367,14 +371,14 @@ func TestWrongPasswordUnsupportedAndMalformedRPC(t *testing.T) {
 		t.Fatal("malformed prefix")
 	}
 	p.ID = 999
-	if _, err := f.auth.Handle(context.Background(), p, mustRequest(t, Request{Protocol: 10, CallID: 1, Method: 1})); err == nil {
+	if _, err := f.auth.Handle(context.Background(), p, mustRequest(t, rmc.Request{Protocol: 10, CallID: 1, Method: 1})); err == nil {
 		t.Fatal("RPC before CONNECT")
 	}
 }
 
-func mustRequest(t *testing.T, r Request) []byte {
+func mustRequest(t *testing.T, r rmc.Request) []byte {
 	t.Helper()
-	wire, err := EncodeRequest(r)
+	wire, err := rmc.EncodeRequest(r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,24 +386,24 @@ func mustRequest(t *testing.T, r Request) []byte {
 }
 
 func TestRMCWirePrefixAndFailureOrder(t *testing.T) {
-	request := Request{Protocol: 10, CallID: 0x11223344, Method: 1, Args: []byte{0xaa}}
+	request := rmc.Request{Protocol: 10, CallID: 0x11223344, Method: 1, Args: []byte{0xaa}}
 	wire := mustRequest(t, request)
 	expected := []byte{10, 0, 0, 0, 0x8a, 0x44, 0x33, 0x22, 0x11, 1, 0, 0, 0, 0xaa}
 	if !bytes.Equal(wire, expected) {
 		t.Fatalf("request wire %x", wire)
 	}
-	failure := ErrorReply(request, GenericFailure)
+	failure := rmc.ErrorReply(request, rmc.GenericFailure)
 	if !bytes.Equal(failure, []byte{10, 0, 0, 0, 10, 0, 2, 0, 1, 0x80, 0x44, 0x33, 0x22, 0x11}) {
 		t.Fatalf("failure ordering %x", failure)
 	}
 	for n := 0; n < len(wire); n++ {
-		if _, err := ParseRequest(wire[:n]); err == nil {
+		if _, err := rmc.ParseRequest(wire[:n]); err == nil {
 			t.Fatalf("short record %d", n)
 		}
 	}
 	altered := bytes.Clone(wire)
 	binary.LittleEndian.PutUint32(altered, 0xffffffff)
-	if _, err := ParseRequest(altered); err == nil {
+	if _, err := rmc.ParseRequest(altered); err == nil {
 		t.Fatal("declared huge size")
 	}
 }
@@ -409,16 +413,16 @@ func FuzzRMCBoundaries(f *testing.F) {
 	f.Add([]byte{0xff, 0xff, 0xff, 0xff})
 	f.Add([]byte{9, 0, 0, 0, 0x8a, 1, 0, 0, 0, 1, 0, 0, 0})
 	f.Fuzz(func(t *testing.T, wire []byte) {
-		if request, err := ParseRequest(wire); err == nil {
-			encoded, err := EncodeRequest(request)
+		if request, err := rmc.ParseRequest(wire); err == nil {
+			encoded, err := rmc.EncodeRequest(request)
 			if err != nil || !bytes.Equal(encoded, wire) {
 				t.Fatal("noncanonical request")
 			}
 		}
-		_, _ = ParseResponse(wire)
-		r := reader{data: wire}
-		_ = r.str(512)
-		_ = r.buffer(1024)
-		_ = r.u32()
+		_, _ = rmc.ParseResponse(wire)
+		r := ddl.NewReader(wire)
+		_ = r.String(512)
+		_ = r.Buffer(1024)
+		_ = r.U32()
 	})
 }

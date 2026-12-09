@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/app"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
 )
 
 func testTenantsConfig(t *testing.T) app.Config {
@@ -46,7 +46,7 @@ func TestBothAdaptersKeepLegacyAccountsAndIsolateTenantKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	initial := quazalcrypto.InitialKey([]byte("synthetic password"))
+	initial := kerberos.InitialKey([]byte("synthetic password"))
 	old, err := legacy.Create("same_name", initial)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ func TestBothAdaptersKeepLegacyAccountsAndIsolateTenantKeys(t *testing.T) {
 	if _, ok := tduStore.Lookup("same_name"); ok {
 		t.Fatal("legacy account leaked into TDU")
 	}
-	created, err := tduStore.Create("same_name", quazalcrypto.InitialKey([]byte("different password")))
+	created, err := tduStore.Create("same_name", kerberos.InitialKey([]byte("different password")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestAllThreeAdaptersIsolateCommandosStateAndPorts(t *testing.T) {
 		if _, ok := store.Lookup("same_name"); ok {
 			t.Fatal("account leaked across tenants")
 		}
-		if _, err = store.Create("same_name", quazalcrypto.InitialKey([]byte(name+" synthetic password"))); err != nil {
+		if _, err = store.Create("same_name", kerberos.InitialKey([]byte(name+" synthetic password"))); err != nil {
 			t.Fatal(err)
 		}
 		if lock, _, err := app.OpenState(dir); err == nil {

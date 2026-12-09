@@ -14,9 +14,13 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 const (
@@ -37,16 +41,16 @@ const (
 
 // Health (18) and Monitoring (19) are bound together by 0x003f2680; the
 // title pings 18/1 from 0x0028f3e0. Both PingDaemon replies are one bool.
-func healthPing(request quazal.Request) bool {
+func healthPing(request rmc.Request) bool {
 	return (request.Protocol == 18 || request.Protocol == 19) && request.Method == 1 && len(request.Args) == 0
 }
 
 // Definition returns the retail-port tenant.
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key quazalcrypto.Key) (game.Definition, error) {
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key) (game.Definition, error) {
 	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key)
 }
 
-func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key quazalcrypto.Key) (game.Definition, error) {
+func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key) (game.Definition, error) {
 	// The title's name entry allows spaces between characters ("Spaces are
 	// not allowed at the beginning or at the end of the player name. However,
 	// spaces are allowed inbetween characters." in DATA/SHELL.WAD).
@@ -70,12 +74,12 @@ func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint
 	options.GameProbeInstructions = gatherings.probeInstructions
 	options.GameServerCalls = gatherings.serverCalls
 	options.AllowGuestGameRPC = healthPing
-	options.GameRPC = func(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+	options.GameRPC = func(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 		var reply []byte
 		var err error
 		switch {
 		case healthPing(request):
-			return putBool(nil, true), nil
+			return ddl.AppendBool(nil, true), nil
 		case request.Protocol == 21:
 			reply, err = gatherings.matchmaking(peer, pid, request)
 		case request.Protocol == 50:

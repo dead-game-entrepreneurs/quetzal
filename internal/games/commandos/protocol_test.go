@@ -14,9 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // Synthetic client over real UDP. It implements the selected payload mode
@@ -101,16 +103,16 @@ func connect(t *testing.T, addr netip.AddrPort, security []byte, mode string) *c
 		t.Fatal("CONNECT handshake failed")
 	}
 	if len(security) > 0 {
-		if err := quazalcrypto.VerifyConnectReply(payload(ack.Payload, mode, true), 123); err != nil {
+		if err := kerberos.VerifyConnectReply(payload(ack.Payload, mode, true), 123); err != nil {
 			t.Fatal(err)
 		}
 	}
 	return c
 }
-func (c *client) rpc(protocol byte, method uint32, b []byte) quazal.Response {
+func (c *client) rpc(protocol byte, method uint32, b []byte) rmc.Response {
 	c.t.Helper()
 	c.call++
-	wire, err := quazal.EncodeRequest(quazal.Request{Protocol: protocol, Method: method, CallID: c.call, Args: b})
+	wire, err := rmc.EncodeRequest(rmc.Request{Protocol: protocol, Method: method, CallID: c.call, Args: b})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -125,7 +127,7 @@ func (c *client) rpc(protocol byte, method uint32, b []byte) quazal.Response {
 			c.t.Fatalf("unexpected reply packet %+v", p)
 		}
 		c.send(prudp.Packet{Type: prudp.DATA, Flags: prudp.FlagAck, Sequence: p.Sequence})
-		reply, err := quazal.ParseResponse(payload(p.Payload, c.mode, true))
+		reply, err := rmc.ParseResponse(payload(p.Payload, c.mode, true))
 		if err != nil {
 			c.t.Fatal(err)
 		}
@@ -135,7 +137,7 @@ func (c *client) rpc(protocol byte, method uint32, b []byte) quazal.Response {
 		return reply
 	}
 	c.t.Fatal("RPC reply missing")
-	return quazal.Response{}
+	return rmc.Response{}
 }
 func (c *client) ok(protocol byte, method uint32, b []byte) []byte {
 	c.t.Helper()
@@ -154,7 +156,7 @@ func startAdapter(t *testing.T, mode string) [2]netip.AddrPort {
 	c.AuthPort = 0
 	c.SecurePort = 0
 	c.PayloadMode = mode
-	var key quazalcrypto.Key
+	var key kerberos.Key
 	key[0] = 42
 	def, err := Definition(slog.New(slog.NewTextHandler(io.Discard, nil)), c, key)
 	if err != nil {
@@ -196,11 +198,11 @@ func startAdapter(t *testing.T, mode string) [2]netip.AddrPort {
 	})
 	return addresses
 }
-func login(t *testing.T, addresses [2]netip.AddrPort, name, password, mode string) (uint32, quazalcrypto.ServiceTicketEnvelope) {
+func login(t *testing.T, addresses [2]netip.AddrPort, name, password, mode string) (uint32, kerberos.ServiceTicketEnvelope) {
 	t.Helper()
 	auth := connect(t, addresses[0], nil, mode)
-	r := quazal.NewReader(auth.ok(10, 1, args(func(w *quazal.Writer) { w.String(name) })))
-	if r.U32() != quazal.Success {
+	r := ddl.NewReader(auth.ok(10, 1, args(func(w *ddl.Writer) { w.String(name) })))
+	if r.U32() != rmc.Success {
 		t.Fatal("login result")
 	}
 	pid := r.U32()
@@ -212,33 +214,33 @@ func login(t *testing.T, addresses [2]netip.AddrPort, name, password, mode strin
 	if !strings.Contains(url, ";port="+strconv.Itoa(int(addresses[1].Port()))+";") {
 		t.Fatalf("incorrect secure endpoint %q", url)
 	}
-	key := quazalcrypto.PasswordKey([]byte(password), pid)
-	if _, err := quazalcrypto.Open(key, proof); err != nil {
+	key := kerberos.PasswordKey([]byte(password), pid)
+	if _, err := kerberos.Open(key, proof); err != nil {
 		t.Fatal(err)
 	}
-	r = quazal.NewReader(auth.ok(10, 3, args(func(w *quazal.Writer) { w.U32(pid); w.U32(2) })))
-	if r.U32() != quazal.Success {
+	r = ddl.NewReader(auth.ok(10, 3, args(func(w *ddl.Writer) { w.U32(pid); w.U32(2) })))
+	if r.U32() != rmc.Success {
 		t.Fatal("ticket result")
 	}
 	sealed := r.Buffer(1024)
 	if !r.Done() {
 		t.Fatal("ticket shape")
 	}
-	ticket, err := quazalcrypto.OpenServiceTicket(key, sealed)
+	ticket, err := kerberos.OpenServiceTicket(key, sealed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return pid, ticket
 }
-func secureClient(t *testing.T, addresses [2]netip.AddrPort, pid uint32, ticket quazalcrypto.ServiceTicketEnvelope, mode string) *client {
+func secureClient(t *testing.T, addresses [2]netip.AddrPort, pid uint32, ticket kerberos.ServiceTicketEnvelope, mode string) *client {
 	t.Helper()
-	b, err := quazalcrypto.BuildConnect(ticket.Ticket, ticket.SessionKey, quazalcrypto.Challenge{PrincipalID: pid, Nonce: 123})
+	b, err := kerberos.BuildConnect(ticket.Ticket, ticket.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: 123})
 	if err != nil {
 		t.Fatal(err)
 	}
 	c := connect(t, addresses[1], b, mode)
-	r := quazal.NewReader(c.ok(11, 1, roomArgs(0)))
-	if r.U32() != quazal.Success || r.U32() == 0 || !strings.HasPrefix(r.String(512), "prudp:/") || !r.Done() {
+	r := ddl.NewReader(c.ok(11, 1, roomArgs(0)))
+	if r.U32() != rmc.Success || r.U32() == 0 || !strings.HasPrefix(r.String(512), "prudp:/") || !r.Done() {
 		t.Fatal("registration result")
 	}
 	return c
@@ -251,14 +253,14 @@ func TestAccountsAndTwoPlayerLobbyOverUDP(t *testing.T) {
 		t.Fatal("signup principal reached title services")
 	}
 	for _, name := range []string{"commando_one", "commando_two"} {
-		initial := quazalcrypto.InitialKey([]byte(name + " password"))
-		b := args(func(w *quazal.Writer) {
+		initial := kerberos.InitialKey([]byte(name + " password"))
+		b := args(func(w *ddl.Writer) {
 			w.String(name)
 			w.String(hex.EncodeToString(initial[:]))
 			w.U32(0)
 			w.String("")
 		})
-		if !bytes.Equal(bootstrap.ok(25, 1, b), roomArgs(quazal.Success)) {
+		if !bytes.Equal(bootstrap.ok(25, 1, b), roomArgs(rmc.Success)) {
 			t.Fatal("signup shape")
 		}
 	}
@@ -268,7 +270,7 @@ func TestAccountsAndTwoPlayerLobbyOverUDP(t *testing.T) {
 	guest := secureClient(t, addresses, guestPID, guestTicket, "raw")
 	g := sampleRoom()
 	b, _ := g.encode()
-	r := quazal.NewReader(host.ok(21, 1, b))
+	r := ddl.NewReader(host.ok(21, 1, b))
 	id := r.U32()
 	if id == 0 || !r.Done() {
 		t.Fatal("gathering ID")
@@ -281,8 +283,8 @@ func TestAccountsAndTwoPlayerLobbyOverUDP(t *testing.T) {
 	if !bytes.Equal(host.ok(21, 26, messageArgs(id, "")), []byte{1}) {
 		t.Fatal("empty host URL publication")
 	}
-	host.ok(21, 30, args(func(w *quazal.Writer) { w.U32(id); w.U32(2) }))
-	r = quazal.NewReader(guest.ok(21, 19, args(func(w *quazal.Writer) { w.String("^W...."); w.U32(0xffffffff); w.U32(10) })))
+	host.ok(21, 30, args(func(w *ddl.Writer) { w.U32(id); w.U32(2) }))
+	r = ddl.NewReader(guest.ok(21, 19, args(func(w *ddl.Writer) { w.String("^W...."); w.U32(0xffffffff); w.U32(10) })))
 	if r.U32() != 1 {
 		t.Fatal("host missing from browse")
 	}
@@ -290,31 +292,31 @@ func TestAccountsAndTwoPlayerLobbyOverUDP(t *testing.T) {
 	if !r.Done() {
 		t.Fatal("browse result shape")
 	}
-	b = args(func(w *quazal.Writer) { w.Any(any) })
+	b = args(func(w *ddl.Writer) { w.Any(any) })
 	got, err := decodeGathering(b)
 	if err != nil || got.ID != id || got.OwnerPID != hostPID || got.State != 2 {
 		t.Fatalf("browse metadata %+v %v", got, err)
 	}
-	r = quazal.NewReader(guest.ok(50, 2, append(roomArgs(id), 1)))
+	r = ddl.NewReader(guest.ok(50, 2, append(roomArgs(id), 1)))
 	if r.U32() != 2 || r.U32() != hostPID || r.U32() != guestPID || !r.Done() {
 		t.Fatal("participant result")
 	}
-	r = quazal.NewReader(guest.ok(21, 16, roomArgs(id)))
+	r = ddl.NewReader(guest.ok(21, 16, roomArgs(id)))
 	// Host and relay both use loopback: return one virtual host candidate,
 	// followed by the caller's own direct registration.
 	if r.U32() != 2 {
 		t.Fatal("peer endpoints")
 	}
-	hostEndpoint, hostErr := quazal.ParseStationURL(r.String(512))
-	guestEndpoint, guestErr := quazal.ParseStationURL(r.String(512))
+	hostEndpoint, hostErr := ddl.ParseStationURL(r.String(512))
+	guestEndpoint, guestErr := ddl.ParseStationURL(r.String(512))
 	if hostErr != nil || guestErr != nil || !r.Done() || hostEndpoint.PID != hostPID || guestEndpoint.PID != guestPID || hostEndpoint.Address.Port() < 30600 || hostEndpoint.Address.Port() > 30727 || guestEndpoint.Address != guest.conn.LocalAddr().(*net.UDPAddr).AddrPort() {
 		t.Fatal("same-IP peer endpoint identity or routing", hostEndpoint, guestEndpoint, hostErr, guestErr)
 	}
-	if !bytes.Equal(guest.ok(21, 30, args(func(w *quazal.Writer) { w.U32(id); w.U32(3) })), []byte{0}) {
+	if !bytes.Equal(guest.ok(21, 30, args(func(w *ddl.Writer) { w.U32(id); w.U32(3) })), []byte{0}) {
 		t.Fatal("non-host changed state")
 	}
 	host.ok(21, 12, messageArgs(id, ""))
-	r = quazal.NewReader(guest.ok(21, 19, args(func(w *quazal.Writer) { w.String("^W...."); w.U32(0); w.U32(10) })))
+	r = ddl.NewReader(guest.ok(21, 19, args(func(w *ddl.Writer) { w.String("^W...."); w.U32(0); w.U32(10) })))
 	if r.U32() != 0 || !r.Done() {
 		t.Fatal("host departure left stale room")
 	}

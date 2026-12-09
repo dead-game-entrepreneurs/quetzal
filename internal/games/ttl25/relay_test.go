@@ -12,7 +12,8 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 func relaySocket(t *testing.T, ip string) *net.UDPConn {
@@ -69,7 +70,7 @@ func strconvPID(pid uint32) string { return fmt.Sprint(pid) }
 
 func relayEndpoint(t *testing.T, url string) netip.AddrPort {
 	t.Helper()
-	parsed, err := quazal.ParseStationURL(url)
+	parsed, err := ddl.ParseStationURL(url)
 	if err != nil {
 		t.Fatal(err)
 	}

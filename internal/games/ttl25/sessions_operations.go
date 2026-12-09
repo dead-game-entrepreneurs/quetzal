@@ -8,13 +8,15 @@ import (
 	"strconv"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func (r *rankingReader) ids(limit uint32) []uint32 {
 	n := r.u32()
 	if n > limit {
-		r.err = quazal.ErrRMC
+		r.err = ddl.ErrMalformed
 		return nil
 	}
 	ids := make([]uint32, n)
@@ -40,7 +42,7 @@ func (s *sessionRegistry) listLocked(ids []uint32, offset, count uint32) []byte 
 	}
 	return b
 }
-func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	switch request.Method {
 	case 11, 12, 13, 15, 16, 26, 27, 28, 29, 30:
 		return s.lobby(peer, pid, request)
@@ -76,7 +78,7 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request quazal.
 		return nil, errors.New("unsupported gathering operation")
 	}
 	if !r.done() || count > 100 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if request.Method == 6 {
 		s.mu.Lock()
@@ -85,7 +87,7 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request quazal.
 		if !invited {
 			return boolReply(false), nil
 		}
-		return s.lobby(peer, pid, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), message)})
+		return s.lobby(peer, pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), message)})
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -183,7 +185,7 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request quazal.
 	case 21:
 		_, member := room.members[owner]
 		if !exists || !room.migrationUntil.IsZero() && !member {
-			return append(boolReply(false), rankingAny(nil, quazal.AnyData{})...), nil
+			return append(boolReply(false), rankingAny(nil, ddl.AnyData{})...), nil
 		}
 		return rankingAny(boolReply(true), room.data), nil
 	case 20, 22, 23, 24:
@@ -223,18 +225,18 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	kind := r.str()
 	n := r.u32()
 	if n > 2048 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	data := r.take(int(n))
 	if !r.done() || len(data) < 16 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	id := binary.LittleEndian.Uint32(data[4:])
 	clean := bytes.Clone(data)
 	for i := 4; i < 16; i++ {
 		clean[i] = 0
 	}
-	parsed, fields, err := readNewSession(rankingAny(nil, quazal.AnyData{Type: kind, Payload: clean}))
+	parsed, fields, err := readNewSession(rankingAny(nil, ddl.AnyData{Type: kind, Payload: clean}))
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +262,7 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	// neither supplied identity is ever used to grant ownership.
 	binary.LittleEndian.PutUint32(room.data.Payload[8:], pid)
 	binary.LittleEndian.PutUint32(room.data.Payload[12:], pid)
-	room.input = rankingAny(nil, quazal.AnyData{Type: kind, Payload: clean})
+	room.input = rankingAny(nil, ddl.AnyData{Type: kind, Payload: clean})
 	if kind == "TTLRound" {
 		// These are authenticated server associations, not client wire fields.
 		// A normal round update must retain the ranking selected by 26/2.
@@ -292,7 +294,7 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	return boolReply(true), nil
 }
 
-func (c *community) findRooms(request quazal.Request) ([]byte, error) {
+func (c *community) findRooms(request rmc.Request) ([]byte, error) {
 	r := rankingReader{b: request.Args}
 	level := ""
 	ranking, diff := uint32(0), uint32(0)
@@ -303,7 +305,7 @@ func (c *community) findRooms(request quazal.Request) ([]byte, error) {
 	}
 	offset, count := r.u32(), r.u32()
 	if !r.done() || count > 100 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	c.sessions.mu.Lock()
 	defer c.sessions.mu.Unlock()

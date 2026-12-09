@@ -9,9 +9,12 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func clanFixture(t *testing.T) (*startup, []quazal.Account, string) {
@@ -23,7 +26,7 @@ func clanFixture(t *testing.T) (*startup, []quazal.Account, string) {
 	}
 	players := []quazal.Account{}
 	for _, name := range []string{"Founder", "Second", "Third"} {
-		a, err := accounts.Create(name, quazalcrypto.Key{1})
+		a, err := accounts.Create(name, kerberos.Key{1})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -38,12 +41,12 @@ func clanFixture(t *testing.T) (*startup, []quazal.Account, string) {
 }
 
 func clanCreateArgs(abbr, name string) []byte {
-	return encode(func(w *quazal.Writer) { w.String(abbr); w.String(name); w.U32(0xffffffff); w.U32(0) })
+	return encode(func(w *ddl.Writer) { w.String(abbr); w.String(name); w.U32(0xffffffff); w.U32(0) })
 }
 
 func clanCall(t *testing.T, s *startup, pid, method uint32, args []byte) []byte {
 	t.Helper()
-	b, err := s.handle(prudp.Peer{}, pid, quazal.Request{Protocol: 102, Method: method, Args: args})
+	b, err := s.handle(prudp.Peer{}, pid, rmc.Request{Protocol: 102, Method: method, Args: args})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +55,7 @@ func clanCall(t *testing.T, s *startup, pid, method uint32, args []byte) []byte 
 
 func clanWantStatus(t *testing.T, b []byte, want uint32) {
 	t.Helper()
-	r := quazal.NewReader(b)
+	r := ddl.NewReader(b)
 	if r.U32() != want || !r.Done() {
 		t.Fatalf("clan status %x, want %x", b, want)
 	}
@@ -82,7 +85,7 @@ func TestClanCreationPersistsAndReturnsCompleteFounderMembership(t *testing.T) {
 	if err != nil || !bytes.Equal(fetch, first) {
 		t.Fatal("membership differs from native descriptor/alert/member codecs")
 	}
-	r := quazal.NewReader(first)
+	r := ddl.NewReader(first)
 	if r.U32() != 0 || r.String(3) != "TAG" || r.String(20) != "Synthetic Clan" || r.U32() != 0xffffffff || r.U32() != 0 {
 		t.Fatal("clan descriptor")
 	}
@@ -110,15 +113,15 @@ func TestClanCreationPersistsAndReturnsCompleteFounderMembership(t *testing.T) {
 		t.Fatal("membership did not survive reload")
 	}
 	// Player-stat labels must agree with the newly persisted clan membership.
-	b, err := s.handle(prudp.Peer{}, pid, quazal.Request{Protocol: 101, Method: 2, Args: statsArgs(0, players[0].Name, 15)})
+	b, err := s.handle(prudp.Peer{}, pid, rmc.Request{Protocol: 101, Method: 2, Args: statsArgs(0, players[0].Name, 15)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r = quazal.NewReader(b)
+	r = ddl.NewReader(b)
 	if r.U32() != 1 || r.String(15) != players[0].Name || r.String(3) != "TAG" {
 		t.Fatal("missing clan abbreviation in player stats")
 	}
-	r = quazal.NewReader(clanCall(t, s, players[1].PID, 2, nil))
+	r = ddl.NewReader(clanCall(t, s, players[1].PID, 2, nil))
 	if r.U32() != clanNotMember {
 		t.Fatal("foreign account gained membership")
 	}
@@ -137,7 +140,7 @@ func TestClanCreationRetriesUniquenessAndIdentity(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, players[1].PID, 3, clanCreateArgs("tag", "Different")), clanAbbreviationTaken)
 	clanWantStatus(t, clanCall(t, s, players[1].PID, 3, clanCreateArgs("NEW", "SYNTHETIC CLAN")), clanNameTaken)
 	for _, pid := range []uint32{quazal.GuestPID, 999999} {
-		if _, err := s.handle(prudp.Peer{}, pid, quazal.Request{Protocol: 102, Method: 3, Args: clanCreateArgs("NEW", "Different")}); err == nil {
+		if _, err := s.handle(prudp.Peer{}, pid, rmc.Request{Protocol: 102, Method: 3, Args: clanCreateArgs("NEW", "Different")}); err == nil {
 			t.Fatal("unknown account created a clan")
 		}
 	}
@@ -199,12 +202,12 @@ func TestClanCreationRejectsMalformedInputAndRollsBackFailedWrite(t *testing.T) 
 	s, players, path := clanFixture(t)
 	args := clanCreateArgs("TAG", "Synthetic Clan")
 	for n := range len(args) {
-		if _, err := s.clans.handle(players[0].PID, quazal.Request{Protocol: 102, Method: 3, Args: args[:n]}); err == nil {
+		if _, err := s.clans.handle(players[0].PID, rmc.Request{Protocol: 102, Method: 3, Args: args[:n]}); err == nil {
 			t.Fatalf("accepted truncated creation %d", n)
 		}
 	}
-	for _, bad := range [][]byte{append(bytes.Clone(args), 0), encode(func(w *quazal.Writer) { w.String("TAG"); w.String("Clan"); w.U32(0); w.U32(1) })} {
-		if _, err := s.clans.handle(players[0].PID, quazal.Request{Protocol: 102, Method: 3, Args: bad}); err == nil {
+	for _, bad := range [][]byte{append(bytes.Clone(args), 0), encode(func(w *ddl.Writer) { w.String("TAG"); w.String("Clan"); w.U32(0); w.U32(1) })} {
+		if _, err := s.clans.handle(players[0].PID, rmc.Request{Protocol: 102, Method: 3, Args: bad}); err == nil {
 			t.Fatal("accepted malformed clan creation")
 		}
 	}
@@ -213,7 +216,7 @@ func TestClanCreationRejectsMalformedInputAndRollsBackFailedWrite(t *testing.T) 
 	}
 	// A failed commit must not make a clan visible in memory or claim success.
 	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
-	if _, err := s.clans.handle(players[0].PID, quazal.Request{Protocol: 102, Method: 3, Args: args}); err == nil || len(s.clans.records) != 0 {
+	if _, err := s.clans.handle(players[0].PID, rmc.Request{Protocol: 102, Method: 3, Args: args}); err == nil || len(s.clans.records) != 0 {
 		t.Fatal("failed persistence awarded membership")
 	}
 	s.clans.path = path
@@ -228,12 +231,12 @@ func TestConcurrentClanNameCollisionHasOneWinner(t *testing.T) {
 		wg.Add(1)
 		go func(pid uint32) {
 			defer wg.Done()
-			b, err := s.clans.handle(pid, quazal.Request{Protocol: 102, Method: 3, Args: clanCreateArgs("TAG", "Synthetic Clan")})
+			b, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: 3, Args: clanCreateArgs("TAG", "Synthetic Clan")})
 			if err != nil {
 				t.Error(err)
 				return
 			}
-			results <- quazal.NewReader(b).U32()
+			results <- ddl.NewReader(b).U32()
 		}(player.PID)
 	}
 	wg.Wait()

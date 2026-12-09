@@ -5,6 +5,9 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type startup struct {
@@ -16,7 +19,7 @@ type startup struct {
 	stats    *statsStore
 }
 
-func (s *startup) handle(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (s *startup) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if pid < 1000 {
 		return nil, errors.New("Snowblind requires a named account")
 	}
@@ -34,24 +37,24 @@ func (s *startup) handle(peer prudp.Peer, pid uint32, request quazal.Request) ([
 	}
 	if request.Protocol == 101 && request.Method == 1 {
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		// An empty tune list preserves the shipped default (0x228028, state 2).
 		return []byte{0, 0, 0, 0}, nil
 	}
 	if request.Protocol == 26 && request.Method == 1 {
-		r := quazal.NewReader(request.Args)
+		r := ddl.NewReader(request.Args)
 		id := r.U32()
 		if !r.Done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
-		var w quazal.Writer
+		var w ddl.Writer
 		w.Bool(s.ranking.Contains(id))
 		return w.Bytes()
 	}
 	if s.sessions != nil {
 		if request.Protocol == 21 && request.Method == 1 {
-			r := quazal.NewReader(request.Args)
+			r := ddl.NewReader(request.Args)
 			if r.String(128) == "Ranking" {
 				return s.ranking.Handle(pid, request)
 			}

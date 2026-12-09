@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 const queryPrefix = "INNER JOIN BO3Matches ON Gatherings.id = BO3Matches.gid WHERE Gatherings.type='BO3Match' AND BO3Matches.platform="
@@ -27,16 +27,16 @@ var queryClauses = []struct {
 // never executed as SQL or passed to a general expression interpreter.
 func parseQuery(query string) (func(gathering) bool, error) {
 	if len(query) > 2048 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	query = strings.Join(strings.Fields(query), " ")
 	base := queryBase.FindStringSubmatch(query)
 	if base == nil {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	platform, err := strconv.ParseUint(base[1], 10, 8)
 	if err != nil {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	predicates := []func(gathering) bool{func(g gathering) bool {
 		return g.Kind == "BO3Match" && uint64(g.Platform) == platform && g.Players > 0 && uint16(g.Players) < g.MaxParticipants
@@ -51,7 +51,7 @@ func parseQuery(query string) (func(gathering) bool, error) {
 				continue
 			}
 			if seen[clause.key] {
-				return nil, quazal.ErrRMC
+				return nil, ddl.ErrMalformed
 			}
 			seen[clause.key] = true
 			values := make([]uint32, len(m)-1)
@@ -61,7 +61,7 @@ func parseQuery(query string) (func(gathering) bool, error) {
 				}
 				n, e := strconv.ParseUint(s, 10, 32)
 				if e != nil {
-					return nil, quazal.ErrRMC
+					return nil, ddl.ErrMalformed
 				}
 				values[i] = uint32(n)
 			}
@@ -69,7 +69,7 @@ func parseQuery(query string) (func(gathering) bool, error) {
 			case "type":
 				n := values[0]
 				if n > 255 {
-					return nil, quazal.ErrRMC
+					return nil, ddl.ErrMalformed
 				}
 				predicates = append(predicates, func(g gathering) bool { return uint32(g.Mode) == n })
 			case "map":
@@ -78,19 +78,19 @@ func parseQuery(query string) (func(gathering) bool, error) {
 			case "respawn":
 				mode, mask, negative := values[0], values[2], m[2] == "!"
 				if mode > 255 || mask > 65535 {
-					return nil, quazal.ErrRMC
+					return nil, ddl.ErrMalformed
 				}
 				predicates = append(predicates, func(g gathering) bool { return uint32(g.Mode) == mode || ((uint32(g.Mods)&mask != 0) != negative) })
 			case "mods":
 				a, b, n := values[0], values[1], values[2]
 				if a > 65535 || b > 65535 || n > 65535 {
-					return nil, quazal.ErrRMC
+					return nil, ddl.ErrMalformed
 				}
 				predicates = append(predicates, func(g gathering) bool { return uint32(g.Mods)&^(a|b) == n })
 			case "password":
 				mask, negative := values[1], m[1] == "!"
 				if mask > 65535 {
-					return nil, quazal.ErrRMC
+					return nil, ddl.ErrMalformed
 				}
 				predicates = append(predicates, func(g gathering) bool { return (uint32(g.Mods)&mask != 0) != negative })
 			}
@@ -99,7 +99,7 @@ func parseQuery(query string) (func(gathering) bool, error) {
 			break
 		}
 		if !matched {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 	}
 	return func(g gathering) bool {

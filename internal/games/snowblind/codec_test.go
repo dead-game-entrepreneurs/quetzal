@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 func TestGatheringMatchesNativeWriterAndReader(t *testing.T) {
@@ -26,17 +26,17 @@ func TestGatheringMatchesNativeWriterAndReader(t *testing.T) {
 	if err != nil || !native.Matches {
 		t.Fatal("native fixture", err)
 	}
-	g := gathering{Kind: "BO3Match", Gathering: quazal.Gathering{ID: 10000, OwnerPID: 1000, HostPID: 1000, MinParticipants: 1, MaxParticipants: 8, Policy: 7, Flags: 16, State: 2, Description: "Synthetic room"}, Platform: 1, Mode: 2, Mods: 0x3182, Players: 3, Map: 300}
+	g := gathering{Kind: "BO3Match", Gathering: ddl.Gathering{ID: 10000, OwnerPID: 1000, HostPID: 1000, MinParticipants: 1, MaxParticipants: 8, Policy: 7, Flags: 16, State: 2, Description: "Synthetic room"}, Platform: 1, Mode: 2, Mods: 0x3182, Players: 3, Map: 300}
 	args, err := g.encode()
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := quazal.NewReader(args)
+	r := ddl.NewReader(args)
 	any := r.Any(2048)
 	if !r.Done() || any.Type != "BO3Match" {
 		t.Fatal("Any envelope")
 	}
-	d := quazal.NewReader(any.Payload)
+	d := ddl.NewReader(any.Payload)
 	encoded := d.Buffer(2048)
 	if !d.Done() || !bytes.Equal(body, encoded) {
 		t.Fatal("native field widths/order differ")

@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func testRoundArgs() []byte {
@@ -24,7 +26,7 @@ func testRoundArgs() []byte {
 	}
 	body = rankingString(body, "Test Level")
 	body = rankingU32(body, 1)
-	return rankingAny(nil, quazal.AnyData{Type: "TTLRound", Payload: append(rankingU32(nil, uint32(len(body))), body...)})
+	return rankingAny(nil, ddl.AnyData{Type: "TTLRound", Payload: append(rankingU32(nil, uint32(len(body))), body...)})
 }
 
 func TestRoundReportingParticipantOrderingAndHostCleanup(t *testing.T) {
@@ -43,7 +45,7 @@ func TestRoundReportingParticipantOrderingAndHostCleanup(t *testing.T) {
 				peer prudp.Peer
 				pid  uint32
 			}{{f.pa, f.a.PID}, {f.pb, f.b.PID}} {
-				b, err = s.lobby(who.peer, who.pid, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+				b, err = s.lobby(who.peer, who.pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -68,7 +70,7 @@ func TestRoundReportingParticipantOrderingAndHostCleanup(t *testing.T) {
 			}
 			wantBool(t, b, true)
 			leave := rankingString(rankingU32(nil, gid), "Ending round participation")
-			b, err = s.extension(f.pa, f.a.PID, quazal.Request{Method: 1, Args: leave})
+			b, err = s.extension(f.pa, f.a.PID, rmc.Request{Method: 1, Args: leave})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -87,7 +89,7 @@ func TestRoundReportingParticipantOrderingAndHostCleanup(t *testing.T) {
 			if c.state.Stats[f.b.PID].Values[15] != 3 || len(c.state.Reports) != 3 {
 				t.Fatal("late personal stats not saved under round receipt")
 			}
-			b, err = s.extension(f.pb, f.b.PID, quazal.Request{Method: 1, Args: leave})
+			b, err = s.extension(f.pb, f.b.PID, rmc.Request{Method: 1, Args: leave})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +143,7 @@ func TestRoundReportLateParticipantAndDepartedRoster(t *testing.T) {
 				peer prudp.Peer
 				pid  uint32
 			}{{f.pa, f.a.PID}, {f.pb, f.b.PID}, {f.pd, f.d.PID}} {
-				b, err = s.lobby(who.peer, who.pid, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+				b, err = s.lobby(who.peer, who.pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -176,7 +178,7 @@ func TestRoundReportLateParticipantAndDepartedRoster(t *testing.T) {
 				peer prudp.Peer
 				pid  uint32
 			}{{f.pb, f.b.PID}, {f.pa, f.a.PID}} {
-				b, err = s.extension(who.peer, who.pid, quazal.Request{Method: 1, Args: leave})
+				b, err = s.extension(who.peer, who.pid, rmc.Request{Method: 1, Args: leave})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -185,7 +187,7 @@ func TestRoundReportLateParticipantAndDepartedRoster(t *testing.T) {
 			if _, exists := s.rooms[gid]; exists {
 				t.Fatal("completed round remains discoverable")
 			}
-			b, err = s.extension(f.pb, f.b.PID, quazal.Request{Method: 1, Args: leave})
+			b, err = s.extension(f.pb, f.b.PID, rmc.Request{Method: 1, Args: leave})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -226,7 +228,7 @@ func TestEmptyPersonalReportAcknowledgedWithoutChangingStatistics(t *testing.T) 
 		t.Fatal(err)
 	}
 	gid := binary.LittleEndian.Uint32(b)
-	b, err = s.lobby(f.pb, f.b.PID, quazal.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+	b, err = s.lobby(f.pb, f.b.PID, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,15 +260,15 @@ func TestEmptyPersonalReportAcknowledgedWithoutChangingStatistics(t *testing.T) 
 		t.Fatal("empty report cleared stored values or replay receipts", err)
 	}
 	for _, invalid := range [][]byte{append(empty, 0), append(rankingU32(nil, 1), floatBytes([]float32{0})...)} {
-		if _, err := c.handle(f.pb, f.b.PID, quazal.Request{Protocol: 101, Method: 9, Args: invalid}); err == nil {
+		if _, err := c.handle(f.pb, f.b.PID, rmc.Request{Protocol: 101, Method: 9, Args: invalid}); err == nil {
 			t.Fatal("malformed or partial personal vector accepted")
 		}
 	}
-	if _, err := c.handle(f.pd, f.d.PID, quazal.Request{Protocol: 101, Method: 9, Args: empty}); err == nil {
+	if _, err := c.handle(f.pd, f.d.PID, rmc.Request{Protocol: 101, Method: 9, Args: empty}); err == nil {
 		t.Fatal("empty report bypassed round authority")
 	}
 	s.disconnect(f.pb, f.b.PID)
-	if _, err := c.handle(f.pb, f.b.PID, quazal.Request{Protocol: 101, Method: 9, Args: empty}); err == nil {
+	if _, err := c.handle(f.pb, f.b.PID, rmc.Request{Protocol: 101, Method: 9, Args: empty}); err == nil {
 		t.Fatal("disconnected participant submitted empty report")
 	}
 }

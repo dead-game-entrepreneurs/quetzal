@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 type accounts map[uint32]quazal.Account
@@ -17,7 +19,7 @@ func (a accounts) LookupPID(pid uint32) (quazal.Account, bool) { v, ok := a[pid]
 func testAccounts() accounts {
 	return accounts{1000: {PID: 1000, Name: "Ace"}, 0x11223344: {PID: 0x11223344, Name: "Bee"}}
 }
-func request(args []byte) quazal.Request { return quazal.Request{Protocol: 20, Method: 10, Args: args} }
+func request(args []byte) rmc.Request { return rmc.Request{Protocol: 20, Method: 10, Args: args} }
 func mustHex(t *testing.T, s string) []byte {
 	t.Helper()
 	b, e := hex.DecodeString(s)
@@ -92,7 +94,7 @@ func TestRejectsMalformedRequestAndUnprovedOperations(t *testing.T) {
 			t.Fatal("unknown/guest principal accepted", pid, err)
 		}
 	}
-	for _, q := range []quazal.Request{{Protocol: 20, Method: 1}, {Protocol: 20, Method: 9}, {Protocol: 101, Method: 10}} {
+	for _, q := range []rmc.Request{{Protocol: 20, Method: 1}, {Protocol: 20, Method: 9}, {Protocol: 101, Method: 10}} {
 		if _, err := s.Handle(1000, q); !errors.Is(err, ErrUnsupported) {
 			t.Fatal("unsupported write/operation accepted", q, err)
 		}

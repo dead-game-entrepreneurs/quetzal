@@ -14,9 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // Transport is a title's client-side PRUDP dialect.
@@ -48,7 +50,7 @@ type Client struct {
 	call     uint32
 	// ServerCalls collects server-initiated requests seen while waiting for
 	// replies. Each was acknowledged and answered with an empty success.
-	ServerCalls []quazal.Request
+	ServerCalls []rmc.Request
 }
 
 // Addr is the client's local UDP address.
@@ -141,10 +143,10 @@ func Dial(t testing.TB, addr netip.AddrPort, tr Transport, security []byte) (*Cl
 
 // Call sends one RMC request and returns its reply. Server-initiated
 // requests that arrive first are answered and kept in ServerCalls.
-func (c *Client) Call(protocol byte, method uint32, args []byte) quazal.Response {
+func (c *Client) Call(protocol byte, method uint32, args []byte) rmc.Response {
 	c.t.Helper()
 	c.call++
-	wire, err := quazal.EncodeRequest(quazal.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
+	wire, err := rmc.EncodeRequest(rmc.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -177,7 +179,7 @@ func (c *Client) Call(protocol byte, method uint32, args []byte) quazal.Response
 			c.answer(whole)
 			continue
 		}
-		reply, err := quazal.ParseResponse(whole)
+		reply, err := rmc.ParseResponse(whole)
 		if err != nil {
 			c.t.Fatal(err)
 		}
@@ -187,17 +189,17 @@ func (c *Client) Call(protocol byte, method uint32, args []byte) quazal.Response
 		return reply
 	}
 	c.t.Fatalf("no reply to %d/%d", protocol, method)
-	return quazal.Response{}
+	return rmc.Response{}
 }
 
 func (c *Client) answer(wire []byte) {
 	c.t.Helper()
-	request, err := quazal.ParseRequest(wire)
+	request, err := rmc.ParseRequest(wire)
 	if err != nil {
 		c.t.Fatal(err)
 	}
 	c.ServerCalls = append(c.ServerCalls, request)
-	reply, err := quazal.SuccessReply(request, nil)
+	reply, err := rmc.SuccessReply(request, nil)
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -220,9 +222,9 @@ func (c *Client) OK(protocol byte, method uint32, args []byte) []byte {
 }
 
 // Args builds an argument buffer with the DDL writer.
-func Args(t testing.TB, fill func(*quazal.Writer)) []byte {
+func Args(t testing.TB, fill func(*ddl.Writer)) []byte {
 	t.Helper()
-	var w quazal.Writer
+	var w ddl.Writer
 	fill(&w)
 	b, err := w.Bytes()
 	if err != nil {
@@ -233,11 +235,11 @@ func Args(t testing.TB, fill func(*quazal.Writer)) []byte {
 
 // Login is TicketGranting 10/1 and 10/3 on the auth endpoint. It checks the
 // password proof and returns the PID, the opened ticket and the secure URL.
-func Login(t testing.TB, auth netip.AddrPort, tr Transport, name, password string) (uint32, quazalcrypto.ServiceTicketEnvelope, string) {
+func Login(t testing.TB, auth netip.AddrPort, tr Transport, name, password string) (uint32, kerberos.ServiceTicketEnvelope, string) {
 	t.Helper()
 	c, _ := Dial(t, auth, tr, nil)
-	r := quazal.NewReader(c.OK(10, 1, Args(t, func(w *quazal.Writer) { w.String(name) })))
-	if r.U32() != quazal.Success {
+	r := ddl.NewReader(c.OK(10, 1, Args(t, func(w *ddl.Writer) { w.String(name) })))
+	if r.U32() != rmc.Success {
 		t.Fatal("login result")
 	}
 	pid := r.U32()
@@ -246,19 +248,19 @@ func Login(t testing.TB, auth netip.AddrPort, tr Transport, name, password strin
 	if r.U32() != 0 || r.String(512) != "" || r.String(255) != "" || !r.Done() {
 		t.Fatal("login reply shape")
 	}
-	key := quazalcrypto.PasswordKey([]byte(password), pid)
-	if _, err := quazalcrypto.Open(key, proof); err != nil {
+	key := kerberos.PasswordKey([]byte(password), pid)
+	if _, err := kerberos.Open(key, proof); err != nil {
 		t.Fatalf("login proof: %v", err)
 	}
-	r = quazal.NewReader(c.OK(10, 3, Args(t, func(w *quazal.Writer) { w.U32(pid); w.U32(2) })))
-	if r.U32() != quazal.Success {
+	r = ddl.NewReader(c.OK(10, 3, Args(t, func(w *ddl.Writer) { w.U32(pid); w.U32(2) })))
+	if r.U32() != rmc.Success {
 		t.Fatal("ticket result")
 	}
 	sealed := r.Buffer(1024)
 	if !r.Done() {
 		t.Fatal("ticket reply shape")
 	}
-	ticket, err := quazalcrypto.OpenServiceTicket(key, sealed)
+	ticket, err := kerberos.OpenServiceTicket(key, sealed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,14 +268,14 @@ func Login(t testing.TB, auth netip.AddrPort, tr Transport, name, password strin
 }
 
 // Secure connects to the secure endpoint with a ticket proof.
-func Secure(t testing.TB, secure netip.AddrPort, tr Transport, pid uint32, ticket quazalcrypto.ServiceTicketEnvelope, nonce uint32) *Client {
+func Secure(t testing.TB, secure netip.AddrPort, tr Transport, pid uint32, ticket kerberos.ServiceTicketEnvelope, nonce uint32) *Client {
 	t.Helper()
-	b, err := quazalcrypto.BuildConnect(ticket.Ticket, ticket.SessionKey, quazalcrypto.Challenge{PrincipalID: pid, Nonce: nonce})
+	b, err := kerberos.BuildConnect(ticket.Ticket, ticket.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: nonce})
 	if err != nil {
 		t.Fatal(err)
 	}
 	c, reply := Dial(t, secure, tr, b)
-	if err := quazalcrypto.VerifyConnectReply(reply, nonce); err != nil {
+	if err := kerberos.VerifyConnectReply(reply, nonce); err != nil {
 		t.Fatal(err)
 	}
 	return c
@@ -283,8 +285,8 @@ func Secure(t testing.TB, secure netip.AddrPort, tr Transport, pid uint32, ticke
 // connection ID and the server-observed StationURL.
 func (c *Client) Register() (uint32, string) {
 	c.t.Helper()
-	r := quazal.NewReader(c.OK(11, 1, Args(c.t, func(w *quazal.Writer) { w.U32(0) })))
-	if r.U32() != quazal.Success {
+	r := ddl.NewReader(c.OK(11, 1, Args(c.t, func(w *ddl.Writer) { w.U32(0) })))
+	if r.U32() != rmc.Success {
 		c.t.Fatal("registration result")
 	}
 	cid := r.U32()

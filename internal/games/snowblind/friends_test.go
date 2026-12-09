@@ -10,6 +10,9 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func friendFixture(t *testing.T) (*startup, []quazal.Account, string) {
@@ -27,7 +30,7 @@ func friendFixture(t *testing.T) (*startup, []quazal.Account, string) {
 
 func friendCall(t *testing.T, s *startup, pid, method uint32, args []byte) []byte {
 	t.Helper()
-	b, err := s.handle(prudp.Peer{}, pid, quazal.Request{Protocol: 103, Method: method, Args: args})
+	b, err := s.handle(prudp.Peer{}, pid, rmc.Request{Protocol: 103, Method: method, Args: args})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +39,7 @@ func friendCall(t *testing.T, s *startup, pid, method uint32, args []byte) []byt
 
 func friendBool(t *testing.T, b []byte, want bool) {
 	t.Helper()
-	r := quazal.NewReader(b)
+	r := ddl.NewReader(b)
 	if r.Bool() != want || !r.Done() {
 		t.Fatalf("friend result %x, want %v", b, want)
 	}
@@ -44,7 +47,7 @@ func friendBool(t *testing.T, b []byte, want bool) {
 
 func friendQuery(t *testing.T, s *startup, pid uint32) []byte {
 	t.Helper()
-	return friendCall(t, s, pid, 5, encode(func(w *quazal.Writer) { w.String("en-US") }))
+	return friendCall(t, s, pid, 5, encode(func(w *ddl.Writer) { w.String("en-US") }))
 }
 
 func TestFriendInvitationAcceptanceNativeRowsAndDisconnectPresence(t *testing.T) {
@@ -73,7 +76,7 @@ func TestFriendInvitationAcceptanceNativeRowsAndDisconnectPresence(t *testing.T)
 		}
 	}
 	assertNative("1_online") // Sender sees an outgoing request.
-	r := quazal.NewReader(friendQuery(t, s, b))
+	r := ddl.NewReader(friendQuery(t, s, b))
 	if r.U32() != 1 || r.U32() != a || r.String(15) != players[0].Name || r.U8() != friendIncoming || r.String(128) != "||" || r.String(3) != "" || r.U32() != 0 || !r.Done() {
 		t.Fatal("recipient did not receive an incoming invitation row")
 	}
@@ -112,7 +115,7 @@ func TestFriendRejectBlockCancellationAndReciprocalConsent(t *testing.T) {
 	friendBool(t, friendCall(t, s, b, 4, gidArgs(a)), false)
 	friendBool(t, friendCall(t, s, a, 4, gidArgs(b)), true)
 	invite()
-	reject := func(block bool) []byte { return encode(func(w *quazal.Writer) { w.U32(a); w.Bool(block) }) }
+	reject := func(block bool) []byte { return encode(func(w *ddl.Writer) { w.U32(a); w.Bool(block) }) }
 	friendBool(t, friendCall(t, s, b, 3, reject(false)), true)
 	invite()
 	friendBool(t, friendCall(t, s, b, 3, reject(true)), true)
@@ -133,18 +136,18 @@ func TestFriendMalformedUnauthorizedAndFailedMutationDoNotChangeState(t *testing
 	for _, name := range []string{"Missing", players[0].Name} {
 		friendBool(t, friendCall(t, s, pid, 1, noticeArgs(name)), false)
 	}
-	for _, request := range []quazal.Request{{Protocol: 103, Method: 1, Args: []byte{0}}, {Protocol: 103, Method: 2, Args: []byte{1}}, {Protocol: 103, Method: 3, Args: append(gidArgs(players[1].PID), 2)}, {Protocol: 103, Method: 4, Args: append(gidArgs(players[1].PID), 0)}, {Protocol: 103, Method: 5, Args: append(noticeArgs(""), 0)}} {
+	for _, request := range []rmc.Request{{Protocol: 103, Method: 1, Args: []byte{0}}, {Protocol: 103, Method: 2, Args: []byte{1}}, {Protocol: 103, Method: 3, Args: append(gidArgs(players[1].PID), 2)}, {Protocol: 103, Method: 4, Args: append(gidArgs(players[1].PID), 0)}, {Protocol: 103, Method: 5, Args: append(noticeArgs(""), 0)}} {
 		if _, err := s.friends.handle(pid, request); err == nil {
 			t.Fatal("accepted malformed friend request", request.Method)
 		}
 	}
 	for _, actor := range []uint32{quazal.GuestPID, 999999} {
-		if _, err := s.handle(prudp.Peer{}, actor, quazal.Request{Protocol: 103, Method: 1, Args: noticeArgs("Second")}); err == nil {
+		if _, err := s.handle(prudp.Peer{}, actor, rmc.Request{Protocol: 103, Method: 1, Args: noticeArgs("Second")}); err == nil {
 			t.Fatal("unknown account sent friend request")
 		}
 	}
 	s.friends.path = filepath.Join(filepath.Dir(path), "missing", "friends.json")
-	if _, err := s.friends.handle(pid, quazal.Request{Protocol: 103, Method: 1, Args: noticeArgs("Second")}); err == nil || len(s.friends.state.Edges) != 0 {
+	if _, err := s.friends.handle(pid, rmc.Request{Protocol: 103, Method: 1, Args: noticeArgs("Second")}); err == nil || len(s.friends.state.Edges) != 0 {
 		t.Fatal("failed persistence awarded an invitation")
 	}
 	s.friends.path = path
@@ -155,7 +158,7 @@ func TestFriendMalformedUnauthorizedAndFailedMutationDoNotChangeState(t *testing
 	}
 	before, _ := os.ReadFile(path)
 	s.friends.path = filepath.Join(filepath.Dir(path), "missing", "friends.json")
-	if _, err := s.friends.handle(players[1].PID, quazal.Request{Protocol: 103, Method: 2, Args: gidArgs(pid)}); err == nil || s.friends.state.Edges[0].Accepted {
+	if _, err := s.friends.handle(players[1].PID, rmc.Request{Protocol: 103, Method: 2, Args: gidArgs(pid)}); err == nil || s.friends.state.Edges[0].Accepted {
 		t.Fatal("failed acceptance changed live state")
 	}
 	after, _ := os.ReadFile(path)

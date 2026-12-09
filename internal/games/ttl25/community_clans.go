@@ -4,7 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 const maxClanMembers = 64 // replacement policy; retail server limit not recovered
@@ -47,7 +48,7 @@ func (c *community) appendClanInvitation(b []byte, inv clanInvitation) []byte {
 	b = rankingString(b, c.accountName(inv.To))
 	return append(b, boolReply(inv.Read)...)
 }
-func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
+func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
 	r := rankingReader{b: request.Args}
 	s := &c.state
 	clan, inClan := c.clanOf(s, pid)
@@ -55,7 +56,7 @@ func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
 	switch request.Method {
 	case 17:
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		b := c.appendClan(status(0), clan, 0)
 		if !inClan {
@@ -64,7 +65,7 @@ func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
 		return c.appendMember(b, pid, pid, clan), nil
 	case 19:
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		ids := sortedPIDs(clan.Members)
 		b := rankingU32(status(0), uint32(len(ids)))
@@ -75,7 +76,7 @@ func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
 	case 20:
 		target := r.u32()
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		other, ok := c.clanOf(s, target)
 		if !ok {
@@ -85,7 +86,7 @@ func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
 	case 21:
 		id := r.u32()
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		other, ok := s.Clans[id]
 		code := uint32(0)
@@ -95,7 +96,7 @@ func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
 		return c.appendClan(status(code), other, 0), nil
 	case 22:
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		incoming, outgoing := []clanInvitation{}, []clanInvitation{}
 		for _, inv := range s.ClanInvites {
@@ -127,7 +128,7 @@ func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
 		return b, nil
 	case 35:
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		b := rankingU32(status(0), uint32(len(clan.Notices)))
 		for _, notice := range clan.Notices {
@@ -138,7 +139,7 @@ func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
 	case 37:
 		count := r.u32()
 		if !r.done() || count > 100 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		clans := c.rankedClans()
 		if count < uint32(len(clans)) {
@@ -170,10 +171,10 @@ func (c *community) clans(pid uint32, request quazal.Request) ([]byte, error) {
 	case 34:
 		first = r.strLimit(1024)
 	default:
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	return c.transaction(func(s *communityState) ([]byte, error) {
 		clan, inClan := c.clanOf(s, pid)

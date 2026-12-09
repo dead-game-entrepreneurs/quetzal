@@ -9,6 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // RankingSpec identifies title-owned bootstrap metadata. Empty column lists are
@@ -21,12 +24,12 @@ type RankingStore struct {
 	mu     sync.Mutex
 	path   string
 	spec   RankingSpec
-	record *AnyData
+	record *ddl.AnyData
 }
 
 type rankingDisk struct {
-	Version int     `json:"version"`
-	Record  AnyData `json:"record"`
+	Version int         `json:"version"`
+	Record  ddl.AnyData `json:"record"`
 }
 
 func OpenRanking(path string, spec RankingSpec) (*RankingStore, error) {
@@ -62,33 +65,33 @@ func OpenRanking(path string, spec RankingSpec) (*RankingStore, error) {
 	return s, nil
 }
 
-func ValidateRanking(data AnyData, creating bool, spec RankingSpec) error {
+func ValidateRanking(data ddl.AnyData, creating bool, spec RankingSpec) error {
 	if data.Type != "Ranking" || len(data.Payload) > 1024 {
-		return ErrRMC
+		return ddl.ErrMalformed
 	}
-	r := reader{data: data.Payload}
-	n := r.u32()
-	id, owner, host := r.u32(), r.u32(), r.u32()
-	limits := r.u32() // min/max participants are two packed u16 values.
-	policy, argument, flags, state := r.u32(), r.u32(), r.u32(), r.u32()
-	description, name := r.str(255), r.str(255)
-	children := r.u32()
-	if !r.done() || uint64(n) != uint64(len(data.Payload)-4) || host != 0 || limits != 0 || policy != 2 || argument != 0x20 || flags != 1 || state != 0 || description != spec.Description || name != spec.Name || children != 0 {
-		return ErrRMC
+	r := ddl.NewReader(data.Payload)
+	n := r.U32()
+	id, owner, host := r.U32(), r.U32(), r.U32()
+	limits := r.U32() // min/max participants are two packed u16 values.
+	policy, argument, flags, state := r.U32(), r.U32(), r.U32(), r.U32()
+	description, name := r.String(255), r.String(255)
+	children := r.U32()
+	if !r.Done() || uint64(n) != uint64(len(data.Payload)-4) || host != 0 || limits != 0 || policy != 2 || argument != 0x20 || flags != 1 || state != 0 || description != spec.Description || name != spec.Name || children != 0 {
+		return ddl.ErrMalformed
 	}
 	if creating && (id != 0 || owner != 0) || !creating && (id != 1 || owner < 1000) {
-		return ErrRMC
+		return ddl.ErrMalformed
 	}
 	return nil
 }
 
-func (s *RankingStore) Handle(pid uint32, request Request) ([]byte, error) {
+func (s *RankingStore) Handle(pid uint32, request rmc.Request) ([]byte, error) {
 	if request.Protocol == 21 && request.Method == 24 {
-		r := reader{data: request.Args}
-		r.u32() // result offset
-		count := r.u32()
-		if !r.done() || count > 100 {
-			return nil, ErrRMC
+		r := ddl.NewReader(request.Args)
+		r.U32() // result offset
+		count := r.U32()
+		if !r.Done() || count > 100 {
+			return nil, ddl.ErrMalformed
 		}
 		// FindInvitations: no gathering invitations have been created.
 		return binary.LittleEndian.AppendUint32(nil, 0), nil
@@ -98,30 +101,30 @@ func (s *RankingStore) Handle(pid uint32, request Request) ([]byte, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r := reader{data: request.Args}
+	r := ddl.NewReader(request.Args)
 	if request.Method == 18 {
-		description := r.str(255)
-		offset, count := r.u32(), r.u32()
-		if !r.done() || count > 100 {
-			return nil, ErrRMC
+		description := r.String(255)
+		offset, count := r.U32(), r.U32()
+		if !r.Done() || count > 100 {
+			return nil, ddl.ErrMalformed
 		}
-		// Reply is a count followed by AnyData records; no qResult prefix.
+		// Reply is a count followed by ddl.AnyData records; no qResult prefix.
 		if description != s.spec.Description || offset != 0 || count == 0 || s.record == nil {
 			return binary.LittleEndian.AppendUint32(nil, 0), nil
 		}
-		var w Writer
+		var w ddl.Writer
 		w.U32(1)
 		w.Any(*s.record)
 		return w.Bytes()
 	}
-	data := AnyData{Type: r.str(255)}
-	n := r.u32()
+	data := ddl.AnyData{Type: r.String(255)}
+	n := r.U32()
 	if n > 1024 {
-		return nil, ErrRMC
+		return nil, ddl.ErrMalformed
 	}
-	data.Payload = bytes.Clone(r.take(int(n)))
-	if !r.done() || ValidateRanking(data, true, s.spec) != nil || pid < 1000 {
-		return nil, ErrRMC
+	data.Payload = bytes.Clone(r.Raw(int(n)))
+	if !r.Done() || ValidateRanking(data, true, s.spec) != nil || pid < 1000 {
+		return nil, ddl.ErrMalformed
 	}
 	// Two clients can both observe an empty lookup. Keep one shared record.
 	if s.record == nil {
@@ -136,7 +139,7 @@ func (s *RankingStore) Handle(pid uint32, request Request) ([]byte, error) {
 	return binary.LittleEndian.AppendUint32(nil, 1), nil
 }
 
-func (s *RankingStore) save(data AnyData) error {
+func (s *RankingStore) save(data ddl.AnyData) error {
 	b, err := json.MarshalIndent(rankingDisk{Version: 1, Record: data}, "", "  ")
 	if err != nil {
 		return err

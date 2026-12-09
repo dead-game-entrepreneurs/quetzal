@@ -10,6 +10,9 @@ import (
 	"sync"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 // Native 0x229a98 preserves these values; 0x1f7ed0 and the Friends UI use
@@ -114,11 +117,11 @@ func friendPair(a, b uint32) [2]uint32 {
 	return [2]uint32{a, b}
 }
 
-func (s *friendStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
+func (s *friendStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 	if _, ok := s.accounts.LookupPID(pid); pid < 1000 || !ok || request.Protocol != 103 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
-	r := quazal.NewReader(request.Args)
+	r := ddl.NewReader(request.Args)
 	var target uint32
 	var block bool
 	if request.Method == 5 {
@@ -134,10 +137,10 @@ func (s *friendStore) handle(pid uint32, request quazal.Request) ([]byte, error)
 			block = r.Bool()
 		}
 	} else {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if !r.Done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -229,7 +232,7 @@ func (s *friendStore) query(pid uint32) ([]byte, error) {
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(uint32(len(ids)))
 	for _, id := range ids {
 		account, _ := s.accounts.LookupPID(id)

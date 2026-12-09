@@ -8,20 +8,21 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func invitationAction(tag, inviter string) []byte {
-	return encode(func(w *quazal.Writer) { w.String(tag); w.String(inviter) })
+	return encode(func(w *ddl.Writer) { w.String(tag); w.String(inviter) })
 }
 
 func invitationPreference(accept bool) []byte {
-	return encode(func(w *quazal.Writer) { w.Bool(accept) })
+	return encode(func(w *ddl.Writer) { w.Bool(accept) })
 }
 
 func assertClanAlerts(t *testing.T, s *startup, pid uint32, invite, notices bool) {
 	t.Helper()
-	r := quazal.NewReader(clanCall(t, s, pid, 16, nil))
+	r := ddl.NewReader(clanCall(t, s, pid, 16, nil))
 	if r.U32() != 0 || r.Bool() != invite || r.Bool() != notices || r.Bool() {
 		t.Fatal("wrong clan alert flags")
 	}
@@ -50,7 +51,7 @@ func TestClanInvitationNativeQueryAcceptanceAndPersistence(t *testing.T) {
 	if err != nil || !bytes.Equal(want, clanCall(t, s, member.PID, 4, nil)) {
 		t.Fatal("invitation query differs from native invitation/member codecs")
 	}
-	r := quazal.NewReader(clanCall(t, s, founder.PID, 4, nil))
+	r := ddl.NewReader(clanCall(t, s, founder.PID, 4, nil))
 	if r.U32() != 0 || r.U32() != 0 || r.U32() != 1 {
 		t.Fatal("missing outgoing invitation")
 	}
@@ -79,7 +80,7 @@ func TestClanInvitationNativeQueryAcceptanceAndPersistence(t *testing.T) {
 	if s.clans.abbreviation(member.PID) != "TAG" || len(s.clans.invitations) != 0 {
 		t.Fatal("accepted membership did not persist")
 	}
-	r = quazal.NewReader(clanCall(t, s, member.PID, 2, nil))
+	r = ddl.NewReader(clanCall(t, s, member.PID, 2, nil))
 	if r.U32() != 0 || r.String(3) != "TAG" || r.String(20) != "Synthetic Clan" || r.U32() != 0xffffffff || r.U32() != 0 {
 		t.Fatal("joined member cannot load clan")
 	}
@@ -163,22 +164,22 @@ func TestClanInvitationFailedWritesAndMalformedRequests(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, pid, 3, clanCreateArgs("TAG", "Synthetic Clan")), 0)
 	for method, args := range map[uint32][]byte{4: nil, 5: noticeArgs(players[1].Name), 6: noticeArgs(players[1].Name), 7: invitationAction("TAG", players[0].Name), 8: invitationAction("TAG", players[0].Name), 9: invitationAction("TAG", players[0].Name), 10: invitationPreference(true)} {
 		for n := range len(args) {
-			if _, err := s.clans.handle(pid, quazal.Request{Protocol: 102, Method: method, Args: args[:n]}); err == nil {
+			if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: method, Args: args[:n]}); err == nil {
 				t.Fatalf("accepted truncated invitation method %d length %d", method, n)
 			}
 		}
-		if _, err := s.clans.handle(pid, quazal.Request{Protocol: 102, Method: method, Args: append(bytes.Clone(args), 0)}); err == nil {
+		if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: method, Args: append(bytes.Clone(args), 0)}); err == nil {
 			t.Fatalf("accepted trailing invitation args method %d", method)
 		}
 	}
 	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
-	if _, err := s.clans.handle(pid, quazal.Request{Protocol: 102, Method: 5, Args: noticeArgs(players[1].Name)}); err == nil || len(s.clans.invitations) != 0 {
+	if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: 5, Args: noticeArgs(players[1].Name)}); err == nil || len(s.clans.invitations) != 0 {
 		t.Fatal("failed invitation commit changed memory")
 	}
 	s.clans.path = path
 	clanWantStatus(t, clanCall(t, s, pid, 5, noticeArgs(players[1].Name)), 0)
 	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
-	if _, err := s.clans.handle(target, quazal.Request{Protocol: 102, Method: 7, Args: invitationAction("TAG", players[0].Name)}); err == nil || s.clans.memberClan(target) >= 0 || len(s.clans.invitations) != 1 {
+	if _, err := s.clans.handle(target, rmc.Request{Protocol: 102, Method: 7, Args: invitationAction("TAG", players[0].Name)}); err == nil || s.clans.memberClan(target) >= 0 || len(s.clans.invitations) != 1 {
 		t.Fatal("failed acceptance awarded membership or consumed offer")
 	}
 	loaded, err := openClans(path, s.accounts)

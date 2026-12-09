@@ -7,7 +7,9 @@ import (
 	"sort"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 func floatBytes(v []float32) []byte {
@@ -28,7 +30,7 @@ func finiteValues(v []float32) bool {
 func (r *rankingReader) floats(limit uint32) []float32 {
 	n := r.u32()
 	if n > limit {
-		r.err = quazal.ErrRMC
+		r.err = ddl.ErrMalformed
 		return nil
 	}
 	v := make([]float32, n)
@@ -36,7 +38,7 @@ func (r *rankingReader) floats(limit uint32) []float32 {
 		v[i] = math.Float32frombits(r.u32())
 	}
 	if !finiteValues(v) {
-		r.err = quazal.ErrRMC
+		r.err = ddl.ErrMalformed
 	}
 	return v
 }
@@ -98,18 +100,18 @@ func (c *community) appendStats(b []byte, pid uint32) []byte {
 	b = rankingU32(b, uint32(len(v)))
 	return append(b, floatBytes(v)...)
 }
-func (c *community) statistics(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (c *community) statistics(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	r := rankingReader{b: request.Args}
 	if request.Method == 8 {
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		return c.alerts(pid), nil
 	}
 	if request.Method == 9 {
 		values := r.floats(87)
 		if !r.done() || len(values) != 0 && len(values) != 87 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		key, ok := c.sessions.reportKeyFor(peer, pid)
 		if !ok {
@@ -162,7 +164,7 @@ func (c *community) statistics(peer prudp.Peer, pid uint32, request quazal.Reque
 	case 4:
 		target := r.u32()
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		position := uint32(0)
 		if _, exists := c.state.Stats[target]; exists {
@@ -172,7 +174,7 @@ func (c *community) statistics(peer prudp.Peer, pid uint32, request quazal.Reque
 	case 5:
 		count := r.u32()
 		if !r.done() || count > 100 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		ids = c.rankedPlayers()
 		if count < uint32(len(ids)) {
@@ -181,7 +183,7 @@ func (c *community) statistics(peer prudp.Peer, pid uint32, request quazal.Reque
 	case 6:
 		n := r.u32()
 		if n > 256 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		seen := map[uint32]bool{}
 		for range n {
@@ -192,12 +194,12 @@ func (c *community) statistics(peer prudp.Peer, pid uint32, request quazal.Reque
 			}
 		}
 		if !r.done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 	case 7:
 		pivot, count := r.u32(), r.u32()
 		if !r.done() || count > 100 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		ids = c.rankedPlayers()
 		start := 0
@@ -239,7 +241,7 @@ func recordStats(s *communityState, pid uint32, key string, offset int, values [
 		stats.Values = make([]float32, 102)
 	}
 	if offset < 0 || offset+len(values) > 102 || !finiteValues(values) {
-		return quazal.ErrRMC
+		return ddl.ErrMalformed
 	}
 	// Validate the complete sum before publishing any of it, including when
 	// this helper is used outside a persistence transaction.
@@ -260,7 +262,7 @@ func (c *community) gatheringReport(peer prudp.Peer, pid uint32, args []byte) ([
 	r := rankingReader{b: args}
 	gid, n := r.u32(), r.u32()
 	if n > 32 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	type report struct {
 		pid    uint32
@@ -272,13 +274,13 @@ func (c *community) gatheringReport(peer prudp.Peer, pid uint32, args []byte) ([
 		target, kind := r.u32(), r.u32()
 		values := r.floats(15)
 		if target < 1000 || kind != 1 || len(values) != 15 || seen[target] {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		seen[target] = true
 		reports = append(reports, report{target, values})
 	}
 	if !r.done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	key, members, host, ok := c.sessions.reportAuthority(peer, pid, gid)
 	result := func(accepted bool, reason string, mismatches int) ([]byte, error) {
@@ -347,7 +349,7 @@ func (c *community) gatheringReport(peer prudp.Peer, pid uint32, args []byte) ([
 
 func (c *community) accountInfo(pid uint32, args []byte) ([]byte, error) {
 	if len(args) != 0 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	account, ok := c.accounts.LookupPID(pid)
 	if !ok {

@@ -8,7 +8,8 @@ import (
 	"strconv"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 var silentSessionLog = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -44,7 +45,7 @@ func (s *sessionRegistry) logger() *slog.Logger {
 	return silentSessionLog
 }
 
-func (s *sessionRegistry) searchLogger(peer prudp.Peer, pid uint32, request quazal.Request, query string, offset, limit uint32) *slog.Logger {
+func (s *sessionRegistry) searchLogger(peer prudp.Peer, pid uint32, request rmc.Request, query string, offset, limit uint32) *slog.Logger {
 	return s.logger().With("pid", pid, "peer", peer.ID, "local_port", peer.LocalPort,
 		"protocol", request.Protocol, "method", request.Method, "call_id", request.CallID,
 		"query_hash", diagnosticHash(query), "query_bytes", len(query), "offset", offset, "limit", limit)

@@ -5,6 +5,9 @@ import (
 	"encoding/binary"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 var rankingSpec = quazal.RankingSpec{Description: "Nonladder", Name: "NonladderRanking"}
@@ -15,10 +18,10 @@ func openRanking(path string) (*rankingStore, error) {
 	store, err := quazal.OpenRanking(path, rankingSpec)
 	return &rankingStore{store}, err
 }
-func (s *rankingStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
+func (s *rankingStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 	return s.RankingStore.Handle(pid, request)
 }
-func validateRanking(data quazal.AnyData, creating bool) error {
+func validateRanking(data ddl.AnyData, creating bool) error {
 	return quazal.ValidateRanking(data, creating, rankingSpec)
 }
 
@@ -30,7 +33,7 @@ type rankingReader struct {
 
 func (r *rankingReader) take(n int) []byte {
 	if r.err != nil || n < 0 || n > len(r.b) {
-		r.err = quazal.ErrRMC
+		r.err = ddl.ErrMalformed
 		return nil
 	}
 	b := r.b[:n]
@@ -57,7 +60,7 @@ func (r *rankingReader) strLimit(max int) string {
 		return ""
 	}
 	if n > max+1 {
-		r.err = quazal.ErrRMC
+		r.err = ddl.ErrMalformed
 		return ""
 	}
 	b = r.take(n)
@@ -65,7 +68,7 @@ func (r *rankingReader) strLimit(max int) string {
 		return ""
 	}
 	if b[n-1] != 0 || bytes.IndexByte(b[:n-1], 0) >= 0 {
-		r.err = quazal.ErrRMC
+		r.err = ddl.ErrMalformed
 		return ""
 	}
 	return string(b[:n-1])
@@ -77,7 +80,7 @@ func rankingString(b []byte, s string) []byte {
 	b = append(b, s...)
 	return append(b, 0)
 }
-func rankingAny(b []byte, data quazal.AnyData) []byte {
+func rankingAny(b []byte, data ddl.AnyData) []byte {
 	b = rankingString(b, data.Type)
 	b = rankingU32(b, uint32(len(data.Payload)))
 	return append(b, data.Payload...)

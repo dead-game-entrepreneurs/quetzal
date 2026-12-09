@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 func sessionArgs(name string, private byte) []byte {
@@ -20,7 +21,7 @@ func sessionArgs(name string, private byte) []byte {
 		body = rankingU32(body, v)
 	}
 	body = append(body, 0, 0, private, 0, 0, 0, 0, 1, 0)
-	return rankingAny(nil, quazal.AnyData{Type: "TTLSession", Payload: append(rankingU32(nil, uint32(len(body))), body...)})
+	return rankingAny(nil, ddl.AnyData{Type: "TTLSession", Payload: append(rankingU32(nil, uint32(len(body))), body...)})
 }
 func sessionSearch(query string, offset, count uint32) []byte {
 	b := rankingString(nil, query)

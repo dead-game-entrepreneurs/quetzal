@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 // These are title-native names from the personal-map builder at 0x10e5e0.
@@ -47,22 +47,22 @@ func finiteCounter(value, max float32) bool {
 }
 
 func parsePersonal(args []byte) (map[string]float32, error) {
-	r := quazal.NewReader(args)
+	r := ddl.NewReader(args)
 	count := r.U32()
 	if count > uint32(len(personalFields)) {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	values := map[string]float32{}
 	for range count {
 		name := r.String(64)
 		value := math.Float32frombits(r.U32())
 		if _, duplicate := values[name]; duplicate {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		values[name] = value
 	}
 	if !r.Done() || !validPersonal(values) {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	return values, nil
 }
@@ -108,17 +108,17 @@ func validSummary(rows []summaryRow, pid uint32, participants []uint32) bool {
 }
 
 func parseSummary(args []byte) (uint32, []summaryRow, error) {
-	r := quazal.NewReader(args)
+	r := ddl.NewReader(args)
 	gid, count := r.U32(), r.U32()
 	if count == 0 || count > 32 {
-		return 0, nil, quazal.ErrRMC
+		return 0, nil, ddl.ErrMalformed
 	}
 	rows := make([]summaryRow, 0, count)
 	for range count {
 		row := summaryRow{PID: r.U32(), Category: r.U32()}
 		n := r.U32()
 		if n > 5 {
-			return 0, nil, quazal.ErrRMC
+			return 0, nil, ddl.ErrMalformed
 		}
 		row.Values = make([]float32, n)
 		for i := range row.Values {
@@ -127,7 +127,7 @@ func parseSummary(args []byte) (uint32, []summaryRow, error) {
 		rows = append(rows, row)
 	}
 	if !r.Done() {
-		return 0, nil, quazal.ErrRMC
+		return 0, nil, ddl.ErrMalformed
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].PID < rows[j].PID })
 	return gid, rows, nil

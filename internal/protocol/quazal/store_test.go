@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 )
 
 func TestStorePrivateAtomicAndValidation(t *testing.T) {
@@ -16,7 +16,7 @@ func TestStorePrivateAtomicAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := quazalcrypto.Key{1, 2, 3}
+	key := kerberos.Key{1, 2, 3}
 	for _, name := range []string{"guest", "Guest", "ab", "bad name", "bad\x00name", "sixteenlettersxxx"} {
 		if _, err := store.Create(name, key); !errors.Is(err, ErrAccountName) {
 			t.Fatalf("name %q: %v", name, err)
@@ -58,7 +58,7 @@ func TestStoreFailedWriteDoesNotPublishAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Chmod(dir, 0700)
-	if _, err := store.Create("Driver", quazalcrypto.Key{}); err == nil {
+	if _, err := store.Create("Driver", kerberos.Key{}); err == nil {
 		t.Fatal("unexpected persistent write success")
 	}
 	if _, ok := store.Lookup("Driver"); ok {
@@ -96,7 +96,7 @@ func TestContactAndPIDLookupPreserveProfileIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := store.CreateWithContact("ContactUser", quazalcrypto.Key{1}, "test@example.test")
+	a, err := store.CreateWithContact("ContactUser", kerberos.Key{1}, "test@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestInnerSpaceNamePolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := quazalcrypto.Key{1, 2, 3}
+	key := kerberos.Key{1, 2, 3}
 	for _, name := range []string{" Card", "Card ", "   ", "a\tb", "ab", "guest", "sixteen letters!"} {
 		if _, err := store.Create(name, key); !errors.Is(err, ErrAccountName) {
 			t.Fatalf("name %q: %v", name, err)

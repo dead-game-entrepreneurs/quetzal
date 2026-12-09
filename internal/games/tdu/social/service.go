@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 )
 
 var (
@@ -58,7 +60,7 @@ func New(accounts Accounts, source Source) (*Service, error) {
 }
 
 // Handle must be called behind the shared registered, ticket-proven GameRPC gate.
-func (s *Service) Handle(pid uint32, q quazal.Request) ([]byte, error) {
+func (s *Service) Handle(pid uint32, q rmc.Request) ([]byte, error) {
 	if q.Protocol != 20 || q.Method != 10 {
 		return nil, ErrUnsupported
 	}
