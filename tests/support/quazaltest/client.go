@@ -148,6 +148,17 @@ func Dial(t testing.TB, addr netip.AddrPort, tr Transport, security []byte) (*Cl
 // requests that arrive first are answered and kept in ServerCalls.
 func (c *Client) Call(protocol byte, method uint32, args []byte) rmc.Response {
 	c.t.Helper()
+	reply, ok := c.TryCall(protocol, method, args)
+	if !ok {
+		c.t.Fatalf("no reply to %d/%d", protocol, method)
+	}
+	return reply
+}
+
+// TryCall is Call that reports a missing reply (a closed connection, say)
+// instead of failing the test.
+func (c *Client) TryCall(protocol byte, method uint32, args []byte) (rmc.Response, bool) {
+	c.t.Helper()
 	c.call++
 	wire, err := rmc.EncodeRequest(rmc.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
 	if err != nil {
@@ -195,10 +206,9 @@ func (c *Client) Call(protocol byte, method uint32, args []byte) rmc.Response {
 		if reply.Protocol != protocol || reply.CallID != c.call || reply.Success && reply.Method != method {
 			c.t.Fatalf("mismatched reply %+v to %d/%d", reply, protocol, method)
 		}
-		return reply
+		return reply, true
 	}
-	c.t.Fatalf("no reply to %d/%d", protocol, method)
-	return rmc.Response{}
+	return rmc.Response{}, false
 }
 
 func (c *Client) answer(wire []byte) {

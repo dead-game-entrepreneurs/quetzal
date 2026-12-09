@@ -20,7 +20,9 @@ import (
 // run that stops part way can simply run again.
 const backupDir = "pre-global-accounts"
 
-// mergeReport lists every account a migration moved, for operators.
+// mergeReport, in each merged title's directory, lists every account that
+// title's migration moved, for operators. One file per title is rewritten
+// whole and never read back, so no retry depends on it.
 const mergeReport = "account-merge.json"
 
 type mergedAccount struct {
@@ -78,7 +80,7 @@ func openAccounts(root string, log *slog.Logger) (*accounts.Store, error) {
 		if err != nil {
 			return nil, fmt.Errorf("tenant %s state: %w", t.key, err)
 		}
-		merged, err := mergeTitle(shared, t.key, t.suffix, dir, filepath.Join(root, mergeReport), t.remap)
+		merged, err := mergeTitle(shared, t.key, t.suffix, dir, t.remap)
 		_ = lock.Close()
 		if err != nil {
 			return nil, fmt.Errorf("tenant %s account merge (state left untouched in %s): %w", t.key, filepath.Join(dir, backupDir), err)
@@ -101,9 +103,9 @@ func openAccounts(root string, log *slog.Logger) (*accounts.Store, error) {
 
 // mergeTitle merges one title's accounts and re-keys its saved data. It
 // reads only the backup, writes the shared store, the title's live data
-// files and its entries in the report, and removes the live accounts.json
+// files and its report, and removes the live accounts.json
 // last, which marks it done.
-func mergeTitle(shared *accounts.Store, title, suffix, dir, report string, remap func(dir, backup string, old *accounts.Store, m accounts.Remap) error) ([]mergedAccount, error) {
+func mergeTitle(shared *accounts.Store, title, suffix, dir string, remap func(dir, backup string, old *accounts.Store, m accounts.Remap) error) ([]mergedAccount, error) {
 	backup := filepath.Join(dir, backupDir)
 	if err := ensureBackup(dir, backup); err != nil {
 		return nil, err
@@ -132,7 +134,7 @@ func mergeTitle(shared *accounts.Store, title, suffix, dir, report string, remap
 			return nil, err
 		}
 	}
-	if err := writeReport(report, title, merged); err != nil {
+	if err := writeReport(filepath.Join(dir, mergeReport), merged); err != nil {
 		return nil, err
 	}
 	if err := os.Remove(filepath.Join(dir, "accounts.json")); err != nil {
@@ -189,20 +191,10 @@ func copyPrivate(src, dst string) error {
 	return err
 }
 
-// writeReport replaces the title's entries in the report with merged, so a
-// retry after an interrupted merge neither loses nor repeats them.
-func writeReport(path, title string, merged []mergedAccount) error {
-	var report []mergedAccount
-	if _, err := jsonfile.Load(path, 64<<20, &report); err != nil {
-		return fmt.Errorf("%s: %w", mergeReport, err)
-	}
-	kept := report[:0]
-	for _, entry := range report {
-		if entry.Title != title {
-			kept = append(kept, entry)
-		}
-	}
-	data, err := json.MarshalIndent(append(kept, merged...), "", "  ")
+// writeReport writes the title's report, replacing one an interrupted run
+// left, so a retry neither loses nor repeats entries.
+func writeReport(path string, merged []mergedAccount) error {
+	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {
 		return err
 	}

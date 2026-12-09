@@ -138,7 +138,16 @@ func (s *Service) DrainOutbound() []prudp.OutboundMessage {
 			s.outbound = append(s.outbound, prudp.OutboundMessage{Peer: call.Peer, Payload: wire})
 		}
 	}
-	out := s.outbound
+	// Credentials can be revoked after a message was queued: send only to
+	// peers still registered with current credentials. Retire messages
+	// always go, since they close the connection.
+	var out []prudp.OutboundMessage
+	for _, message := range s.outbound {
+		other := s.peers[peerKey(message.Peer)]
+		if message.Retire || other != nil && other.proof && other.registered && !other.guest && s.currentCredentials(other) {
+			out = append(out, message)
+		}
+	}
 	s.outbound = nil
 	return out
 }

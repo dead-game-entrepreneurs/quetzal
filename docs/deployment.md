@@ -43,16 +43,21 @@ existing `data/state/` once, while the old release is stopped:
    (see [Merging title accounts](services/accounts.md#merging-title-accounts)),
    then copies the accounts, every title's documents and keys into the
    database in one transaction. It refuses a database that already holds
-   state. The log line `state imported into PostgreSQL` gives the counts, and
-   `account-merge.json` lists every merged player; those marked
-   `"other_password": true` must now sign in to that title with the password
-   they use in 25 to Life (or the earliest title they played).
-   If it stops with `account merge`, the title's live files may already be
-   partly re-keyed (Snowblind, for example, writes its ranking before its
-   clans), and the shared accounts may hold some of its players. The
-   originals are in `tenants/<key>/pre-global-accounts/`, and every retry
-   reads only those and reaches the same accounts and PIDs. Fix the reported
-   data in that backup copy, not in the live file, and run the import again.
+   state. The log line `state imported into PostgreSQL` gives the counts.
+   Each merged title's `tenants/<key>/account-merge.json` lists every moved
+   player; those marked `"other_password": true` must now sign in to that
+   title with the password they use in 25 to Life (or the earliest title
+   they played).
+   If it stops with `account merge`, read the error:
+   - Before `tenants/<key>/pre-global-accounts/` exists (for example, the
+     disk filled while copying it), nothing was changed: the originals are
+     still the live files. Fix the cause, such as freeing disk space, and run
+     the import again.
+   - Once it exists, the title's live files may already be partly re-keyed
+     (Snowblind, for example, writes its ranking before its clans), and the
+     shared accounts may hold some of its players. Every retry reads only
+     the backup and reaches the same accounts and PIDs. Fix the reported data
+     in that backup copy, not in the live file, and run the import again.
 4. Start Quetzal: `docker compose up -d`.
 
 Principal keys move with the state, so issued tickets and client sessions

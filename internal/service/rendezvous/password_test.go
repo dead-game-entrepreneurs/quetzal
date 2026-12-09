@@ -109,8 +109,21 @@ func TestPasswordChangePersistsAndRevokesTicketsAndCachedProofs(t *testing.T) {
 	if disconnects != 2 {
 		t.Fatalf("revoked %d registrations", disconnects)
 	}
-	if rpc(t, f.secure, securePeer(3), 25, 17, 11, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
-		t.Fatal("revoked session served cached success")
+	// The other session is closed, down to its transport connection; the
+	// changing one stays connected only to receive the reply.
+	if f.secure.peers[peerKey(securePeer(3))] != nil {
+		t.Fatal("revoked session kept its connection")
+	}
+	retired := false
+	for _, message := range f.secure.DrainOutbound() {
+		if message.Retire && message.Peer == securePeer(3) {
+			retired = true
+		} else if message.Peer == securePeer(2) && message.Retire {
+			t.Fatal("changing session's transport retired before its reply")
+		}
+	}
+	if !retired {
+		t.Fatal("revoked session's transport not retired")
 	}
 	if rpc(t, f.secure, securePeer(2), 25, 17, 14, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
 		t.Fatal("changing session retained proof")
@@ -249,9 +262,9 @@ func TestPasswordChangeRetiresRegistrationsInOtherTitles(t *testing.T) {
 	if !rpc(t, f.secure, securePeer(2), 25, 4, 11, arguments(func(w *ddl.Writer) { w.String(hex.EncodeToString(next[:])) })).Success {
 		t.Fatal("password change failed")
 	}
-	if got := other.DrainOutbound(); len(got) != 0 {
-		t.Fatalf("revoked peer was sent %d messages", len(got))
-	}
+	// Whether or not the other title has retired the account yet, it sends
+	// the revoked peer no call; it only closes the connection.
+	drained := other.DrainOutbound()
 	select {
 	case got := <-disconnected:
 		if got != pid {
@@ -259,5 +272,32 @@ func TestPasswordChangeRetiresRegistrationsInOtherTitles(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("other title kept the registration")
+	}
+	// The transport drops the connection, with any packets it is resending.
+	drained = append(drained, other.DrainOutbound()...)
+	if len(drained) != 1 || !drained[0].Retire || drained[0].Peer != securePeer(5) {
+		t.Fatalf("outbound after the change %+v", drained)
+	}
+}
+
+// A message queued before credentials were revoked is not delivered.
+func TestDrainSkipsQueuedMessagesForRevokedPeers(t *testing.T) {
+	f := newFixture(t)
+	initial := kerberos.InitialKey([]byte("old synthetic password"))
+	account, err := f.store.Create("commando", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, ticket := startAuth(t, f, authPeer(1), account.Name, kerberos.ExtendInitial(initial, account.PID))
+	startSecure(t, f, securePeer(2), pid, ticket, 1)
+	registerPeer(t, f, securePeer(2))
+	f.secure.mu.Lock()
+	f.secure.outbound = append(f.secure.outbound, prudp.OutboundMessage{Peer: securePeer(2), Payload: []byte{1}})
+	f.secure.mu.Unlock()
+	f.secure.options.Tickets.mu.Lock()
+	f.secure.options.Tickets.revokeLocked(pid)
+	f.secure.options.Tickets.mu.Unlock()
+	if got := f.secure.DrainOutbound(); len(got) != 0 {
+		t.Fatalf("delivered %+v to a revoked peer", got)
 	}
 }
