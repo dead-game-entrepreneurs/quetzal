@@ -95,26 +95,29 @@ executed against a database. Unknown methods fail explicitly.
 
 ## Persistence
 
-**Accounts are shared.** One account store, `QUETZAL_STATE_DIR/accounts.json`
-(`data/state/` by default), serves every title: a player has one name, one
-password and one PID in all of them. It is the file 25 to Life used before
-accounts became global, so 25 to Life's PIDs did not change. Each title keeps
-its own profile records inside the account (`data.<title>`: the Eidos records
-for 25 to Life and Snowblind, the Spark records for Rainbow Six Vegas) and
-applies its own name rule at login and signup. The store itself accepts the
-union of the rules, so WCC names with inner spaces exist but other titles
-refuse them. See [accounts](services/accounts.md).
+PostgreSQL (`internal/storage/postgres`) is the production store, as in
+Tubisoft. It holds:
 
-Everything else stays per title. 25 to Life keeps its other files directly
-under the state root; every other title uses `QUETZAL_STATE_DIR/tenants/<key>/`,
-even when it is the only enabled game. Each location has its own
-`principal.key` and lock; the state root's lock also guards the shared
-account store whether or not 25 to Life is enabled. TDU additionally persists
-`p2p.key` for its peer-wrapper resource and `title-data.json` for reported
-statistics and challenge files. WCC's gatherings are in memory only. Rainbow
-Six Vegas keeps friendships and career statistics in `friends.json` and
-`stats.json`; Snowblind keeps clans, friends, BO3Stats metadata and stat
-receipts.
+- **the shared accounts**: one name, password and PID per player in every
+  title (`accounts`, `account_records` with each title's profile records,
+  `account_sequence`). Each title applies its own name rule at login and
+  signup; the store accepts their union, so WCC names with inner spaces exist
+  but other titles refuse them. See [accounts](services/accounts.md);
+- **each title's state documents** (`tenant_documents`): 25 to Life's
+  community and ranking, Snowblind's clans, friends, stats and ranking,
+  Rainbow Six Vegas friends and stats, TDU's title data. Documents keep the
+  exact bytes each title validates, so the retail-tested game logic is
+  unchanged; a title can move to its own tables later;
+- **each title's keys** (`tenant_keys`): its service principal key and TDU's
+  peer key.
+
+Titles reach their storage through `storage.Tenant` (named documents, keys
+and an exclusive lock). `storage.Dir` keeps the same state in a directory of
+private files: 25 to Life at the state root, other titles under
+`tenants/<key>/`. It serves tests, `QUETZAL_STATE_DIR` development runs and
+the one-time import. In PostgreSQL mode, advisory locks replace the
+directory locks. Stores keep their state in memory and commit each change
+(a document replace or an account row) before publishing it.
 
 Titles that had their own `accounts.json` before accounts became global merge
 into the shared store once at startup (see
@@ -127,10 +130,8 @@ preferences, statistics and report receipts. `ranking.json` stores the shared
 Nonladder ranking definition. The random `principal.key` persists across
 restarts. Private files use mode 0600 and the state directory uses mode 0700.
 
-Mutations write a temporary file, sync and atomically rename it before returning
-success. Each tenant state lock prevents concurrent writers to that store. Back
-up the entire state directory while the server is stopped. No runtime data belongs in
-Git. See [deployment](deployment.md).
+Back up the database with `pg_dump`. No runtime data belongs in Git. See
+[deployment](deployment.md).
 
 ## 25 to Life social and statistics services
 

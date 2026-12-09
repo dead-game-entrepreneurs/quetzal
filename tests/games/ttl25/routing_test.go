@@ -6,6 +6,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/ttl25"
 	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // TestRouting pins which service answers each RMC protocol/method for an
@@ -15,7 +17,7 @@ func TestRouting(t *testing.T) {
 	dir := t.TempDir()
 	quazaltest.Accounts(t, dir, "alpha", "bravo")
 	transport := quazaltest.Transport{Seed: 0xff, Payload: "plain"}
-	def, err := ttl25.Definition(logs.Logger(), quazaltest.Loopback, dir, quazaltest.Key(), nil)
+	def, err := ttl25.DefinitionOn(logs.Logger(), quazaltest.Loopback, storage.Dir(dir), quazaltest.Key(), nil, make([]int, len(ttl25.Ports)))
 	if err != nil {
 		t.Fatal(err)
 	}

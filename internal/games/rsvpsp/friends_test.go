@@ -14,6 +14,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // friendEvent checks a 14/1 friend notification.
@@ -146,7 +148,7 @@ func TestFriendsCrossRequestsAndStoredState(t *testing.T) {
 		}
 		return 0, false
 	}
-	s, err := openSocial(path, g, lookup)
+	s, err := openSocial(storage.File(path), g, lookup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,14 +180,14 @@ func TestFriendsCrossRequestsAndStoredState(t *testing.T) {
 	if _, ok, _ := s.friends(1000, rmc.Request{Protocol: FriendsProtocol, Method: 5, Args: cat(u32(1001), u32(0))}); ok {
 		t.Fatal("blacklist answered")
 	}
-	reopened, err := openSocial(path, g, lookup)
+	reopened, err := openSocial(storage.File(path), g, lookup)
 	if err != nil || !reopened.state.Friends[pair(1000, 1001)] || len(reopened.state.Requests) != 0 {
 		t.Fatalf("reopened %+v %v", reopened, err)
 	}
 	if err := os.WriteFile(path, []byte(`{"friends":{"1001:1000":true},"requests":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := openSocial(path, g, lookup); err == nil {
+	if _, err := openSocial(storage.File(path), g, lookup); err == nil {
 		t.Fatal("unordered friendship key accepted")
 	}
 }

@@ -29,7 +29,7 @@ func TestRoundStatisticsAccumulateAcrossRoundsAndReload(t *testing.T) {
 			}
 		}
 	}
-	loaded, err := openCommunity(c.path, f.store, newSessions())
+	loaded, err := openCommunity(c.doc, f.store, newSessions())
 	if err != nil {
 		t.Fatal(err)
 	}

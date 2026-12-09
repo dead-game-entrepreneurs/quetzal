@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
-	"path/filepath"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
@@ -22,6 +21,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 const (
@@ -38,13 +39,16 @@ const (
 )
 
 // Definition returns the retail-port tenant.
-// A nil store opens stateDir/accounts.json.
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
-	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key, shared)
+// st holds the title's documents; a nil shared store opens the title's own
+// accounts (standalone use and tests).
+func Definition(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, AuthPort, SecurePort, st, key, shared)
 }
 
-func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
-	store, err := title.Accounts(shared, stateDir, accounts.NamePolicy{})
+// DefinitionOn is Definition on other auth and secure ports (0 binds an
+// ephemeral port, as tests do).
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, st storage.Tenant, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+	store, err := title.Accounts(shared, st, accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}
@@ -54,14 +58,14 @@ func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint
 		}
 		return ""
 	})
-	friends, err := openSocial(filepath.Join(stateDir, "friends.json"), hosted, func(name string) (uint32, bool) {
+	friends, err := openSocial(st.Doc("friends"), hosted, func(name string) (uint32, bool) {
 		account, ok := store.Lookup(name)
 		return account.PID, ok
 	})
 	if err != nil {
 		return game.Definition{}, err
 	}
-	stats, err := openCareers(filepath.Join(stateDir, "stats.json"), hosted, friends.friendsOf)
+	stats, err := openCareers(st.Doc("stats"), hosted, friends.friendsOf)
 	if err != nil {
 		return game.Definition{}, err
 	}

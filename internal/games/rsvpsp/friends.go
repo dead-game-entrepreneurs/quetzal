@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"sync"
@@ -16,7 +14,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
-	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // FriendsProtocol is the older ten-method Friends protocol (client class
@@ -52,22 +51,22 @@ type friendState struct {
 // players are in and notifications come from the hosted-games registry.
 type social struct {
 	mu     sync.Mutex
-	path   string
+	doc    storage.Doc
 	state  friendState
 	games  *games
 	lookup func(name string) (uint32, bool)
 	rating func(pid uint32) float32 // for the friends list; nil means 0
 }
 
-func openSocial(path string, g *games, lookup func(string) (uint32, bool)) (*social, error) {
-	s := &social{path: path, games: g, lookup: lookup,
+func openSocial(doc storage.Doc, g *games, lookup func(string) (uint32, bool)) (*social, error) {
+	s := &social{doc: doc, games: g, lookup: lookup,
 		state: friendState{Friends: map[string]bool{}, Requests: map[string]bool{}}}
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
-	}
+	b, found, err := doc.Read(maxFriendsStorage)
 	if err != nil {
 		return nil, err
+	}
+	if !found {
+		return s, nil
 	}
 	if err := json.Unmarshal(b, &s.state); err != nil {
 		return nil, fmt.Errorf("rsvpsp: friends state: %w", err)
@@ -326,19 +325,19 @@ func equalState(a, b friendState) bool {
 
 // persist writes friends.json atomically.
 func (s *social) persist(state friendState) error {
-	return writeJSON(s.path, state, maxFriendsStorage)
+	return writeJSON(s.doc, state, maxFriendsStorage)
 }
 
 // writeJSON replaces path with v as JSON through a synced temporary file.
-func writeJSON(path string, v any, limit int) error {
+func writeJSON(doc storage.Doc, v any, limit int) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
 	if len(b) > limit {
-		return fmt.Errorf("rsvpsp: %s capacity exceeded", filepath.Base(path))
+		return errors.New("rsvpsp: state capacity exceeded")
 	}
-	return jsonfile.Replace(path, append(b, '\n'))
+	return doc.Replace(append(b, '\n'))
 }
 
 // Helpers on the games registry used by social.

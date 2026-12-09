@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"sync"
 
-	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 const (
@@ -33,7 +33,7 @@ type statsDisk struct {
 }
 type statsStore struct {
 	mu    sync.Mutex
-	path  string
+	doc   storage.Doc
 	state statsDisk
 }
 
@@ -45,17 +45,17 @@ type playerStats struct {
 }
 type mapStats struct{ Reports, Wins, Draws uint64 }
 
-func openStats(path string, validPID func(uint32) bool) (*statsStore, error) {
-	if path == "" || validPID == nil {
+func openStats(doc storage.Doc, validPID func(uint32) bool) (*statsStore, error) {
+	if doc == nil || validPID == nil {
 		return nil, errors.New("Snowblind stats path and account validator are required")
 	}
-	s := &statsStore{path: path, state: statsDisk{Version: 1, Rounds: map[string]statRound{}}}
+	s := &statsStore{doc: doc, state: statsDisk{Version: 1, Rounds: map[string]statRound{}}}
 	disk := s.state // absent fields keep their defaults, as before
-	found, err := jsonfile.Load(path, maxStatsStateBytes, &disk)
+	found, err := storage.Load(doc, maxStatsStateBytes, &disk)
 	switch {
-	case errors.Is(err, jsonfile.ErrUnsafe):
+	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid Snowblind stats file")
-	case errors.Is(err, jsonfile.ErrTrailing):
+	case errors.Is(err, storage.ErrTrailing):
 		return nil, errors.New("invalid Snowblind stats state")
 	case err != nil:
 		return nil, err
@@ -196,7 +196,7 @@ func (s *statsStore) commit(key string, round statRound) error {
 		next.Rounds[k] = v
 	}
 	next.Rounds[key] = round
-	if err := saveState(s.path, next, maxStatsStateBytes); err != nil {
+	if err := saveState(s.doc, next, maxStatsStateBytes); err != nil {
 		return err
 	}
 	s.state = next

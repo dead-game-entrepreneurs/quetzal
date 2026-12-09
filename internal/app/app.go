@@ -27,8 +27,11 @@ type Config struct {
 	CaptureDir string
 	PublicIP   netip.Addr
 	StateDir   string
-	LogLevel   slog.Level
-	Games      []string
+	// DatabaseURL selects PostgreSQL storage (QUETZAL_DATABASE_URL). Empty
+	// keeps state in StateDir, which needs QUETZAL_STORAGE=files.
+	DatabaseURL string
+	LogLevel    slog.Level
+	Games       []string
 }
 
 func LoadConfig() (Config, error) {
@@ -79,6 +82,10 @@ func LoadConfig() (Config, error) {
 			seen[key] = true
 			c.Games = append(c.Games, key)
 		}
+	}
+	c.DatabaseURL = os.Getenv("QUETZAL_DATABASE_URL")
+	if c.DatabaseURL == "" && os.Getenv("QUETZAL_STORAGE") != "files" {
+		return c, errors.New("QUETZAL_DATABASE_URL is required (QUETZAL_STORAGE=files keeps state in QUETZAL_STATE_DIR for development)")
 	}
 	return c, nil
 }

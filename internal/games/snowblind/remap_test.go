@@ -14,6 +14,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/ranking"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func remapStore(t *testing.T, dir string, names ...string) *accounts.Store {
@@ -58,14 +60,14 @@ func TestRemapRekeysClansFriendsAndRanking(t *testing.T) {
 
 	clans := clanDisk{Version: 1, Clans: []clanRecord{{Abbreviation: "ABC", Name: "Alpha", FounderPID: 1000, Members: []uint32{1001}, Officers: []uint32{1001},
 		Unread: []uint32{1001}, Notices: []clanNotice{{Author: "Founder", Body: "hello"}}}}, Invitations: []clanInvitation{{Clan: "ABC", From: 1000, To: 1002}}}
-	if err := saveState(filepath.Join(backup, "clans.json"), clans, maxClanStateBytes); err != nil {
+	if err := saveState(storage.File(filepath.Join(backup, "clans.json")), clans, maxClanStateBytes); err != nil {
 		t.Fatal(err)
 	}
 	friends := friendDisk{Version: 1, Edges: []friendEdge{{From: 1000, To: 1002, Accepted: true}}, Blocks: []friendBlock{{From: 1001, To: 1000}}}
-	if err := saveState(filepath.Join(backup, "friends.json"), friends, maxFriendStateBytes); err != nil {
+	if err := saveState(storage.File(filepath.Join(backup, "friends.json")), friends, maxFriendStateBytes); err != nil {
 		t.Fatal(err)
 	}
-	rankings, err := ranking.Open(filepath.Join(backup, "ranking.json"), rankingSpec)
+	rankings, err := ranking.Open(storage.File(filepath.Join(backup, "ranking.json")), rankingSpec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +78,7 @@ func TestRemapRekeysClansFriendsAndRanking(t *testing.T) {
 	if err := Remap(live, backup, old, m); err != nil {
 		t.Fatal(err)
 	}
-	gotClans, err := openClans(filepath.Join(live, "clans.json"), shared)
+	gotClans, err := openClans(storage.File(filepath.Join(live, "clans.json")), shared)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +87,7 @@ func TestRemapRekeysClansFriendsAndRanking(t *testing.T) {
 	if !reflect.DeepEqual(gotClans.records, []clanRecord{wantClan}) || !reflect.DeepEqual(gotClans.invitations, []clanInvitation{{Clan: "ABC", From: 1001, To: 1003}}) {
 		t.Fatalf("clans %+v %+v", gotClans.records, gotClans.invitations)
 	}
-	gotFriends, err := openFriends(filepath.Join(live, "friends.json"), shared)
+	gotFriends, err := openFriends(storage.File(filepath.Join(live, "friends.json")), shared)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +102,7 @@ func TestRemapRekeysClansFriendsAndRanking(t *testing.T) {
 	if err := json.Unmarshal(b, &disk); err != nil || binary.LittleEndian.Uint32(disk.Record.Payload[8:]) != 1001 {
 		t.Fatalf("ranking creator not re-keyed: %s %v", b, err)
 	}
-	if _, err := ranking.Open(filepath.Join(live, "ranking.json"), rankingSpec); err != nil {
+	if _, err := ranking.Open(storage.File(filepath.Join(live, "ranking.json")), rankingSpec); err != nil {
 		t.Fatal(err)
 	}
 	// The backup is never modified.
@@ -117,16 +119,16 @@ func TestRemapRekeysStatRounds(t *testing.T) {
 	key := "00112233445566778899aabbccddeeff"
 	rows := []summaryRow{{PID: 1000, Category: 1, Values: []float32{3, 1, 2, 1, 0}}, {PID: 1001, Category: 1, Values: []float32{1, 3, 0, 0, 0}}}
 	stats := statsDisk{Version: 1, Rounds: map[string]statRound{key: {Gathering: 9, Participants: []uint32{1000, 1001}, Reports: map[uint32]statReceipt{1000: {Summary: rows}}}}}
-	if err := saveState(filepath.Join(backup, "stats.json"), stats, maxStatsStateBytes); err != nil {
+	if err := saveState(storage.File(filepath.Join(backup, "stats.json")), stats, maxStatsStateBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := openStats(filepath.Join(backup, "stats.json"), func(pid uint32) bool { _, ok := old.LookupPID(pid); return ok }); err != nil {
+	if _, err := openStats(storage.File(filepath.Join(backup, "stats.json")), func(pid uint32) bool { _, ok := old.LookupPID(pid); return ok }); err != nil {
 		t.Skipf("fixture is not a valid stored round: %v", err)
 	}
 	if err := Remap(live, backup, old, m); err != nil {
 		t.Fatal(err)
 	}
-	got, err := openStats(filepath.Join(live, "stats.json"), func(pid uint32) bool { _, ok := shared.LookupPID(pid); return ok })
+	got, err := openStats(storage.File(filepath.Join(live, "stats.json")), func(pid uint32) bool { _, ok := shared.LookupPID(pid); return ok })
 	if err != nil {
 		t.Fatal(err)
 	}

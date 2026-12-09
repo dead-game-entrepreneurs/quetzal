@@ -3,13 +3,10 @@ package titledata
 import (
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 
-	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 const (
@@ -36,43 +33,28 @@ type diskState struct {
 }
 type Store struct {
 	mu   sync.Mutex
-	path string
+	doc  storage.Doc
 	data diskState
 }
 
 func eventKey(pid uint32, id uint64) string { return fmt.Sprintf("%d:%d", pid, id) }
-func Open(path string) (*Store, error) {
-	if path == "" {
-		return nil, errors.New("title data path required")
+func Open(doc storage.Doc) (*Store, error) {
+	if doc == nil {
+		return nil, errors.New("title data document required")
 	}
-	s := &Store{path: path, data: diskState{Version: diskVersion, NextFile: 1, Games: map[uint32]GameStats{}, Events: map[string]EventStats{}, Files: map[uint32]File{}}}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-			return nil, err
-		}
+	s := &Store{doc: doc, data: diskState{Version: diskVersion, NextFile: 1, Games: map[uint32]GameStats{}, Events: map[string]EventStats{}, Files: map[uint32]File{}}}
+	b, found, err := doc.Read(maxStateBytes)
+	if errors.Is(err, storage.ErrUnsafe) {
+		return nil, errors.New("title data must be a bounded private regular file")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !found {
 		if err = s.persist(s.data); err != nil {
 			return nil, err
 		}
 		return s, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxStateBytes {
-		return nil, errors.New("title data must be a bounded private regular file")
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, maxStateBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(b) > maxStateBytes {
-		return nil, errors.New("title data capacity reached")
 	}
 	s.data, err = decodeState(b)
 	if err != nil {
@@ -112,7 +94,7 @@ func (s *Store) persist(d diskState) error {
 	if len(b)+1 > maxStateBytes {
 		return errors.New("title data capacity reached")
 	}
-	return jsonfile.Replace(s.path, append(b, '\n'))
+	return s.doc.Replace(append(b, '\n'))
 }
 
 // Transactions commit the private file before replacing the live snapshot.

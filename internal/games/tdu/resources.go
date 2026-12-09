@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/ednet"
-	"github.com/dead-game-entrepreneurs/quetzal/internal/state"
 )
 
 func nativeResources(c Config) (map[string][]byte, error) {
@@ -74,7 +73,7 @@ func nativeResources(c Config) (map[string][]byte, error) {
 		resources[source.name] = data
 	}
 	if c.ResourcePort != 0 {
-		key, err := state.LoadKey(c.StateDir, "p2p.key")
+		key, err := c.Tenant().Key("p2p")
 		if err != nil {
 			return nil, fmt.Errorf("p2p key: %w", err)
 		}

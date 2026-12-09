@@ -17,8 +17,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
-	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
@@ -60,7 +60,7 @@ type communityState struct {
 }
 type community struct {
 	mu       sync.Mutex
-	path     string
+	doc      storage.Doc
 	state    communityState
 	accounts *accounts.Store
 	sessions *sessionRegistry
@@ -72,14 +72,14 @@ type community struct {
 func initialCommunity() communityState {
 	return communityState{Version: 1, NextClan: 1, Friends: map[string]bool{}, Invites: map[string]bool{}, Blocks: map[string]bool{}, Clans: map[uint32]clanRecord{}, ClanInvites: map[string]clanInvitation{}, ClanBlocks: map[string]bool{}, AcceptInvites: map[uint32]bool{}, Kicked: map[uint32]bool{}, Stats: map[uint32]playerStatistics{}, Reports: map[string]string{}, Competitors: map[uint32]bool{}}
 }
-func openCommunity(path string, accounts *accounts.Store, sessions *sessionRegistry) (*community, error) {
-	c := &community{path: path, accounts: accounts, sessions: sessions, now: time.Now, state: initialCommunity(), online: make(map[sessionOwner]string)}
+func openCommunity(doc storage.Doc, accounts *accounts.Store, sessions *sessionRegistry) (*community, error) {
+	c := &community{doc: doc, accounts: accounts, sessions: sessions, now: time.Now, state: initialCommunity(), online: make(map[sessionOwner]string)}
 	var loaded communityState
-	found, err := jsonfile.Load(path, 16<<20, &loaded)
+	found, err := storage.Load(doc, 16<<20, &loaded)
 	switch {
-	case errors.Is(err, jsonfile.ErrUnsafe):
+	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid community state file")
-	case errors.Is(err, jsonfile.ErrTrailing):
+	case errors.Is(err, storage.ErrTrailing):
 		return nil, errors.New("invalid community state")
 	case err != nil:
 		return nil, err
@@ -143,7 +143,7 @@ func (c *community) persist(s communityState) error {
 	if len(b) > 16<<20 {
 		return errors.New("community state capacity exceeded")
 	}
-	return jsonfile.Replace(c.path, append(b, '\n'))
+	return c.doc.Replace(append(b, '\n'))
 }
 func (c *community) transaction(fn func(*communityState) ([]byte, error)) ([]byte, error) {
 	b, err := json.Marshal(c.state)

@@ -1,18 +1,17 @@
 package titledata
 
 import (
-	"errors"
 	"fmt"
-	"os"
 
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 // Remap re-keys a pre-global title-data file (src) to the shared account
 // PIDs and names and writes it to dst. A missing src writes nothing.
-func Remap(src, dst string, m accounts.Remap) error {
-	if _, err := os.Lstat(src); errors.Is(err, os.ErrNotExist) {
-		return nil
+func Remap(src, dst storage.Doc, m accounts.Remap) error {
+	if _, found, err := src.Read(maxStateBytes); err != nil || !found {
+		return err
 	}
 	old, err := Open(src)
 	if err != nil {
@@ -49,5 +48,5 @@ func Remap(src, dst string, m accounts.Remap) error {
 		file.Stats.Creator = m.Name(file.Stats.Creator)
 		next.Files[id] = file
 	}
-	return (&Store{path: dst}).persist(next)
+	return (&Store{doc: dst}).persist(next)
 }

@@ -18,6 +18,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 const (
@@ -33,17 +35,19 @@ const (
 )
 
 // Definition returns the retail-port tenant.
-// A nil store opens stateDir/accounts.json.
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
-	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key, shared)
+// A nil shared store opens the title's own accounts (standalone use, tests).
+func Definition(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, AuthPort, SecurePort, st, key, shared)
 }
 
-func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+// DefinitionOn is Definition on other auth and secure ports (0 binds an
+// ephemeral port, as tests do).
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, st storage.Tenant, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
 	names := accounts.NamePolicy{InnerSpaces: true}
 	// The title's name entry allows spaces between characters ("Spaces are
 	// not allowed at the beginning or at the end of the player name. However,
 	// spaces are allowed inbetween characters." in DATA/SHELL.WAD).
-	store, err := title.Accounts(shared, stateDir, names)
+	store, err := title.Accounts(shared, st, names)
 	if err != nil {
 		return game.Definition{}, err
 	}

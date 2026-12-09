@@ -7,6 +7,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/ttl25"
 	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // The ttl1-3.quazal.net alternates are full auth endpoints that hand out the
@@ -14,7 +16,7 @@ import (
 func TestAlternateAuthEndpointsShareTickets(t *testing.T) {
 	dir := t.TempDir()
 	quazaltest.Accounts(t, dir, "alpha")
-	def, err := ttl25.Definition(quazaltest.Discard(), quazaltest.Loopback, dir, quazaltest.Key(), nil)
+	def, err := ttl25.DefinitionOn(quazaltest.Discard(), quazaltest.Loopback, storage.Dir(dir), quazaltest.Key(), nil, make([]int, len(ttl25.Ports)))
 	if err != nil {
 		t.Fatal(err)
 	}

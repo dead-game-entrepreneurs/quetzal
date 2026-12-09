@@ -1,6 +1,8 @@
 package accounts
 
-import "fmt"
+import (
+	"fmt"
+)
 
 // Remap maps a title's pre-global PIDs and names to the shared accounts they
 // were merged into. Titles use it to re-key their saved data once.

@@ -8,6 +8,8 @@ import (
 	"strconv"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // Remap re-keys Rainbow Six Vegas's pre-global state files in backup to the
@@ -15,7 +17,7 @@ import (
 // and career statistics.
 func Remap(dir, backup string, _ *accounts.Store, m accounts.Remap) error {
 	if src := filepath.Join(backup, "friends.json"); present(src) {
-		s, err := openSocial(src, nil, nil)
+		s, err := openSocial(storage.File(src), nil, nil)
 		if err != nil {
 			return err
 		}
@@ -38,12 +40,12 @@ func Remap(dir, backup string, _ *accounts.Store, m accounts.Remap) error {
 				set.to[set.key(a, b)] = value
 			}
 		}
-		if err := writeJSON(filepath.Join(dir, "friends.json"), next, maxFriendsStorage); err != nil {
+		if err := writeJSON(storage.File(filepath.Join(dir, "friends.json")), next, maxFriendsStorage); err != nil {
 			return err
 		}
 	}
 	if src := filepath.Join(backup, "stats.json"); present(src) {
-		c, err := openCareers(src, nil, nil)
+		c, err := openCareers(storage.File(src), nil, nil)
 		if err != nil {
 			return err
 		}
@@ -55,7 +57,7 @@ func Remap(dir, backup string, _ *accounts.Store, m accounts.Remap) error {
 			}
 			stored[strconv.FormatUint(uint64(shared), 10)] = value
 		}
-		if err := writeJSON(filepath.Join(dir, "stats.json"), stored, maxStatsBytes); err != nil {
+		if err := writeJSON(storage.File(filepath.Join(dir, "stats.json")), stored, maxStatsBytes); err != nil {
 			return err
 		}
 	}

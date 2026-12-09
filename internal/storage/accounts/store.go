@@ -89,13 +89,22 @@ type diskStore struct {
 // two independent writers are unsupported.
 type Store struct {
 	mu       sync.Mutex
-	path     string
+	backend  Backend
 	nextPID  uint32
 	accounts map[string]Account
 	reserved map[uint32]bool
 	names    NamePolicy
-	// legacy is the title whose records version 1 and 2 files hold.
-	legacy string
+}
+
+// Backend persists a Store: its JSON file (OpenTitleFile) or PostgreSQL
+// (internal/storage/postgres). The Store keeps every account in memory and
+// commits each change to the backend before publishing it.
+type Backend interface {
+	// Load returns every account and the next PID to issue.
+	Load() ([]Account, uint32, error)
+	// Commit persists one created or changed account. all is the complete
+	// next set, for backends that rewrite everything.
+	Commit(all map[string]Account, changed Account, next uint32) error
 }
 
 // LegacyTitle is the title whose records the state root's version 1 and 2
@@ -159,67 +168,29 @@ func OpenTitleFile(path string, names NamePolicy, legacy string) (*Store, error)
 	if path == "" {
 		return nil, errors.New("quazal: account store path is required")
 	}
-	s := &Store{path: path, nextPID: 1000, accounts: make(map[string]Account), reserved: map[uint32]bool{0: true, GuestPID: true}, names: names, legacy: legacy}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-			return nil, err
-		}
-		if err := s.persist(s.accounts, s.nextPID); err != nil {
-			return nil, err
-		}
-		return s, nil
-	}
+	return OpenBackend(&fileBackend{path: path, legacy: legacy}, names)
+}
+
+// OpenBackend loads every account from a backend and checks it.
+func OpenBackend(backend Backend, names NamePolicy) (*Store, error) {
+	s := &Store{backend: backend, nextPID: 1000, accounts: make(map[string]Account), reserved: map[uint32]bool{0: true, GuestPID: true}, names: names}
+	rows, next, err := backend.Load()
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
-		return nil, errors.New("quazal: account file must be regular and private (0600)")
-	}
-	if info.Size() > 16<<20 {
-		return nil, errors.New("quazal: account file exceeds size limit")
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	decoder := json.NewDecoder(io.LimitReader(file, (16<<20)+1))
-	decoder.DisallowUnknownFields()
-	var disk diskStore
-	if err := decoder.Decode(&disk); err != nil {
-		return nil, fmt.Errorf("quazal: load account store: %w", err)
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		return nil, errors.New("quazal: trailing account store data")
-	}
-	if disk.Version < 1 || disk.Version > 3 || disk.NextPID < 1000 {
+	if next < 1000 {
 		return nil, errors.New("quazal: invalid account store version or PID counter")
 	}
 	used := map[uint32]bool{0: true, GuestPID: true}
-	for _, row := range disk.Accounts {
+	for _, row := range rows {
 		name, err := s.Canonical(row.Name)
-		if err != nil || name == GuestName || row.PID < 1000 || used[row.PID] || row.PID >= disk.NextPID {
+		if err != nil || name == GuestName || row.PID < 1000 || used[row.PID] || row.PID >= next {
 			return nil, errors.New("quazal: invalid account identity in store")
 		}
 		if _, exists := s.accounts[name]; exists {
 			return nil, ErrAccountExists
 		}
-		key, err := hex.DecodeString(row.InitialHash)
-		if err != nil || len(key) != 16 {
-			return nil, errors.New("quazal: invalid account hash in store")
-		}
-		var initial kerberos.Key
-		copy(initial[:], key)
-		data := row.Data
-		if row.PublicData != nil || row.PrivateData != nil {
-			if !ValidData(row.PublicData) || !ValidData(row.PrivateData) || disk.Version > 2 {
-				return nil, errors.New("quazal: invalid stored account data")
-			}
-			data = map[string]Records{s.legacy: {Public: *row.PublicData, Private: *row.PrivateData}}
-		}
-		for title, r := range data {
+		for title, r := range row.Data {
 			if title == "" || len(title) > 64 || !ValidData(&r.Public) || !ValidData(&r.Private) {
 				return nil, errors.New("quazal: invalid stored account data")
 			}
@@ -227,14 +198,76 @@ func OpenTitleFile(path string, names NamePolicy, legacy string) (*Store, error)
 		if len(row.Contact) > 255 {
 			return nil, errors.New("quazal: invalid stored contact")
 		}
-		s.accounts[name] = Account{Name: row.Name, PID: row.PID, InitialKey: initial, Contact: row.Contact, Data: cloneRecords(data)}
+		row.Data = cloneRecords(row.Data)
+		s.accounts[name] = row
 		used[row.PID] = true
 	}
-	s.nextPID = disk.NextPID
+	s.nextPID = next
 	return s, nil
 }
 
-func (s *Store) persist(accounts map[string]Account, next uint32) error {
+// fileBackend is the versioned private JSON file. Version 1 and 2 files kept
+// one title's records (legacy); version 3 keeps them per title.
+type fileBackend struct {
+	path, legacy string
+}
+
+func (f *fileBackend) Load() ([]Account, uint32, error) {
+	info, err := os.Lstat(f.path)
+	if errors.Is(err, os.ErrNotExist) {
+		if err := os.MkdirAll(filepath.Dir(f.path), 0700); err != nil {
+			return nil, 0, err
+		}
+		return nil, 1000, f.Commit(nil, Account{}, 1000)
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		return nil, 0, errors.New("quazal: account file must be regular and private (0600)")
+	}
+	if info.Size() > 16<<20 {
+		return nil, 0, errors.New("quazal: account file exceeds size limit")
+	}
+	file, err := os.Open(f.path)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer file.Close()
+	decoder := json.NewDecoder(io.LimitReader(file, (16<<20)+1))
+	decoder.DisallowUnknownFields()
+	var disk diskStore
+	if err := decoder.Decode(&disk); err != nil {
+		return nil, 0, fmt.Errorf("quazal: load account store: %w", err)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return nil, 0, errors.New("quazal: trailing account store data")
+	}
+	if disk.Version < 1 || disk.Version > 3 || disk.NextPID < 1000 {
+		return nil, 0, errors.New("quazal: invalid account store version or PID counter")
+	}
+	rows := make([]Account, 0, len(disk.Accounts))
+	for _, row := range disk.Accounts {
+		key, err := hex.DecodeString(row.InitialHash)
+		if err != nil || len(key) != 16 {
+			return nil, 0, errors.New("quazal: invalid account hash in store")
+		}
+		var initial kerberos.Key
+		copy(initial[:], key)
+		data := row.Data
+		if row.PublicData != nil || row.PrivateData != nil {
+			if !ValidData(row.PublicData) || !ValidData(row.PrivateData) || disk.Version > 2 {
+				return nil, 0, errors.New("quazal: invalid stored account data")
+			}
+			data = map[string]Records{f.legacy: {Public: *row.PublicData, Private: *row.PrivateData}}
+		}
+		rows = append(rows, Account{Name: row.Name, PID: row.PID, InitialKey: initial, Contact: row.Contact, Data: data})
+	}
+	return rows, disk.NextPID, nil
+}
+
+func (f *fileBackend) Commit(accounts map[string]Account, _ Account, next uint32) error {
 	disk := diskStore{Version: 3, NextPID: next, Accounts: make([]diskAccount, 0, len(accounts))}
 	for _, a := range accounts {
 		disk.Accounts = append(disk.Accounts, diskAccount{Name: a.Name, PID: a.PID, InitialHash: hex.EncodeToString(a.InitialKey[:]), Contact: a.Contact, Data: a.Data})
@@ -245,7 +278,7 @@ func (s *Store) persist(accounts map[string]Account, next uint32) error {
 		return err
 	}
 	data = append(data, '\n')
-	return jsonfile.Replace(s.path, data)
+	return jsonfile.Replace(f.path, data)
 }
 
 // ReservePID keeps a server principal's PID from ever being issued to a player.
@@ -298,6 +331,7 @@ func (s *Store) UpdateData(title string, pid uint32, public, private ddl.AnyData
 	defer s.mu.Unlock()
 	updated := make(map[string]Account, len(s.accounts))
 	found := false
+	var changed Account
 	for name, account := range s.accounts {
 		if account.PID == pid {
 			account.Data = cloneRecords(account.Data)
@@ -306,13 +340,14 @@ func (s *Store) UpdateData(title string, pid uint32, public, private ddl.AnyData
 			}
 			account.Data[title] = Records{Public: *cloneData(&public), Private: *cloneData(&private)}
 			found = true
+			changed = account
 		}
 		updated[name] = account
 	}
 	if !found {
 		return errors.New("quazal: account unavailable")
 	}
-	if err := s.persist(updated, s.nextPID); err != nil {
+	if err := s.backend.Commit(updated, changed, s.nextPID); err != nil {
 		return err
 	}
 	s.accounts = updated
@@ -331,17 +366,19 @@ func (s *Store) UpdateContact(pid uint32, contact string) error {
 	defer s.mu.Unlock()
 	updated := make(map[string]Account, len(s.accounts))
 	found := false
+	var changed Account
 	for name, account := range s.accounts {
 		if account.PID == pid {
 			account.Contact = contact
 			found = true
+			changed = account
 		}
 		updated[name] = account
 	}
 	if !found {
 		return errors.New("quazal: account unavailable")
 	}
-	if err := s.persist(updated, s.nextPID); err != nil {
+	if err := s.backend.Commit(updated, changed, s.nextPID); err != nil {
 		return err
 	}
 	s.accounts = updated
@@ -392,7 +429,7 @@ func (s *Store) create(name string, initial kerberos.Key, contact string, data m
 		updated[k] = v
 	}
 	updated[canonical] = a
-	if err := s.persist(updated, pid+1); err != nil {
+	if err := s.backend.Commit(updated, a, pid+1); err != nil {
 		return Account{}, err
 	}
 	s.accounts = updated

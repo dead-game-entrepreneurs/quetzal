@@ -12,7 +12,7 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 
-	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 const (
@@ -52,7 +52,7 @@ type clanDisk struct {
 
 type clanStore struct {
 	mu          sync.Mutex
-	path        string
+	doc         storage.Doc
 	accounts    *accounts.Store
 	records     []clanRecord
 	online      func(uint32) bool
@@ -60,17 +60,17 @@ type clanStore struct {
 	declined    []uint32
 }
 
-func openClans(path string, accounts *accounts.Store) (*clanStore, error) {
-	if accounts == nil || path == "" {
+func openClans(doc storage.Doc, accounts *accounts.Store) (*clanStore, error) {
+	if accounts == nil || doc == nil {
 		return nil, errors.New("Snowblind clan path and account store are required")
 	}
-	s := &clanStore{path: path, accounts: accounts, records: []clanRecord{}}
+	s := &clanStore{doc: doc, accounts: accounts, records: []clanRecord{}}
 	var disk clanDisk
-	found, err := jsonfile.Load(path, maxClanStateBytes, &disk)
+	found, err := storage.Load(doc, maxClanStateBytes, &disk)
 	switch {
-	case errors.Is(err, jsonfile.ErrUnsafe):
+	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid Snowblind clan state file")
-	case errors.Is(err, jsonfile.ErrTrailing):
+	case errors.Is(err, storage.ErrTrailing):
 		return nil, errors.New("invalid Snowblind clan state")
 	case err != nil:
 		return nil, err
@@ -189,7 +189,7 @@ func (s *clanStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 				pending = append(pending, inv)
 			}
 		}
-		if err := saveState(s.path, clanDisk{Version: 1, Clans: next, Invitations: pending, Declined: s.declined}, maxClanStateBytes); err != nil {
+		if err := saveState(s.doc, clanDisk{Version: 1, Clans: next, Invitations: pending, Declined: s.declined}, maxClanStateBytes); err != nil {
 			return nil, err
 		}
 		s.records, s.invitations = next, pending
@@ -289,5 +289,5 @@ func (s *clanStore) abbreviation(pid uint32) string {
 }
 
 func (s *clanStore) save(records []clanRecord) error {
-	return saveState(s.path, clanDisk{Version: 1, Clans: records, Invitations: s.invitations, Declined: s.declined}, maxClanStateBytes)
+	return saveState(s.doc, clanDisk{Version: 1, Clans: records, Invitations: s.invitations, Declined: s.declined}, maxClanStateBytes)
 }

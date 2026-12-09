@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // Save tenant state before publishing it in memory. Social and stat stores
 // share private permissions and the same atomic replacement protocol.
-func saveState(path string, value any, limit int) error {
+func saveState(doc storage.Doc, value any, limit int) error {
 	b, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -17,5 +17,5 @@ func saveState(path string, value any, limit int) error {
 	if len(b) > limit {
 		return errors.New("Snowblind state capacity exceeded")
 	}
-	return jsonfile.Replace(path, append(b, '\n'))
+	return doc.Replace(append(b, '\n'))
 }

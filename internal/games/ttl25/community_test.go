@@ -16,6 +16,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 type communityFixture struct {
@@ -48,7 +50,7 @@ func newCommunityFixture(t *testing.T) *communityFixture {
 	f.pa = prudp.Peer{ID: 1, LocalPort: 30121}
 	f.pb = prudp.Peer{ID: 2, LocalPort: 30121}
 	f.pd = prudp.Peer{ID: 3, LocalPort: 30121}
-	f.c, err = openCommunity(filepath.Join(dir, "community.json"), store, newSessions())
+	f.c, err = openCommunity(storage.File(filepath.Join(dir, "community.json")), store, newSessions())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +116,7 @@ func TestFriendInvitationBlockAcceptDeleteAndRestart(t *testing.T) {
 	if r.U32() != 0 || !bytes.Equal(r.Raw(1), []byte{0}) || !r.Done() {
 		t.Fatal("friend extension layout")
 	}
-	reloaded, err := openCommunity(c.path, f.store, newSessions())
+	reloaded, err := openCommunity(c.doc, f.store, newSessions())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +246,7 @@ func TestStatisticsSnapshotScopesPersistenceAndReplay(t *testing.T) {
 		t.Fatal("nonfinite report accepted")
 	}
 	wantStatus(t, communityCall(t, c, f.pa, f.a.PID, 4, ddl.AppendU32(nil, f.a.PID)), 1)
-	loaded, err := openCommunity(c.path, f.store, newSessions())
+	loaded, err := openCommunity(c.doc, f.store, newSessions())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,24 +258,24 @@ func TestStatisticsSnapshotScopesPersistenceAndReplay(t *testing.T) {
 func TestCommunityFailedWritesAndCorruption(t *testing.T) {
 	f := newCommunityFixture(t)
 	c := f.c
-	if err := os.Chmod(filepath.Dir(c.path), 0500); err != nil {
+	if err := os.Chmod(filepath.Dir(string(c.doc.(storage.FilePath))), 0500); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chmod(filepath.Dir(c.path), 0700)
+	defer os.Chmod(filepath.Dir(string(c.doc.(storage.FilePath))), 0700)
 	if _, err := c.handle(f.pa, f.a.PID, rmc.Request{Protocol: 101, Method: 11, Args: ddl.AppendString(nil, "Bob")}); err == nil {
 		t.Fatal("write succeeded in read-only state directory")
 	}
 	if len(c.state.Invites) != 0 {
 		t.Fatal("failed write published invitation")
 	}
-	if err := os.Chmod(filepath.Dir(c.path), 0700); err != nil {
+	if err := os.Chmod(filepath.Dir(string(c.doc.(storage.FilePath))), 0700); err != nil {
 		t.Fatal(err)
 	}
 	for _, data := range []string{`{}`, `{"version":2}`, `[]`, `{"version":1} {}`} {
-		if err := os.WriteFile(c.path, []byte(data), 0600); err != nil {
+		if err := os.WriteFile(string(c.doc.(storage.FilePath)), []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := openCommunity(c.path, f.store, newSessions()); err == nil {
+		if _, err := openCommunity(c.doc, f.store, newSessions()); err == nil {
 			t.Fatal("loaded invalid community state")
 		}
 	}

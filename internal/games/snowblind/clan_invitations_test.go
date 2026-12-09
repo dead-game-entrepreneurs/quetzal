@@ -10,6 +10,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func invitationAction(tag, inviter string) []byte {
@@ -65,14 +67,14 @@ func TestClanInvitationNativeQueryAcceptanceAndPersistence(t *testing.T) {
 	if s.clans.memberClan(member.PID) >= 0 || len(s.clans.invitations) != 1 {
 		t.Fatal("acknowledging an alert accepted or removed the invitation")
 	}
-	loaded, err := openClans(path, s.accounts)
+	loaded, err := openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.clans = loaded
 	assertClanAlerts(t, s, member.PID, false, false)
 	clanWantStatus(t, clanCall(t, s, member.PID, 7, action), 0)
-	loaded, err = openClans(path, s.accounts)
+	loaded, err = openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +120,7 @@ func TestClanInvitationPreferencesCancelRejectAndCompetingOffers(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, a.PID, 3, clanCreateArgs("ONE", "First Clan")), 0)
 	clanWantStatus(t, clanCall(t, s, b.PID, 3, clanCreateArgs("TWO", "Second Clan")), 0)
 	clanWantStatus(t, clanCall(t, s, target.PID, 10, invitationPreference(false)), 0)
-	loaded, err := openClans(path, s.accounts)
+	loaded, err := openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +142,7 @@ func TestClanInvitationPreferencesCancelRejectAndCompetingOffers(t *testing.T) {
 	if len(s.clans.invitations) != 0 || s.clans.abbreviation(target.PID) != "TWO" {
 		t.Fatal("acceptance left competing offers or joined wrong clan")
 	}
-	if _, err := openClans(path, s.accounts); err != nil {
+	if _, err := openClans(storage.File(path), s.accounts); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -153,7 +155,7 @@ func TestClanCreationClearsIncomingOffers(t *testing.T) {
 	if len(s.clans.invitations) != 0 {
 		t.Fatal("creation left a stale invitation")
 	}
-	if _, err := openClans(path, s.accounts); err != nil {
+	if _, err := openClans(storage.File(path), s.accounts); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -172,17 +174,17 @@ func TestClanInvitationFailedWritesAndMalformedRequests(t *testing.T) {
 			t.Fatalf("accepted trailing invitation args method %d", method)
 		}
 	}
-	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
+	s.clans.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "clans.json"))
 	if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: 5, Args: noticeArgs(players[1].Name)}); err == nil || len(s.clans.invitations) != 0 {
 		t.Fatal("failed invitation commit changed memory")
 	}
-	s.clans.path = path
+	s.clans.doc = storage.File(path)
 	clanWantStatus(t, clanCall(t, s, pid, 5, noticeArgs(players[1].Name)), 0)
-	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
+	s.clans.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "clans.json"))
 	if _, err := s.clans.handle(target, rmc.Request{Protocol: 102, Method: 7, Args: invitationAction("TAG", players[0].Name)}); err == nil || s.clans.memberClan(target) >= 0 || len(s.clans.invitations) != 1 {
 		t.Fatal("failed acceptance awarded membership or consumed offer")
 	}
-	loaded, err := openClans(path, s.accounts)
+	loaded, err := openClans(storage.File(path), s.accounts)
 	if err != nil || loaded.memberClan(target) >= 0 || len(loaded.invitations) != 1 {
 		t.Fatal("failed acceptance changed disk", err)
 	}
@@ -198,10 +200,10 @@ func TestClanInvitationStateRejectsInvalidReferences(t *testing.T) {
 		{Version: 1, Clans: []clanRecord{}, Invitations: []clanInvitation{{Clan: "TAG", From: a, To: b}}},
 		{Version: 1, Clans: []clanRecord{}, Declined: []uint32{999999}},
 	} {
-		if err := saveState(path, disk, maxClanStateBytes); err != nil {
+		if err := saveState(storage.File(path), disk, maxClanStateBytes); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := openClans(path, s.accounts); err == nil {
+		if _, err := openClans(storage.File(path), s.accounts); err == nil {
 			t.Fatal("accepted corrupt invitation or membership state")
 		}
 	}

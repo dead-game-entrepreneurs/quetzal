@@ -8,6 +8,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func TestNoClanReplyMatchesRetailDecoder(t *testing.T) {
@@ -72,7 +74,7 @@ func TestInitialBrowseReturnsNoPlayableSessions(t *testing.T) {
 			}
 		}
 	}
-	s, err := openRanking(filepath.Join(t.TempDir(), "ranking.json"))
+	s, err := openRanking(storage.File(filepath.Join(t.TempDir(), "ranking.json")))
 	if err != nil {
 		t.Fatal(err)
 	}

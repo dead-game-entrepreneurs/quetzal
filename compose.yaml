@@ -1,12 +1,37 @@
 name: quetzal
 
 services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: quetzal
+      POSTGRES_DB: quetzal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${QUETZAL_PG_PORT:-55441}:5432"
+    volumes:
+      - quetzal-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quetzal -d quetzal"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
   quetzal:
     build: .
     image: quetzal:local
     restart: unless-stopped
     # Preserve observed peer addresses for registration and native NAT traversal.
     network_mode: host
+    depends_on:
+      postgres:
+        condition: service_healthy
     user: "${QUETZAL_UID:-1000}:${QUETZAL_GID:-1000}"
     environment:
       QUETZAL_BIND: ${QUETZAL_BIND:-127.0.0.1}
@@ -14,6 +39,9 @@ services:
       QUETZAL_GAMES: ${QUETZAL_GAMES:-25tolife}
       QUETZAL_HTTP_PORT: ${QUETZAL_HTTP_PORT:-8082}
       QUETZAL_STATE_DIR: /data/state
+      # The password travels separately so URL syntax characters in it work.
+      QUETZAL_DATABASE_URL: postgres://quetzal@127.0.0.1:${QUETZAL_PG_PORT:-55441}/quetzal?sslmode=disable
+      PGPASSWORD: ${POSTGRES_PASSWORD}
       QUETZAL_CAPTURE_DIR: ${QUETZAL_CAPTURE_DIR:-}
       QUETZAL_LOG_LEVEL: ${QUETZAL_LOG_LEVEL:-info}
       QUETZAL_TTL_MOTD_FILE: ${QUETZAL_TTL_MOTD_FILE:-}
@@ -65,3 +93,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  quetzal-postgres:

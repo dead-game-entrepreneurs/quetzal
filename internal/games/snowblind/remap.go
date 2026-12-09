@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/ranking"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
@@ -16,7 +17,7 @@ import (
 // declines and notice authors), friends and blocks, and stat round receipts.
 // old is the title's pre-global account store, used to validate the files.
 func Remap(dir, backup string, old *accounts.Store, m accounts.Remap) error {
-	if err := ranking.Remap(filepath.Join(backup, "ranking.json"), filepath.Join(dir, "ranking.json"), rankingSpec, m); err != nil {
+	if err := ranking.Remap(storage.File(filepath.Join(backup, "ranking.json")), storage.File(filepath.Join(dir, "ranking.json")), rankingSpec, m); err != nil {
 		return fmt.Errorf("Snowblind %w", err)
 	}
 	for _, step := range []func(string, string, *accounts.Store, accounts.Remap) error{remapClans, remapFriends, remapStats} {
@@ -37,7 +38,7 @@ func remapClans(dir, backup string, old *accounts.Store, m accounts.Remap) error
 	if !exists(src) {
 		return nil
 	}
-	s, err := openClans(src, old)
+	s, err := openClans(storage.File(src), old)
 	if err != nil {
 		return fmt.Errorf("Snowblind clans: %w", err)
 	}
@@ -73,7 +74,7 @@ func remapClans(dir, backup string, old *accounts.Store, m accounts.Remap) error
 	if err := m.List(declined); err != nil {
 		return fmt.Errorf("Snowblind clan declines: %w", err)
 	}
-	return saveState(filepath.Join(dir, "clans.json"), clanDisk{Version: 1, Clans: records, Invitations: invitations, Declined: declined}, maxClanStateBytes)
+	return saveState(storage.File(filepath.Join(dir, "clans.json")), clanDisk{Version: 1, Clans: records, Invitations: invitations, Declined: declined}, maxClanStateBytes)
 }
 
 func remapFriends(dir, backup string, old *accounts.Store, m accounts.Remap) error {
@@ -81,7 +82,7 @@ func remapFriends(dir, backup string, old *accounts.Store, m accounts.Remap) err
 	if !exists(src) {
 		return nil
 	}
-	s, err := openFriends(src, old)
+	s, err := openFriends(storage.File(src), old)
 	if err != nil {
 		return fmt.Errorf("Snowblind friends: %w", err)
 	}
@@ -104,7 +105,7 @@ func remapFriends(dir, backup string, old *accounts.Store, m accounts.Remap) err
 		}
 		next.Blocks[i] = block
 	}
-	return saveState(filepath.Join(dir, "friends.json"), next, maxFriendStateBytes)
+	return saveState(storage.File(filepath.Join(dir, "friends.json")), next, maxFriendStateBytes)
 }
 
 func remapStats(dir, backup string, old *accounts.Store, m accounts.Remap) error {
@@ -112,7 +113,7 @@ func remapStats(dir, backup string, old *accounts.Store, m accounts.Remap) error
 	if !exists(src) {
 		return nil
 	}
-	s, err := openStats(src, func(pid uint32) bool { _, ok := old.LookupPID(pid); return ok })
+	s, err := openStats(storage.File(src), func(pid uint32) bool { _, ok := old.LookupPID(pid); return ok })
 	if err != nil {
 		return fmt.Errorf("Snowblind stats: %w", err)
 	}
@@ -139,5 +140,5 @@ func remapStats(dir, backup string, old *accounts.Store, m accounts.Remap) error
 		round.Reports = reports
 		next.Rounds[key] = round
 	}
-	return saveState(filepath.Join(dir, "stats.json"), next, maxStatsStateBytes)
+	return saveState(storage.File(filepath.Join(dir, "stats.json")), next, maxStatsStateBytes)
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"slices"
 	"sort"
 	"strconv"
@@ -13,6 +12,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // Statistics. Every stat record (0x08ba6b38) carries two float vectors. The
@@ -51,20 +52,20 @@ type career struct {
 // careers keeps every player's statistics in stats.json.
 type careers struct {
 	mu      sync.Mutex
-	path    string
+	doc     storage.Doc
 	players map[uint32]career
 	games   *games
 	friends func(pid uint32) []uint32
 }
 
-func openCareers(path string, g *games, friends func(uint32) []uint32) (*careers, error) {
-	c := &careers{path: path, games: g, friends: friends, players: map[uint32]career{}}
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return c, nil
-	}
+func openCareers(doc storage.Doc, g *games, friends func(uint32) []uint32) (*careers, error) {
+	c := &careers{doc: doc, games: g, friends: friends, players: map[uint32]career{}}
+	b, found, err := doc.Read(maxStatsBytes)
 	if err != nil {
 		return nil, err
+	}
+	if !found {
+		return c, nil
 	}
 	var stored map[string]career
 	if err := json.Unmarshal(b, &stored); err != nil {
@@ -148,7 +149,7 @@ func (c *careers) commit(results []matchResult, seconds uint32) error {
 	for pid, value := range next {
 		stored[strconv.FormatUint(uint64(pid), 10)] = value
 	}
-	if err := writeJSON(c.path, stored, maxStatsBytes); err != nil {
+	if err := writeJSON(c.doc, stored, maxStatsBytes); err != nil {
 		return err
 	}
 	c.players = next

@@ -80,3 +80,10 @@ func (s *Store) Accounts() []Account {
 	sort.Slice(out, func(i, j int) bool { return out[i].PID < out[j].PID })
 	return out
 }
+
+// NextPID is the next PID the store will issue.
+func (s *Store) NextPID() uint32 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.nextPID
+}

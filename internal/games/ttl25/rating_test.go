@@ -89,7 +89,7 @@ func TestRatingUsesFAQWorkedExampleAndSurvivesReplayAndReload(t *testing.T) {
 			t.Fatal("rating changed before all reports arrived")
 		}
 	}
-	loaded, err := openCommunity(f.c.path, f.store, s)
+	loaded, err := openCommunity(f.c.doc, f.store, s)
 	if err != nil {
 		t.Fatal(err)
 	}

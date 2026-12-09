@@ -14,9 +14,18 @@ import (
 )
 
 func TestConfigPrivateDefaultsAndExplicitDiagnostics(t *testing.T) {
-	for _, key := range []string{"QUETZAL_BIND", "QUETZAL_PUBLIC_IP", "QUETZAL_HTTP_PORT", "QUETZAL_CAPTURE_DIR", "QUETZAL_STATE_DIR", "QUETZAL_LOG_LEVEL"} {
+	for _, key := range []string{"QUETZAL_BIND", "QUETZAL_PUBLIC_IP", "QUETZAL_HTTP_PORT", "QUETZAL_CAPTURE_DIR", "QUETZAL_STATE_DIR", "QUETZAL_LOG_LEVEL", "QUETZAL_DATABASE_URL", "QUETZAL_STORAGE"} {
 		t.Setenv(key, "")
 	}
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("started without a database or explicit file storage")
+	}
+	t.Setenv("QUETZAL_DATABASE_URL", "postgres://quetzal@127.0.0.1/quetzal")
+	if c, err := LoadConfig(); err != nil || c.DatabaseURL == "" {
+		t.Fatalf("database URL: %+v %v", c, err)
+	}
+	t.Setenv("QUETZAL_DATABASE_URL", "")
+	t.Setenv("QUETZAL_STORAGE", "files")
 	c, err := LoadConfig()
 	if err != nil || c.CaptureDir != "" || c.StateDir != "data/state" || c.LogLevel != slog.LevelInfo {
 		t.Fatalf("private defaults: %+v, %v", c, err)
