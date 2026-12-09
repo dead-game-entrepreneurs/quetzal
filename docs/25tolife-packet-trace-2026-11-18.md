@@ -78,7 +78,7 @@ without an ACK. Both carried direct endpoints, not relay endpoints.
 | 20:19:04.193 | 20:18:22.953 | 41.24 seconds | New handshake at 20:20:57.488. |
 | 20:40:25.013 | 20:38:57.280 | 87.73 seconds | No later received packet in the snapshot. |
 
-[`requestProbes`](../internal/protocol/quazal/nat.go) and the title's
+[`requestProbes`](../internal/service/rendezvous/nat.go) and the title's
 [`probeTargets`](../internal/games/ttl25/connectivity.go) authorize registered
 connections and published room membership. They do not require recent inbound
 activity. The transport's default idle lifetime is 120 seconds, so a silent

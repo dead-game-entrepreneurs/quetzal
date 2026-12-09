@@ -1,6 +1,8 @@
 // Adapted from sibling tdu-server; title differences are documented in docs/games/25tolife/analysis.md.
-// Package kerberos implements the legacy authentication containers used by
-// TDU's Quazal client. These formats are for game compatibility, not new systems.
+// Package kerberos implements the Quazal SDK's Kerberos-style authentication:
+// password key derivation, the RC4+HMAC-MD5 containers, service tickets and
+// the secure CONNECT challenge. Every title uses it. These formats are for game
+// compatibility, not new systems.
 package kerberos
 
 import (

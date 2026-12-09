@@ -12,8 +12,8 @@ criteria; implementation alone does not establish stock-client compatibility.
 | `internal/game`, `internal/app`, tenant locks/state/captures | Reuse | New explicit `commandos` definition and isolated state directory |
 | `internal/protocol/prudp/packet.go` | Framing/checksum match static reader/writer | Access-key seed `0xa6`; verify effective payload codec in startup capture |
 | PRUDP reliability/windowing/fragment handling | Reuse as infrastructure | Retail timing, fragmentation and disconnect testing |
-| `internal/protocol/quazal/rmc.go` | Same protocol/request/method scalar conventions | End-to-end login/RMC framing verification with stock client |
-| `internal/quazalcrypto` | Password iterations and RC4/keyed-container/ticket structure match | Synthetic native checks for auth vectors and title principal policy |
+| `internal/protocol/rmc/rmc.go` | Same protocol/request/method scalar conventions | End-to-end login/RMC framing verification with stock client |
+| `internal/protocol/kerberos` | Password iterations and RC4/keyed-container/ticket structure match | Synthetic native checks for auth vectors and title principal policy |
 | Shared Quazal login/ticket/registration service | Strong reuse candidate | Configurable bootstrap identity/key, name-length handling and signup parameter 0 |
 | Shared account storage | Reuse player persistence and initial-hash storage | Password-change operation, result policy and ticket/session invalidation |
 | TTL gathering lifecycle and authority design | Adapt | New Commandos codec, regex search, initial-page sentinel, count/host policy |

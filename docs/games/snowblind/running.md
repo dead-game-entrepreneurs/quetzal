@@ -166,7 +166,7 @@ state limits and unresolved result semantics.
 
 ## Adaptive relay
 
-Snowblind reuses `internal/protocol/quazal/peerrelay` alongside 25 to Life and
+Snowblind reuses `internal/service/peerrelay` alongside 25 to Life and
 Commandos. Its tenant defaults are independent:
 
 | Setting | Default | Behavior |

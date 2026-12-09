@@ -64,7 +64,7 @@ The shared Quazal implementation fits this build:
 - 25/17 (status String) is called from `0x00291884`.
 - Player names may contain spaces between characters but not at either end
   (name-entry error text in `DATA/SHELL.WAD`). The WCC account store uses
-  `quazal.NamePolicy{InnerSpaces: true}`; other titles keep the original
+  `accounts.NamePolicy{InnerSpaces: true}`; other titles keep the original
   no-space rule. Length stays 3–15, matching the 16-byte name buffer.
   Confirmed in game: an account with a space signed up and logged in.
 

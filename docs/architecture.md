@@ -13,21 +13,35 @@ cryptography and traversal independent from DemonWare.
 
 | Package | Responsibility |
 | --- | --- |
-| `cmd/quetzal` | Process startup and explicit game registration |
+| `cmd/quetzal` | Process startup and the table of registered titles |
 | `internal/app` | Configuration, listeners, state ownership and shutdown |
-| `internal/game` | Tenant definitions, grouped/per-socket service factories, HTTP mounts and lazy UDP reservations |
+| `internal/game` | Tenant definitions, service factories, HTTP mounts and lazy UDP reservations |
+| `internal/title` | Composes a title: transport profiles, the auth/secure endpoint pair, shared operator config |
 | `internal/protocol/prudp` | Framing, checksums, connection cookies, reliability, retries, reassembly and raw/LZO payloads |
-| `internal/protocol/quazal` | RMC, authentication, service tickets, secure registration and account persistence |
-| `internal/protocol/quazal/peerrelay` | Shared native pair relay, endpoint proofs, adaptive activation and lifecycle |
-| `internal/quazalcrypto` | Retail key derivation and authenticated ticket containers |
+| `internal/protocol/rmc` | RMC request/response framing and result codes |
+| `internal/protocol/ddl` | DDL primitives, AnyDataHolder, the Gathering base record and StationURL |
+| `internal/protocol/kerberos` | Password key derivation, ticket containers and secure CONNECT proofs |
+| `internal/service` | The router that dispatches a title's protocols |
+| `internal/service/rendezvous` | Rendez-Vous core: TicketGranting, SecureConnection, AccountManagement, NATTraversal, tickets and server calls |
+| `internal/service/health` | Health and Monitoring pings |
+| `internal/service/ranking` | The persistent bootstrap Ranking gathering |
+| `internal/service/peerrelay` | Shared native pair relay, endpoint proofs, adaptive activation and lifecycle |
+| `internal/storage/accounts` | Account persistence, name policy and account data schemas |
+| `internal/storage/jsonfile` | Atomic private state files |
 | `internal/games/ttl25` | Eidos records, matchmaking, social operations, statistics and native relay policy |
 | `internal/games/tdu` | TDU tenant composition, native transport, sessions/presence, peer admission and title data |
-| `internal/games/wcc` | World Championship Cards gatherings, host migration and health checks |
+| `internal/games/wcc` | World Championship Cards gatherings, host migration and server calls |
 | `internal/games/snowblind` | BO3Match/rounds, friends/clans, receipt-based stats, leaderboards and native relay policy |
 | `internal/games/commandos` | Commandos signup policy, gatherings, regex discovery and peer-introduction admission |
 | `internal/games/rsvpsp` | Rainbow Six Vegas (PSP) accounts, Spark profile records, hosted matches, friends and statistics |
 | `internal/state` | Private keys, state files and exclusive tenant locks |
 | `internal/capture` | Optional bounded packet recording |
+| `tests/` | Black-box tests; `tests/support/quazaltest` is a stock-client harness over UDP |
+
+[Components](components.md) maps every Quazal SDK component to its titles and
+package. [Services](services/README.md) explains how a title is composed: its
+transport, its Rendez-Vous policy and hooks, and a router holding the
+protocols it uses.
 
 Shared packages do not import concrete games. Verified transport, ticket,
 registration and account primitives are reused with explicit title policy.
@@ -47,11 +61,11 @@ lock and principal key.
 
 `app.RunTenants` validates every static UDP listener and lazy `ReservedUDP` range
 before binding. It binds all tenant sockets and shared HTTP before invoking
-factories or starting services. `Definition.NewUDP` supports an independent
-service per socket; `NewServices` receives the complete ordered socket set for
-protocols sharing endpoint state. TDU receives auth/secure/master/proxy sockets
-and creates two PRUDP services plus one native service using both app-bound
-native sockets. Factories do not start background listeners.
+factories or starting services. `NewServices` receives the complete ordered
+socket set; titles pass their auth and secure sockets (and 25 to Life its
+alternate auth sockets) to `title.Endpoints`. TDU receives auth/secure/master/proxy
+sockets and creates two PRUDP services plus one native service using both
+app-bound native sockets. Factories do not start background listeners.
 
 Any startup failure closes acquired sockets and services. Cancellation or a
 runtime failure stops the whole instance, joins handlers and only then releases
@@ -91,7 +105,7 @@ statistics and challenge files. Enabling TDU does not move or merge
 25 to Life's working state.
 WCC likewise uses `QUETZAL_STATE_DIR/tenants/wcc/` for its own key and
 accounts; its gatherings are in memory only. Its store accepts spaces inside
-account names (`quazal.NamePolicy`), which the other titles reject.
+account names (`accounts.NamePolicy`), which the other titles reject.
 Rainbow Six Vegas (PSP) uses `QUETZAL_STATE_DIR/tenants/rsvpsp/`; its accounts
 keep the Spark profile records sent at signup.
 
@@ -232,8 +246,8 @@ See the [run guide](games/snowblind/running.md).
 
 ## Diagnostics and validation
 
-Commandos and TDU compose shared auth/secure endpoint pairs. SDK wire primitives,
-the gathering base reader and StationURL parsing live in `protocol/quazal`;
+Every title composes the shared auth/secure endpoint pair. SDK wire primitives,
+the gathering base reader and StationURL parsing live in `protocol/ddl`;
 title body codecs and room policy stay in adapters. Commandos supplies a separate
 bootstrap name/password and signup parameter, and opts into shared password
 changes. Successful changes persist atomically and revoke earlier tickets and

@@ -142,7 +142,7 @@ ordinary empty ACKs and SYN packets therefore have no wrapper byte.
 The RMC buffer itself begins with a **little-endian u32 length excluding those
 four bytes** (`0x21a960`, `0x21aa70`, `0x21aa80`). It is inside the transformed
 payload and may span reliable DATA fragments. Transport preserves that prefix;
-`internal/protocol/quazal` parses it after ordered reassembly.
+`internal/protocol/rmc` parses it after ordered reassembly.
 
 ## Connection and delivery state
 
@@ -247,7 +247,7 @@ This demonstrates local transport behavior. Retail capture validation must still
 confirm the title's actual initial CONNECT payload, later secure CONNECT,
 compression/encryption activation in the exchange, client retry timing, and any
 use of unsupported flag `0x80`. Application-level login/ticket correctness is
-owned by `internal/protocol/quazal`, not inferred from a successful transport handshake.
+owned by `internal/service/rendezvous`, not inferred from a successful transport handshake.
 
 ## Offline tools and validation
 
