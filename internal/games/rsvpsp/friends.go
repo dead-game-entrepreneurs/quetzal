@@ -334,7 +334,8 @@ func writeJSON(doc storage.Doc, v any, limit int) error {
 	if err != nil {
 		return err
 	}
-	if len(b) > limit {
+	// The stored file includes the trailing newline the loader counts.
+	if len(b)+1 > limit {
 		return errors.New("rsvpsp: state capacity exceeded")
 	}
 	return doc.Replace(append(b, '\n'))

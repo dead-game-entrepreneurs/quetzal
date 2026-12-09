@@ -27,13 +27,16 @@ type stateBackend interface {
 	close()
 }
 
-func openBackend(ctx context.Context, cfg app.Config) (stateBackend, error) {
+func openBackend(ctx context.Context, cfg app.Config, lost func(error)) (stateBackend, error) {
 	if cfg.DatabaseURL == "" {
 		return files{cfg.StateDir}, nil
 	}
 	db, err := postgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
+	}
+	if lost != nil {
+		db.OnLost(lost)
 	}
 	return database{db}, nil
 }
@@ -84,8 +87,9 @@ func (d database) tenant(key string) storage.Tenant { return d.db.Tenant(key) }
 func (d database) lock(key string) (func(), error)  { return d.db.Tenant(key).Lock() }
 func (d database) close()                           { d.db.Close() }
 
-// importState copies a state directory into an empty PostgreSQL database:
-// it first merges any title's own accounts into the shared store (as a
+// importState copies a state directory into an empty PostgreSQL database
+// (refused before anything changes if the database holds state): it first
+// merges any title's own accounts into the shared store (as a
 // file-based start would), then imports the accounts, every title's state
 // documents and keys in one transaction. The directory is left as it was
 // after the merge and serves as the backup.
@@ -95,6 +99,15 @@ func importState(ctx context.Context, cfg app.Config, log *slog.Logger) error {
 		return err
 	}
 	defer db.Close()
+	// Refuse a database that already holds state before the account merge
+	// changes anything in the state directory.
+	held, err := db.Contents(ctx)
+	if err != nil {
+		return err
+	}
+	if !held.Empty() {
+		return fmt.Errorf("%w (it holds %d accounts, %d documents and %d keys; compare them with the state directory to check an earlier import)", postgres.ErrNotEmpty, held.Accounts, held.Documents, held.Keys)
+	}
 	source := files{cfg.StateDir}
 	store, release, err := source.accounts(log)
 	if err != nil {

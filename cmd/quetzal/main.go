@@ -83,12 +83,20 @@ func tenantStateDir(root, key string) string {
 }
 
 func runServer(ctx context.Context, cfg app.Config, log *slog.Logger) error {
-	defs, closeTenants, err := buildTenants(cfg, log)
+	// Losing the database session that holds the state locks stops the
+	// server: another instance may already own them.
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	defs, closeTenants, err := startTenants(ctx, cfg, log, cancel)
 	if err != nil {
 		return err
 	}
 	defer closeTenants()
-	return app.RunTenants(ctx, cfg, defs, log)
+	err = app.RunTenants(ctx, cfg, defs, log)
+	if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) {
+		return cause
+	}
+	return err
 }
 
 // titles registers every adapter. Only enabled ones load their settings.
@@ -151,7 +159,14 @@ func titleIndex(key string) int {
 	return -1
 }
 
-func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cleanup func(), err error) {
+func buildTenants(cfg app.Config, log *slog.Logger) ([]game.Definition, func(), error) {
+	return startTenants(context.Background(), cfg, log, nil)
+}
+
+// startTenants opens the state backend (ctx bounds waiting for it) and
+// builds every enabled tenant. lost, if set, is called when the database
+// session holding the state locks is gone.
+func startTenants(ctx context.Context, cfg app.Config, log *slog.Logger, lost func(error)) (defs []game.Definition, cleanup func(), err error) {
 	var releases []func()
 	closeBackend := func() {}
 	cleanup = func() {
@@ -192,7 +207,7 @@ func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cle
 		}
 		seen[key] = true
 	}
-	backend, err := openBackend(context.Background(), cfg)
+	backend, err := openBackend(ctx, cfg, lost)
 	if err != nil {
 		return defs, cleanup, fmt.Errorf("storage: %w", err)
 	}

@@ -14,7 +14,8 @@ func saveState(doc storage.Doc, value any, limit int) error {
 	if err != nil {
 		return err
 	}
-	if len(b) > limit {
+	// The stored file includes the trailing newline the loader counts.
+	if len(b)+1 > limit {
 		return errors.New("Snowblind state capacity exceeded")
 	}
 	return doc.Replace(append(b, '\n'))

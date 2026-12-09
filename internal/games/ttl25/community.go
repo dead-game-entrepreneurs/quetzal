@@ -140,7 +140,8 @@ func (c *community) persist(s communityState) error {
 	if err != nil {
 		return err
 	}
-	if len(b) > 16<<20 {
+	// The stored file includes the trailing newline the loader counts.
+	if len(b)+1 > 16<<20 {
 		return errors.New("community state capacity exceeded")
 	}
 	return c.doc.Replace(append(b, '\n'))

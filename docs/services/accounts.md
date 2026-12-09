@@ -5,7 +5,8 @@ that `cmd/quetzal` opens once, under the account lock, and hands to every
 title. The store keeps all accounts in memory and commits each change to its
 `Backend` before publishing it: PostgreSQL tables in production
 (`internal/storage/postgres`), or the state root's `accounts.json` (versioned
-JSON, format 3) with `QUETZAL_STORAGE=files` and in tests. Titles open their
+JSON, format 3) with `QUETZAL_STORAGE=files` (which wins over a set
+`QUETZAL_DATABASE_URL`) and in tests. Titles open their
 own file only when run standalone.
 
 - **Identity**: one name, password and PID per player across every title.

@@ -16,16 +16,24 @@ stats, TDU title data) and each title's private keys (`principal`, TDU's
 host). Set `POSTGRES_PASSWORD` in `.env`; Quetzal connects through
 `QUETZAL_DATABASE_URL` with the password in `PGPASSWORD`. Schema migrations
 apply on startup. Quetzal refuses to start without a database unless
-`QUETZAL_STORAGE=files` keeps state in `QUETZAL_STATE_DIR` (development only).
+`QUETZAL_STORAGE=files` keeps state in `QUETZAL_STATE_DIR` (development only;
+it wins over a set `QUETZAL_DATABASE_URL`).
 
 Each title and the account store hold a PostgreSQL advisory lock while
 Quetzal runs, so a second instance against the same database refuses to
-start. `data/` still holds optional packet captures and the pre-import state.
+start. Every write goes through the database session holding those locks. If
+that session ends (a database restart, say), Quetzal stops with
+`the session holding Quetzal's state locks was lost`, since another instance
+may own them now; start it again once the database is back. `data/` still holds optional packet captures and the pre-import state.
 
-Back up with `pg_dump`, as Tubisoft does (for example from a daily cron):
+Back up with `pg_dump`, as Tubisoft does (for example from a daily cron).
+Dumps hold password hashes, private profiles and every title's keys, so keep
+them private, inside `data/`:
 
 ```sh
-docker compose exec -T postgres pg_dump -U quetzal -d quetzal --format=custom > quetzal-$(date -u +%Y%m%dT%H%M%SZ).dump
+umask 077
+mkdir -p data/backups
+docker compose exec -T postgres pg_dump -U quetzal -d quetzal --format=custom > data/backups/quetzal-$(date -u +%Y%m%dT%H%M%SZ).dump
 ```
 
 Restore into a fresh database with `pg_restore` while Quetzal is stopped.
@@ -36,14 +44,19 @@ The first PostgreSQL release starts from an empty database. Import the
 existing `data/state/` once, while the old release is stopped:
 
 1. Stop Quetzal and back up the whole `data/state/` directory.
-2. Start only the database: `docker compose up -d postgres`.
-3. Run the import with the new image:
-   `docker compose run --rm quetzal -import-state`.
+2. Build the new image and start only the database:
+   `docker compose build quetzal && docker compose up -d postgres`.
+   (An older image has no `-import-state`.)
+3. Run the import: `docker compose run --rm quetzal -import-state`.
    It merges any title's own `accounts.json` into the shared accounts first
    (see [Merging title accounts](services/accounts.md#merging-title-accounts)),
    then copies the accounts, every title's documents and keys into the
    database in one transaction. It refuses a database that already holds
-   state. The log line `state imported into PostgreSQL` gives the counts.
+   state, before the merge changes anything, and says how many accounts,
+   documents and keys it holds. The log line `state imported into
+   PostgreSQL` gives the counts. If the command was interrupted before that
+   line, compare the counts in the refusal with the state directory to see
+   whether the import committed.
    Each merged title's `tenants/<key>/account-merge.json` lists every moved
    player; those marked `"other_password": true` must now sign in to that
    title with the password they use in 25 to Life (or the earliest title
@@ -60,8 +73,9 @@ existing `data/state/` once, while the old release is stopped:
      in that backup copy, not in the live file, and run the import again.
 4. Start Quetzal: `docker compose up -d`.
 
-Principal keys move with the state, so issued tickets and client sessions
-are unaffected. Keep `data/state/` as the rollback point: an older release
+Principal keys move with the state, but issued tickets live only in the
+running process, so players sign in again after the restart, as after any
+restart. Keep `data/state/` as the rollback point: an older release
 reads only the state directory and does not see anything written to
 PostgreSQL after the import.
 

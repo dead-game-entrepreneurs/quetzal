@@ -442,6 +442,9 @@ func (s *Store) create(name string, initial kerberos.Key, contact string, data m
 	}
 	updated[canonical] = a
 	if err := s.backend.Commit(updated, a, pid+1); err != nil {
+		// A database can commit and still lose the reply, so the PID is never
+		// offered again: the next signup must not land on a stored account.
+		s.nextPID = pid + 1
 		return Account{}, err
 	}
 	s.accounts = updated

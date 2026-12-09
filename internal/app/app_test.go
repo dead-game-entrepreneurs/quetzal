@@ -24,6 +24,15 @@ func TestConfigPrivateDefaultsAndExplicitDiagnostics(t *testing.T) {
 	if c, err := LoadConfig(); err != nil || c.DatabaseURL == "" {
 		t.Fatalf("database URL: %+v %v", c, err)
 	}
+	// File storage wins over a database URL left in the environment.
+	t.Setenv("QUETZAL_STORAGE", "files")
+	if c, err := LoadConfig(); err != nil || c.DatabaseURL != "" {
+		t.Fatalf("files with a database URL: %+v %v", c, err)
+	}
+	t.Setenv("QUETZAL_STORAGE", "sqlite")
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("unknown storage accepted")
+	}
 	t.Setenv("QUETZAL_DATABASE_URL", "")
 	t.Setenv("QUETZAL_STORAGE", "files")
 	c, err := LoadConfig()

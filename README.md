@@ -269,7 +269,9 @@ chmod 700 data
 ```
 
 Edit `.env`: set `QUETZAL_PUBLIC_IP` to the address players reach this server on
-(your LAN address for a home test, public IPv4 for an Internet deployment).
+(your LAN address for a home test, public IPv4 for an Internet deployment), and
+set `POSTGRES_PASSWORD` to a strong random value (`openssl rand -hex 24`) before
+the first start, which creates the database with it.
 Set `QUETZAL_UID` and `QUETZAL_GID` to the owner of `data/` if different from
 1000. Then:
 

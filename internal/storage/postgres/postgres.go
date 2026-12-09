@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
@@ -37,6 +38,94 @@ type DB struct {
 	lockMu sync.Mutex
 	lock   *pgxpool.Conn
 	held   map[string]bool
+	// lost is set once the lock session is gone; every later write fails.
+	lost   error
+	onLost func(error)
+	stop   chan struct{}
+}
+
+// ErrLockLost reports that the session holding this process's state locks
+// ended (a database restart, say). Another instance may own the locks now,
+// so this one refuses every write and should stop.
+var ErrLockLost = errors.New("postgres: the session holding Quetzal's state locks was lost; another instance may own them now")
+
+// lockCheck is how often an idle lock session is checked.
+const lockCheck = 5 * time.Second
+
+// OnLost sets the function called (once, on its own goroutine) when the lock
+// session is lost.
+func (db *DB) OnLost(fn func(error)) {
+	db.lockMu.Lock()
+	defer db.lockMu.Unlock()
+	db.onLost = fn
+}
+
+// querier is a pool or the lock connection.
+type querier interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+	Begin(context.Context) (pgx.Tx, error)
+}
+
+// write runs fn where writes are fenced by this process's locks: on the
+// connection holding them once it holds any, so a write succeeds only while
+// that session (and so every lock) is alive. Before any lock is taken
+// (imports, tests) it uses the pool.
+func (db *DB) write(ctx context.Context, fn func(querier) error) error {
+	db.lockMu.Lock()
+	defer db.lockMu.Unlock()
+	if db.lost != nil {
+		return db.lost
+	}
+	if db.lock == nil || len(db.held) == 0 {
+		return fn(db.pool)
+	}
+	err := fn(db.lock)
+	if err != nil {
+		db.checkLocked(ctx)
+		if db.lost != nil {
+			return db.lost
+		}
+	}
+	return err
+}
+
+// checkLocked marks the locks lost if their session no longer answers.
+func (db *DB) checkLocked(ctx context.Context) {
+	if db.lock == nil || db.lost != nil {
+		return
+	}
+	if err := db.lock.Ping(ctx); err == nil {
+		return
+	}
+	db.lost = ErrLockLost
+	db.held = map[string]bool{}
+	if db.onLost != nil {
+		go db.onLost(ErrLockLost)
+	}
+}
+
+// watch checks the lock session while the process holds locks, so a lost
+// session stops the instance even when nothing writes.
+func (db *DB) watch(stop chan struct{}) {
+	ticker := time.NewTicker(lockCheck)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			ctx, cancel := op()
+			db.lockMu.Lock()
+			db.checkLocked(ctx)
+			lost := db.lost != nil
+			db.lockMu.Unlock()
+			cancel()
+			if lost {
+				return
+			}
+		}
+	}
 }
 
 // Open connects, checks the connection and applies pending migrations.
@@ -63,6 +152,10 @@ func Open(ctx context.Context, url string) (*DB, error) {
 // Close releases every lock this process holds and closes the pool.
 func (db *DB) Close() {
 	db.lockMu.Lock()
+	if db.stop != nil {
+		close(db.stop)
+		db.stop = nil
+	}
 	if db.lock != nil {
 		db.lock.Release()
 		db.lock = nil
@@ -139,28 +232,46 @@ func (b accountBackend) Load() ([]accounts.Account, uint32, error) {
 func (b accountBackend) Commit(_ map[string]accounts.Account, a accounts.Account, next uint32) error {
 	ctx, cancel := op()
 	defer cancel()
-	tx, err := b.db.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if a.PID != 0 {
-		if err := saveAccount(ctx, tx, a); err != nil {
+	return b.db.write(ctx, func(q querier) error {
+		tx, err := q.Begin(ctx)
+		if err != nil {
 			return err
 		}
-	}
-	if _, err := tx.Exec(ctx, `UPDATE account_sequence SET next_pid = greatest(next_pid, $1) WHERE id = 1`, int64(next)); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+		defer tx.Rollback(ctx)
+		if a.PID != 0 {
+			if err := saveAccount(ctx, tx, a); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `UPDATE account_sequence SET next_pid = greatest(next_pid, $1) WHERE id = 1`, int64(next)); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
+	})
+}
+
+// ErrPIDTaken refuses to store an account over a different player's PID.
+var ErrPIDTaken = errors.New("postgres: the PID already belongs to another account")
+
+// storedText is what a text column can hold of a client string: invalid
+// UTF-8 and NUL become U+FFFD, as the JSON account file stored them.
+func storedText(s string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
 }
 
 func saveAccount(ctx context.Context, tx pgx.Tx, a accounts.Account) error {
-	if _, err := tx.Exec(ctx, `INSERT INTO accounts (pid, name, name_key, initial_hash, contact) VALUES ($1, $2, $3, $4, $5)
+	// An existing row is updated only if it is the same player (same name):
+	// a PID is never handed to someone else.
+	tag, err := tx.Exec(ctx, `INSERT INTO accounts (pid, name, name_key, initial_hash, contact) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (pid) DO UPDATE SET name = excluded.name, name_key = excluded.name_key,
-		initial_hash = excluded.initial_hash, contact = excluded.contact, updated_at = now()`,
-		int64(a.PID), a.Name, strings.ToLower(a.Name), a.InitialKey[:], a.Contact); err != nil {
+		initial_hash = excluded.initial_hash, contact = excluded.contact, updated_at = now()
+		WHERE accounts.name_key = excluded.name_key`,
+		int64(a.PID), a.Name, strings.ToLower(a.Name), a.InitialKey[:], storedText(a.Contact))
+	if err != nil {
 		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrPIDTaken
 	}
 	for title, r := range a.Data {
 		if _, err := tx.Exec(ctx, `INSERT INTO account_records (pid, title, public_type, public_data, private_type, private_data)
@@ -216,9 +327,11 @@ func (d document) Read(limit int64) ([]byte, bool, error) {
 func (d document) Replace(data []byte) error {
 	ctx, cancel := op()
 	defer cancel()
-	_, err := d.t.db.pool.Exec(ctx, `INSERT INTO tenant_documents (tenant, name, data) VALUES ($1, $2, $3)
-		ON CONFLICT (tenant, name) DO UPDATE SET data = excluded.data, updated_at = now()`, d.t.key, d.name, data)
-	return err
+	return d.t.db.write(ctx, func(q querier) error {
+		_, err := q.Exec(ctx, `INSERT INTO tenant_documents (tenant, name, data) VALUES ($1, $2, $3)
+			ON CONFLICT (tenant, name) DO UPDATE SET data = excluded.data, updated_at = now()`, d.t.key, d.name, data)
+		return err
+	})
 }
 
 // Key returns the tenant's key, storing a random one on first use. Racing
@@ -230,7 +343,10 @@ func (t tenant) Key(name string) (kerberos.Key, error) {
 	if _, err := rand.Read(fresh[:]); err != nil {
 		return kerberos.Key{}, err
 	}
-	if _, err := t.db.pool.Exec(ctx, `INSERT INTO tenant_keys (tenant, name, key) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, t.key, name, fresh[:]); err != nil {
+	if err := t.db.write(ctx, func(q querier) error {
+		_, err := q.Exec(ctx, `INSERT INTO tenant_keys (tenant, name, key) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, t.key, name, fresh[:])
+		return err
+	}); err != nil {
 		return kerberos.Key{}, err
 	}
 	var stored []byte
@@ -253,6 +369,9 @@ func (db *DB) Lock(name string) (func(), error) {
 	defer db.lockMu.Unlock()
 	ctx, cancel := op()
 	defer cancel()
+	if db.lost != nil {
+		return nil, db.lost
+	}
 	if db.held[name] {
 		return nil, fmt.Errorf("postgres: %s is already locked by this process", name)
 	}
@@ -271,6 +390,10 @@ func (db *DB) Lock(name string) (func(), error) {
 		return nil, fmt.Errorf("postgres: %s is in use by another Quetzal process", name)
 	}
 	db.held[name] = true
+	if db.stop == nil {
+		db.stop = make(chan struct{})
+		go db.watch(db.stop)
+	}
 	return func() {
 		db.lockMu.Lock()
 		defer db.lockMu.Unlock()

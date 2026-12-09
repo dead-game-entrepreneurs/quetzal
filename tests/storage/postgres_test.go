@@ -6,6 +6,9 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
@@ -166,5 +169,135 @@ func TestImportOnlyIntoAnEmptyDatabase(t *testing.T) {
 	}
 	if err := db.Import(ctx, nil, 1000, nil, nil); !errors.Is(err, postgres.ErrNotEmpty) {
 		t.Fatalf("second import: %v", err)
+	}
+}
+
+// When the session holding the state locks ends, every later write fails
+// and the instance is told to stop, so a successor that takes the locks is
+// the only writer.
+func TestLosingTheLockSessionFencesWrites(t *testing.T) {
+	url := pgtest.URL(t)
+	ctx := context.Background()
+	db, err := postgres.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	lost := make(chan error, 1)
+	db.OnLost(func(err error) { lost <- err })
+	if _, err := db.Lock("accounts"); err != nil {
+		t.Fatal(err)
+	}
+	doc := db.Tenant("snowblind").Doc("clans")
+	if err := doc.Replace([]byte(`{"v":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	admin, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close(ctx)
+	if _, err := admin.Exec(ctx, `SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND granted AND pid <> pg_backend_pid()`); err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.Replace([]byte(`{"v":2}`)); !errors.Is(err, postgres.ErrLockLost) {
+		t.Fatalf("write after losing the locks: %v", err)
+	}
+	select {
+	case err := <-lost:
+		if !errors.Is(err, postgres.ErrLockLost) {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("instance not told to stop")
+	}
+	if data, _, err := doc.Read(64); err != nil || string(data) != `{"v":1}` {
+		t.Fatalf("document %q %v", data, err)
+	}
+	// A successor takes the locks.
+	next, err := postgres.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	if _, err := next.Lock("accounts"); err != nil {
+		t.Fatalf("successor could not lock: %v", err)
+	}
+}
+
+// An import waits for nobody: it is refused while a running Quetzal (or
+// another import) holds the account lock.
+func TestImportRefusedWhileTheDatabaseIsInUse(t *testing.T) {
+	url := pgtest.URL(t)
+	ctx := context.Background()
+	running, err := postgres.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer running.Close()
+	release, err := running.Lock("accounts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	importer, err := postgres.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer importer.Close()
+	if err := importer.Import(ctx, nil, 1000, nil, nil); !errors.Is(err, postgres.ErrBusy) {
+		t.Fatalf("import while in use: %v", err)
+	}
+	release()
+	if err := importer.Import(ctx, nil, 1001, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := importer.Contents(ctx); err != nil || c.NextPID != 1001 || c.Empty() {
+		t.Fatalf("contents %+v %v", c, err)
+	}
+}
+
+// A PID is never handed to another player, even if a signup committed but
+// its reply was lost; the store does not offer that PID again either.
+func TestStoredPIDsKeepTheirOwner(t *testing.T) {
+	db := pgtest.Open(t)
+	backend := db.Accounts()
+	ace := accounts.Account{Name: "Ace", PID: 1000, InitialKey: kerberos.InitialKey([]byte("ace"))}
+	if err := backend.Commit(nil, ace, 1001); err != nil {
+		t.Fatal(err)
+	}
+	bee := accounts.Account{Name: "Bee", PID: 1000, InitialKey: kerberos.InitialKey([]byte("bee"))}
+	if err := backend.Commit(nil, bee, 1001); !errors.Is(err, postgres.ErrPIDTaken) {
+		t.Fatalf("reused PID: %v", err)
+	}
+	store, err := accounts.OpenBackend(backend, accounts.Global)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := store.LookupPID(1000); !ok || got.Name != "Ace" {
+		t.Fatalf("PID 1000 is %+v", got)
+	}
+}
+
+// Contacts keep the bytes the account file kept: invalid UTF-8 and NUL are
+// stored as U+FFFD instead of failing the write.
+func TestContactsWithInvalidUTF8AreStored(t *testing.T) {
+	db := pgtest.Open(t)
+	store, err := accounts.OpenBackend(db.Accounts(), accounts.Global)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ace, err := store.Create("Ace", kerberos.InitialKey([]byte("ace")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateContact(ace.PID, "\xe9@example.test"); err != nil {
+		t.Fatalf("contact update: %v", err)
+	}
+	again, err := accounts.OpenBackend(db.Accounts(), accounts.Global)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := again.LookupPID(ace.PID); got.Contact != "�@example.test" {
+		t.Fatalf("contact %q", got.Contact)
 	}
 }
