@@ -33,6 +33,13 @@ that session ends (a database restart, say), Quetzal stops with
 `the session holding Quetzal's state locks was lost`, since another instance
 may own them now; start it again once the database is back. `data/` still holds optional packet captures and the pre-import state.
 
+An empty database over a state directory that still holds state files is a
+lost or recreated database volume, not a new installation, so Quetzal refuses
+to start (`the PostgreSQL database is empty but ... holds earlier state`)
+rather than begin again with no accounts, new keys and reused PIDs. Restore
+the latest backup, or run `-import-state` if this is the first move to
+PostgreSQL. A new installation, with an empty state directory, starts.
+
 Back up with `pg_dump`, as Tubisoft does (for example from a daily cron).
 Dumps hold password hashes, private profiles and every title's keys, so keep
 them private, inside `data/`:
@@ -103,16 +110,21 @@ Tubisoft's:
 2. refuse archive paths that are absolute or contain `..`, and unpack the
    revision into `releases/<revision>`;
 3. validate the Compose configuration and build `quetzal:<revision>`;
-4. start PostgreSQL if it is stopped and take this deployment's own `pg_dump`
+4. start PostgreSQL if it is stopped, stop Quetzal (so the dump holds every
+   write), record the schema version and take this deployment's own `pg_dump`
    into `backups/pre-deploy-<timestamp>-<revision>/quetzal.dump`, printing its
    path (migrations cannot be undone by an older image). It uses the deployed
-   release's Compose file, before any change the candidate makes;
+   release's Compose file, before any change the candidate makes. If the dump
+   fails, the previous release starts again and nothing deploys;
 5. tag the running image `quetzal:rollback`, make the new one `quetzal:local`,
    and `docker compose up -d --no-build --wait` with the release's
    `compose.yaml` and the host's `shared/compose.local.yaml`;
-6. if Quetzal does not become healthy within 120 s, retag `:rollback` and bring
-   the previous release back up (after a migration this can fail; restore the
-   dump from step 4 as below); on success, point `current` at the release.
+6. if Quetzal does not become healthy within 120 s, stop it and retag
+   `:rollback`. If the schema version changed (or cannot be read), the
+   previous image would refuse the migrated database, so the script first
+   restores the dump from step 4, as the manual restore below does; the only
+   writes it discards are the failed release's own. Then it brings the
+   previous release back up. On success, point `current` at the release.
 
 A deploy that changes the image restarts Quetzal, which disconnects everyone
 signed in. Merge when a restart is acceptable.
@@ -126,8 +138,9 @@ mounts it instead. `bin/quetzal` runs `docker compose --project-name quetzal
 `bin/backup` keeps fourteen daily `pg_dump` archives in `backups/<timestamp>/`
 (cron).
 
-To restore after a failed migration, use the pre-deploy dump the failed
-deployment printed (the daily archives may postdate the migration):
+The deploy script restores automatically. If its restore or the rollback
+fails, restore by hand from the pre-deploy dump the failed deployment printed
+(the daily archives may postdate the migration):
 
 ```sh
 dump=backups/pre-deploy-<timestamp>-<revision>/quetzal.dump  # from the deploy's output
@@ -139,8 +152,9 @@ bin/quetzal stop quetzal
 bin/quetzal up -d --no-build --wait postgres
 test "$(docker inspect -f '{{range .Mounts}}{{if .Name}}{{.Name}} {{end}}{{end}}' quetzal-postgres-1)" = "quetzal_quetzal-postgres "
 bin/quetzal exec -T postgres pg_restore --list < "$dump" > /dev/null
-bin/quetzal exec -T postgres dropdb -U quetzal --if-exists quetzal < /dev/null
-bin/quetzal exec -T postgres psql -U postgres -c 'CREATE DATABASE quetzal OWNER quetzal' < /dev/null
+bin/quetzal exec -T postgres dropdb -U postgres --force --if-exists quetzal < /dev/null
+bin/quetzal exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -c 'CREATE DATABASE quetzal OWNER quetzal' \
+  -c 'REVOKE ALL ON DATABASE quetzal FROM PUBLIC' < /dev/null
 bin/quetzal exec -T postgres pg_restore -U quetzal -d quetzal --no-owner \
   --exit-on-error --single-transaction < "$dump"
 bin/quetzal up -d --no-build --wait --wait-timeout 120 quetzal
@@ -150,7 +164,7 @@ RESTORE
 
 with `current` and the `quetzal:local` image pointing at the release that
 matches the dump (the previous release's image is `quetzal:rollback`). A failed
-deployment whose rollback did not come up healthy writes
+deployment whose restore or rollback did not come up healthy writes
 `shared/recovery-required`, naming its dump; until that file is removed the
 deploy script refuses every revision.
 
