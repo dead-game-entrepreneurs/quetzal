@@ -148,6 +148,15 @@ func (s *Store) Canonical(name string) (string, error) { return s.names.canonica
 // using the default account-name rule.
 func Open(path string) (*Store, error) { return OpenWithNames(path, NamePolicy{}) }
 
+// MaxFileBytes bounds an account file. The shared file holds every title's
+// players and profile records, so it allows several titles' worth, and a
+// write that would exceed it is refused rather than leaving a file the next
+// start cannot load.
+const MaxFileBytes = 64 << 20
+
+// fileLimit is MaxFileBytes; tests lower it.
+var fileLimit int64 = MaxFileBytes
+
 // OpenWithNames is Open with an account-name rule, which also validates names
 // already stored in the file. Version 1 and 2 records belong to LegacyTitle.
 func OpenWithNames(path string, names NamePolicy) (*Store, error) {
@@ -226,7 +235,7 @@ func (f *fileBackend) Load() ([]Account, uint32, error) {
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
 		return nil, 0, errors.New("quazal: account file must be regular and private (0600)")
 	}
-	if info.Size() > 16<<20 {
+	if info.Size() > fileLimit {
 		return nil, 0, errors.New("quazal: account file exceeds size limit")
 	}
 	file, err := os.Open(f.path)
@@ -234,7 +243,7 @@ func (f *fileBackend) Load() ([]Account, uint32, error) {
 		return nil, 0, err
 	}
 	defer file.Close()
-	decoder := json.NewDecoder(io.LimitReader(file, (16<<20)+1))
+	decoder := json.NewDecoder(io.LimitReader(file, fileLimit+1))
 	decoder.DisallowUnknownFields()
 	var disk diskStore
 	if err := decoder.Decode(&disk); err != nil {
@@ -278,6 +287,9 @@ func (f *fileBackend) Commit(accounts map[string]Account, _ Account, next uint32
 		return err
 	}
 	data = append(data, '\n')
+	if int64(len(data)) > fileLimit {
+		return errors.New("quazal: account file would exceed its size limit")
+	}
 	return jsonfile.Replace(f.path, data)
 }
 

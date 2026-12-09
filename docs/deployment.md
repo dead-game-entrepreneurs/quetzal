@@ -47,6 +47,12 @@ existing `data/state/` once, while the old release is stopped:
    `account-merge.json` lists every merged player; those marked
    `"other_password": true` must now sign in to that title with the password
    they use in 25 to Life (or the earliest title they played).
+   If it stops with `account merge`, the title's live files may already be
+   partly re-keyed (Snowblind, for example, writes its ranking before its
+   clans), and the shared accounts may hold some of its players. The
+   originals are in `tenants/<key>/pre-global-accounts/`, and every retry
+   reads only those and reaches the same accounts and PIDs. Fix the reported
+   data in that backup copy, not in the live file, and run the import again.
 4. Start Quetzal: `docker compose up -d`.
 
 Principal keys move with the state, so issued tickets and client sessions

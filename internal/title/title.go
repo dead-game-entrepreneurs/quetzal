@@ -131,7 +131,7 @@ func CheckSockets(sockets []*net.UDPConn, ports ...uint16) error {
 
 // Accounts returns the shared store when the app supplies one. Standalone
 // (tests), a title kept in a directory opens its own accounts.json there.
-func Accounts(shared *accounts.Store, st storage.Tenant, names accounts.NamePolicy) (*accounts.Store, error) {
+func Accounts(shared *accounts.Store, st storage.Tenant, key string, names accounts.NamePolicy) (*accounts.Store, error) {
 	if shared != nil {
 		return shared, nil
 	}
@@ -139,5 +139,6 @@ func Accounts(shared *accounts.Store, st storage.Tenant, names accounts.NamePoli
 	if !ok {
 		return nil, errors.New("title: the shared account store is required")
 	}
-	return accounts.OpenWithNames(filepath.Join(string(dir), "accounts.json"), names)
+	// Its version 1 and 2 records are the title's own.
+	return accounts.OpenTitleFile(filepath.Join(string(dir), "accounts.json"), names, key)
 }

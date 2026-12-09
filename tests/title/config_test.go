@@ -3,11 +3,15 @@ package title_test
 import (
 	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/commandos"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/snowblind"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
 )
 
@@ -91,5 +95,23 @@ func TestCheckSocketsRequiresConfiguredOrder(t *testing.T) {
 	}
 	if title.CheckSockets(sockets, second, first) == nil || title.CheckSockets(sockets[:1], first, second) == nil {
 		t.Fatal("accepted sockets out of order")
+	}
+}
+
+// A standalone title's own version 2 file keeps its profile records under
+// that title, where its services read them.
+func TestStandaloneAccountsKeepTheirTitlesRecords(t *testing.T) {
+	dir := t.TempDir()
+	legacy := `{"version":2,"next_pid":1001,"accounts":[{"name":"Ace","pid":1000,"initial_hash":"00000000000000000000000000000000","public_data":{"type":"P","payload":"AQ=="},"private_data":{"type":"Q","payload":"Ag=="}}]}`
+	if err := os.WriteFile(filepath.Join(dir, "accounts.json"), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := title.Accounts(nil, storage.Dir(dir), "snowblind", accounts.NamePolicy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ace, ok := store.Lookup("Ace")
+	if r, found := ace.Data["snowblind"]; !ok || !found || r.Public.Type != "P" || len(ace.Data) != 1 {
+		t.Fatalf("records %+v", ace.Data)
 	}
 }

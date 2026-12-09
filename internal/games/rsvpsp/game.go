@@ -48,7 +48,7 @@ func Definition(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key ke
 // DefinitionOn is Definition on other auth and secure ports (0 binds an
 // ephemeral port, as tests do).
 func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, st storage.Tenant, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
-	store, err := title.Accounts(shared, st, accounts.NamePolicy{})
+	store, err := title.Accounts(shared, st, "rsvpsp", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}

@@ -123,6 +123,7 @@ type peerState struct {
 	credentialVersion        uint64
 }
 type issuedTicket struct {
+	title             string
 	pid, destination  uint32
 	guest             bool
 	digest            [32]byte
@@ -209,7 +210,9 @@ func New(options Options) (*Service, error) {
 	if options.TicketTTL < 0 || options.TicketTTL > 24*time.Hour {
 		return nil, errors.New("quazal: ticket lifetime must be positive and at most 24 hours")
 	}
-	return &Service{options: options, peers: make(map[peerID]*peerState), guestKey: kerberos.PasswordKey([]byte(policy.Password), accounts.GuestPID)}, nil
+	s := &Service{options: options, peers: make(map[peerID]*peerState), guestKey: kerberos.PasswordKey([]byte(policy.Password), accounts.GuestPID)}
+	options.Tickets.join(s)
+	return s, nil
 }
 
 func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (prudp.ConnectResult, error) {
@@ -466,7 +469,13 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 		clientKey = kerberos.ExtendInitial(account.InitialKey, account.PID)
 	}
 	s.purgeTicketsLocked(s.options.Now())
-	if len(book.issued) >= 65536 {
+	held := 0
+	for _, issued := range book.issued {
+		if issued.title == s.options.Title {
+			held++
+		}
+	}
+	if held >= perTitleTickets {
 		return nil, errors.New("ticket capacity reached")
 	}
 	var sessionKey kerberos.Key
@@ -491,7 +500,7 @@ func (s *Service) issueTicket(state *peerState, args []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	book.issued[sessionKey] = &issuedTicket{pid: source, destination: destination, guest: state.guest, digest: sha256.Sum256(envelope.Ticket), expires: s.options.Now().Add(s.options.TicketTTL), nonces: make(map[uint32]peerID), credentialVersion: book.versions[source]}
+	book.issued[sessionKey] = &issuedTicket{title: s.options.Title, pid: source, destination: destination, guest: state.guest, digest: sha256.Sum256(envelope.Ticket), expires: s.options.Now().Add(s.options.TicketTTL), nonces: make(map[uint32]peerID), credentialVersion: book.versions[source]}
 	w := &ddl.Writer{}
 	w.U32(rmc.Success)
 	w.Buffer(sealed)

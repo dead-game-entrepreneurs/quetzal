@@ -57,7 +57,7 @@ func (s *Service) requestProbes(peer prudp.Peer, state *peerState, args []byte) 
 	for _, target := range targets {
 		key := peerKey(target)
 		other := s.peers[key]
-		if seen[key] || key == peerKey(peer) || other == nil || !other.proof || !other.registered || other.guest {
+		if seen[key] || key == peerKey(peer) || other == nil || !other.proof || !other.registered || other.guest || !s.currentCredentials(other) {
 			return nil, errors.New("probe target is unavailable")
 		}
 		seen[key] = true
@@ -97,7 +97,7 @@ func (s *Service) DrainOutbound() []prudp.OutboundMessage {
 	if s.options.Role == Secure && s.options.GameProbeInstructions != nil {
 		for _, instruction := range s.options.GameProbeInstructions() {
 			other := s.peers[peerKey(instruction.Peer)]
-			if other == nil || !other.proof || !other.registered || other.guest || len(instruction.URL) > 512 || len(s.outbound) >= 128 {
+			if other == nil || !other.proof || !other.registered || other.guest || !s.currentCredentials(other) || len(instruction.URL) > 512 || len(s.outbound) >= 128 {
 				continue
 			}
 			now := s.options.Now()
@@ -127,7 +127,7 @@ func (s *Service) DrainOutbound() []prudp.OutboundMessage {
 	if s.options.Role == Secure && s.options.GameServerCalls != nil {
 		for _, call := range s.options.GameServerCalls() {
 			other := s.peers[peerKey(call.Peer)]
-			if other == nil || !other.proof || !other.registered || other.guest || len(s.outbound) >= 128 {
+			if other == nil || !other.proof || !other.registered || other.guest || !s.currentCredentials(other) || len(s.outbound) >= 128 {
 				continue
 			}
 			s.nextProbe++

@@ -1,14 +1,18 @@
 package shared_test
 
 import (
+	"encoding/hex"
 	"net/netip"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/commandos"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/snowblind"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/wcc"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
 )
@@ -61,5 +65,45 @@ func TestOneAccountLogsIntoEveryTitle(t *testing.T) {
 	auth, _ := quazaltest.Dial(t, sbAddr[0], sbTransport, nil)
 	if reply := auth.Call(10, 1, quazaltest.Args(t, func(w *ddl.Writer) { w.String("Ace Bee") })); reply.Success {
 		t.Fatalf("Snowblind accepted a name its rule forbids: %+v", reply)
+	}
+}
+
+// A password change in one title ends the account's sessions in every title
+// sharing the store (internal/service/rendezvous covers the registration
+// and outbound delivery).
+func TestPasswordChangeRetiresOtherTitlesRegistrations(t *testing.T) {
+	root := t.TempDir()
+	store, err := accounts.OpenGlobal(filepath.Join(root, "accounts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Create("Ace", kerberos.InitialKey([]byte("ace secret"))); err != nil {
+		t.Fatal(err)
+	}
+	cc := commandos.DefaultConfig()
+	cc.Bind, cc.PublicIP, cc.StateDir, cc.Accounts = quazaltest.Loopback, quazaltest.Loopback, filepath.Join(root, "tenants", "commandos"), store
+	cc.AuthPort, cc.SecurePort, cc.RelayMode = 0, 0, "direct"
+	csDef, err := commandos.Definition(quazaltest.Discard(), cc, quazaltest.Key())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wcDef, err := wcc.DefinitionOn(quazaltest.Discard(), quazaltest.Loopback, 0, 0, storage.Dir(filepath.Join(root, "tenants", "wcc")), quazaltest.Key(), store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	csAddr, wcAddr := quazaltest.Start(t, csDef), quazaltest.Start(t, wcDef)
+	csTransport := quazaltest.Transport{Seed: commandos.ChecksumSeed, Payload: "plain"}
+	wcTransport := quazaltest.Transport{Seed: wcc.ChecksumSeed, Payload: "plain"}
+	host, _ := quazaltest.Player(t, [2]netip.AddrPort{wcAddr[0], wcAddr[1]}, wcTransport, "Ace", "ace secret", 11)
+	host.OK(18, 1, nil) // registered: game RPCs work
+	changer, _ := quazaltest.Player(t, [2]netip.AddrPort{csAddr[0], csAddr[1]}, csTransport, "Ace", "ace secret", 12)
+	fresh := kerberos.InitialKey([]byte("new secret"))
+	changer.OK(25, 4, quazaltest.Args(t, func(w *ddl.Writer) { w.String(hex.EncodeToString(fresh[:])) }))
+	deadline := time.Now().Add(2 * time.Second)
+	for host.Call(18, 1, nil).Success {
+		if time.Now().After(deadline) {
+			t.Fatal("WCC kept the registration after a Commandos password change")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

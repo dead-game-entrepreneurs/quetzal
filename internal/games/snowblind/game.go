@@ -33,7 +33,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 		return game.Definition{}, errors.New("Snowblind principal key must not be zero")
 	}
 	st := c.Tenant()
-	store, err := title.Accounts(c.Accounts, st, accounts.NamePolicy{})
+	store, err := title.Accounts(c.Accounts, st, "snowblind", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}

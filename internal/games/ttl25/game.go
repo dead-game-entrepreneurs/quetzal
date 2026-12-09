@@ -38,7 +38,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key 
 	if len(ports) != len(Ports) {
 		return game.Definition{}, fmt.Errorf("25 to Life needs %d ports", len(Ports))
 	}
-	store, err := title.Accounts(shared, st, accounts.NamePolicy{})
+	store, err := title.Accounts(shared, st, "25tolife", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}

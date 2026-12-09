@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/hex"
 	"testing"
+	"time"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
@@ -211,5 +212,52 @@ func TestPasswordChangeRevokesTicketsAcrossTitles(t *testing.T) {
 	}
 	if connect(b, securePeer(24), pidB, ticketB, 3) == nil {
 		t.Fatal("title B accepted a ticket issued before the password change")
+	}
+}
+
+// Another title sharing the ticket book retires the account's registration
+// after a password change elsewhere, and delivers it nothing meanwhile.
+func TestPasswordChangeRetiresRegistrationsInOtherTitles(t *testing.T) {
+	f := newFixture(t)
+	initial := kerberos.InitialKey([]byte("old synthetic password"))
+	account, err := f.store.Create("commando", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disconnected := make(chan uint32, 4)
+	opts := f.secure.options
+	opts.Title = "other"
+	opts.GameDisconnect = func(_ prudp.Peer, pid uint32) { disconnected <- pid }
+	opts.GameServerCalls = func() []ServerCall {
+		return []ServerCall{{Peer: securePeer(5), Protocol: 14, Method: 1}}
+	}
+	other, err := New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &fixture{store: f.store, auth: f.auth, secure: other, now: f.now, path: f.path, serverKey: f.serverKey}
+	pid, ticket := startAuth(t, f, authPeer(1), account.Name, kerberos.ExtendInitial(initial, account.PID))
+	startSecure(t, f, securePeer(2), pid, ticket, 1)
+	registerPeer(t, f, securePeer(2))
+	startSecure(t, g, securePeer(5), pid, ticket, 2)
+	registerPeer(t, g, securePeer(5))
+	if len(other.DrainOutbound()) != 1 {
+		t.Fatal("registered peer got no server call before the change")
+	}
+	f.secure.options.EnablePasswordChange = true
+	next := kerberos.InitialKey([]byte("new synthetic password"))
+	if !rpc(t, f.secure, securePeer(2), 25, 4, 11, arguments(func(w *ddl.Writer) { w.String(hex.EncodeToString(next[:])) })).Success {
+		t.Fatal("password change failed")
+	}
+	if got := other.DrainOutbound(); len(got) != 0 {
+		t.Fatalf("revoked peer was sent %d messages", len(got))
+	}
+	select {
+	case got := <-disconnected:
+		if got != pid {
+			t.Fatalf("disconnected PID %d", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("other title kept the registration")
 	}
 }
