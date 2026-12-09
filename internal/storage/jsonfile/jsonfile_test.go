@@ -94,6 +94,32 @@ func TestReplaceReportsAnUnsyncedRestore(t *testing.T) {
 	}
 }
 
+// Restore points an interrupted or failed write left behind hold superseded
+// private data; the next durable write removes them.
+func TestReplaceRemovesLeftoverRestorePoints(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := Replace(path, []byte("old")); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(filepath.Dir(path), ".state.json-123.previous")
+	if err := os.Link(path, stale); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(filepath.Dir(path), ".other.json-123.previous")
+	if err := os.WriteFile(other, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Replace(path, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(stale); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("restore point kept: %v", err)
+	}
+	if _, err := os.Lstat(other); err != nil {
+		t.Fatal("another file's restore point was removed")
+	}
+}
+
 func TestLoadIsStrict(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")

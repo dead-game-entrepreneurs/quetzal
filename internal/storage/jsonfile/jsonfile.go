@@ -22,7 +22,9 @@ import (
 // since the rename might not survive a crash. Disk and memory can differ
 // only when the restore also fails, the restore cannot be synced either, or
 // the volume refuses the hard link that keeps the restore point; the error
-// says so, and a kept previous file's path is in it.
+// says so, and a kept previous file's path is in it. Restore points hold
+// superseded private data (such as old password keys), so the next durable
+// write of the same path removes any that were left behind.
 func Replace(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*")
@@ -63,6 +65,7 @@ func Replace(path string, data []byte) error {
 	}
 	syncErr := syncDir(dir)
 	if syncErr == nil {
+		removeRestorePoints(path)
 		return nil
 	}
 	if !restorable {
@@ -80,6 +83,17 @@ func Replace(path string, data []byte) error {
 		return fmt.Errorf("sync %s: %w; the previous file is back but its restore is not synced either, so a crash could bring back the refused file: %v", dir, syncErr, err)
 	}
 	return fmt.Errorf("sync %s: %w (previous file restored)", dir, syncErr)
+}
+
+// removeRestorePoints deletes the restore points earlier writes of path left
+// behind (an interrupted write, a failed cleanup or a kept failed restore).
+// Only a durable new file supersedes them: until then one may be the only
+// known-good copy, so nothing else removes them.
+func removeRestorePoints(path string) {
+	stale, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+"-*.previous"))
+	for _, name := range stale {
+		_ = os.Remove(name)
+	}
 }
 
 // syncDir makes a rename in dir durable. Tests replace it.
