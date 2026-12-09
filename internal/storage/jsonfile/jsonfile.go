@@ -19,8 +19,10 @@ import (
 // matches what it will load: a refused password change keeps the old
 // password and tickets, a refused clan demotion keeps the officer, both on
 // disk and in memory. A directory that cannot be synced counts as refused,
-// since the rename might not survive a crash. Only if restoring the previous
-// file also fails can disk and memory differ (the error says so).
+// since the rename might not survive a crash. Disk and memory can differ
+// only when the restore also fails, the restore cannot be synced either, or
+// the volume refuses the hard link that keeps the restore point; the error
+// says so, and a kept previous file's path is in it.
 func Replace(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*")
@@ -41,16 +43,21 @@ func Replace(path string, data []byte) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	// A hard link keeps the previous file for restoring.
+	// A hard link keeps the previous file for restoring. A volume that
+	// refuses hard links still saves, without a restore point.
 	previous := f.Name() + ".previous"
-	hadPrevious := true
+	restorable, hadPrevious := true, true
 	if err := os.Link(path, previous); errors.Is(err, os.ErrNotExist) {
 		hadPrevious = false
 	} else if err != nil {
-		return err
-	} else {
-		defer os.Remove(previous)
+		restorable = false
 	}
+	keepPrevious := false
+	defer func() {
+		if restorable && hadPrevious && !keepPrevious {
+			_ = os.Remove(previous)
+		}
+	}()
 	if err := os.Rename(f.Name(), path); err != nil {
 		return err
 	}
@@ -58,16 +65,20 @@ func Replace(path string, data []byte) error {
 	if syncErr == nil {
 		return nil
 	}
-	var restoreErr error
+	if !restorable {
+		return fmt.Errorf("sync %s: %w; the new file is installed and may not match memory (no restore point: hard links unavailable)", dir, syncErr)
+	}
 	if hadPrevious {
-		restoreErr = os.Rename(previous, path)
-	} else {
-		restoreErr = os.Remove(path)
+		if err := os.Rename(previous, path); err != nil {
+			keepPrevious = true
+			return fmt.Errorf("sync %s: %w; restoring the previous file also failed (%v), so the new file may not match memory; the previous file is kept at %s", dir, syncErr, err, previous)
+		}
+	} else if err := os.Remove(path); err != nil {
+		return fmt.Errorf("sync %s: %w; removing the refused new file also failed, so it may not match memory: %v", dir, syncErr, err)
 	}
-	if restoreErr != nil {
-		return fmt.Errorf("sync %s: %w; restoring the previous file also failed, so it may not match memory: %v", dir, syncErr, restoreErr)
+	if err := syncDir(dir); err != nil {
+		return fmt.Errorf("sync %s: %w; the previous file is back but its restore is not synced either, so a crash could bring back the refused file: %v", dir, syncErr, err)
 	}
-	_ = syncDir(dir)
 	return fmt.Errorf("sync %s: %w (previous file restored)", dir, syncErr)
 }
 

@@ -47,8 +47,16 @@ func TestReplaceRestoresPreviousFileWhenDirectorySyncFails(t *testing.T) {
 	saved := syncDir
 	t.Cleanup(func() { syncDir = saved })
 	failed := errors.New("synthetic sync failure")
-	syncDir = func(string) error { return failed }
-	if err := Replace(path, []byte("new")); !errors.Is(err, failed) {
+	// Each write's first sync fails; the restore's sync succeeds.
+	calls := 0
+	syncDir = func(string) error {
+		calls++
+		if calls%2 == 1 {
+			return failed
+		}
+		return nil
+	}
+	if err := Replace(path, []byte("new")); !errors.Is(err, failed) || !strings.Contains(err.Error(), "(previous file restored)") {
 		t.Fatalf("error %v", err)
 	}
 	if err := Replace(fresh, []byte("new")); !errors.Is(err, failed) {
@@ -64,6 +72,25 @@ func TestReplaceRestoresPreviousFileWhenDirectorySyncFails(t *testing.T) {
 	entries, _ := os.ReadDir(filepath.Dir(path))
 	if len(entries) != 1 {
 		t.Fatalf("files left behind: %v", entries)
+	}
+}
+
+// When restoring cannot be synced either, the error says so instead of
+// claiming the previous file is back.
+func TestReplaceReportsAnUnsyncedRestore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := Replace(path, []byte("old")); err != nil {
+		t.Fatal(err)
+	}
+	saved := syncDir
+	t.Cleanup(func() { syncDir = saved })
+	syncDir = func(string) error { return errors.New("synthetic sync failure") }
+	err := Replace(path, []byte("new"))
+	if err == nil || strings.Contains(err.Error(), "(previous file restored)") || !strings.Contains(err.Error(), "not synced") {
+		t.Fatalf("error %v", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "old" {
+		t.Fatalf("contents %q", got)
 	}
 }
 
