@@ -55,8 +55,23 @@ func URL(t testing.TB) string {
 			t.Error(err)
 		}
 	})
+	// A dbname or database query setting would override the path.
+	query := target.Query()
+	query.Del("dbname")
+	query.Del("database")
+	target.RawQuery = query.Encode()
 	target.Path = "/" + name
-	return target.String()
+	test := target.String()
+	check, err := pgx.Connect(ctx, test)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer check.Close(ctx)
+	var current string
+	if err := check.QueryRow(ctx, `SELECT current_database()`).Scan(&current); err != nil || current != name {
+		t.Fatalf("test URL reaches database %q, not the one this test created (%v)", current, err)
+	}
+	return test
 }
 
 // Open returns a migrated, empty database closed at the end of the test.
