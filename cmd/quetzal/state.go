@@ -108,6 +108,9 @@ func importState(ctx context.Context, cfg app.Config, log *slog.Logger) error {
 	if !held.Empty() {
 		return fmt.Errorf("%w (it holds %d accounts, %d documents and %d keys; compare them with the state directory to check an earlier import)", postgres.ErrNotEmpty, held.Accounts, held.Documents, held.Keys)
 	}
+	if err := checkStateEntries(cfg.StateDir); err != nil {
+		return err
+	}
 	source := files{cfg.StateDir}
 	store, release, err := source.accounts(log)
 	if err != nil {
@@ -153,6 +156,30 @@ func importState(ctx context.Context, cfg app.Config, log *slog.Logger) error {
 		return err
 	}
 	log.Info("state imported into PostgreSQL", "accounts", len(all), "documents", len(documents), "keys", len(keys))
+	return nil
+}
+
+// checkStateEntries refuses a state file that is a symlink or other special
+// file, which the import would otherwise skip (and a title would then start
+// empty), before the account merge changes anything.
+func checkStateEntries(root string) error {
+	for _, t := range titles {
+		dir := tenantStateDir(root, t.key)
+		entries, err := os.ReadDir(dir)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.IsDir() || entry.Type().IsRegular() || !(strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".key")) {
+				continue
+			}
+			return fmt.Errorf("import %s: a symlink or special file, not a regular file; replace it with the file it points to and run the import again", filepath.Join(dir, name))
+		}
+	}
 	return nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/snowblind"
@@ -72,4 +73,26 @@ func TestImportedStateServesFromPostgres(t *testing.T) {
 		t.Fatalf("Cat's shared PID %d", pid)
 	}
 	quazaltest.Secure(t, addresses[1], tr, pid, ticket, 4).Register()
+}
+
+// A state file that is a symlink would be skipped and its title would start
+// empty, so the import refuses it before changing anything.
+func TestImportRefusesSymlinkedStateFiles(t *testing.T) {
+	cfg := testTenantsConfig(t)
+	cfg.DatabaseURL = pgtest.URL(t)
+	root := cfg.StateDir
+	rsv := filepath.Join(root, "tenants", "rsvpsp")
+	createAccounts(t, root, row{"Ace", "ace secret"})
+	createAccounts(t, rsv, row{"Bee", "bee secret"})
+	elsewhere := filepath.Join(t.TempDir(), "friends.json")
+	writeJSON(t, elsewhere, `{"friends":{},"requests":{}}`)
+	if err := os.Symlink(elsewhere, filepath.Join(rsv, "friends.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := importState(context.Background(), cfg, testLog()); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("import with a symlinked state file: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(rsv, "accounts.json")); err != nil {
+		t.Fatal("the refused import merged accounts anyway", err)
+	}
 }

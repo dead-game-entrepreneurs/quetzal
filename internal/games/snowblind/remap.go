@@ -16,6 +16,9 @@ import (
 // record, clans (founders, members, officers, unread notices, invitations,
 // declines and notice authors), friends and blocks, and stat round receipts.
 // old is the title's pre-global account store, used to validate the files.
+// It writes with the previous release's capacity (its limit plus the
+// newline it appended), which the loaders accept, so data that release held
+// always migrates.
 func Remap(dir, backup string, old *accounts.Store, m accounts.Remap) error {
 	if err := ranking.Remap(storage.File(filepath.Join(backup, "ranking.json")), storage.File(filepath.Join(dir, "ranking.json")), rankingSpec, m); err != nil {
 		return fmt.Errorf("Snowblind %w", err)
@@ -74,7 +77,7 @@ func remapClans(dir, backup string, old *accounts.Store, m accounts.Remap) error
 	if err := m.List(declined); err != nil {
 		return fmt.Errorf("Snowblind clan declines: %w", err)
 	}
-	return saveState(storage.File(filepath.Join(dir, "clans.json")), clanDisk{Version: 1, Clans: records, Invitations: invitations, Declined: declined}, maxClanStateBytes)
+	return saveState(storage.File(filepath.Join(dir, "clans.json")), clanDisk{Version: 1, Clans: records, Invitations: invitations, Declined: declined}, maxClanStateBytes+1)
 }
 
 func remapFriends(dir, backup string, old *accounts.Store, m accounts.Remap) error {
@@ -105,7 +108,7 @@ func remapFriends(dir, backup string, old *accounts.Store, m accounts.Remap) err
 		}
 		next.Blocks[i] = block
 	}
-	return saveState(storage.File(filepath.Join(dir, "friends.json")), next, maxFriendStateBytes)
+	return saveState(storage.File(filepath.Join(dir, "friends.json")), next, maxFriendStateBytes+1)
 }
 
 func remapStats(dir, backup string, old *accounts.Store, m accounts.Remap) error {
@@ -140,5 +143,5 @@ func remapStats(dir, backup string, old *accounts.Store, m accounts.Remap) error
 		round.Reports = reports
 		next.Rounds[key] = round
 	}
-	return saveState(storage.File(filepath.Join(dir, "stats.json")), next, maxStatsStateBytes)
+	return saveState(storage.File(filepath.Join(dir, "stats.json")), next, maxStatsStateBytes+1)
 }

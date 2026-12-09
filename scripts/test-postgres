@@ -1,7 +1,8 @@
 #!/bin/sh
 # Run Go tests against a disposable, unpublished PostgreSQL database.
 # Usage: scripts/test-postgres [go test arguments]  (default: the storage and import packages)
-# Packages run one at a time (-p 1) because they share the database.
+# Packages run one at a time (-p 1) because they share the database. Runs
+# offline: download modules first with `QUETZAL_GO_NETWORK=1 scripts/go mod download`.
 set -eu
 if [ "$#" -eq 0 ]; then set -- ./internal/storage/... ./tests/storage/... ./cmd/...; fi
 cd "$(dirname "$0")/.."
@@ -13,7 +14,8 @@ if ! docker volume inspect quetzal-gocache >/dev/null 2>&1; then
 fi
 pg_name="quetzal-storage-test-$$"
 trap 'docker rm -f "$pg_name" >/dev/null 2>&1 || true' EXIT HUP INT TERM
-docker run --rm -d --name "$pg_name" -e POSTGRES_PASSWORD=quetzal-test postgres:18 >/dev/null
+# No network: the tests reach the database over its loopback interface only.
+docker run --rm -d --network none --name "$pg_name" -e POSTGRES_PASSWORD=quetzal-test postgres:18 >/dev/null
 attempt=0
 until docker exec "$pg_name" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do
  attempt=$((attempt+1))

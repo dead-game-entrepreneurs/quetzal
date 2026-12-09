@@ -17,8 +17,12 @@ host). Set `POSTGRES_PASSWORD` (the superuser, used only to bootstrap) and
 `QUETZAL_DB_PASSWORD` in `.env`. The first start creates the `quetzal` role
 and a `quetzal` database it owns (`deploy/postgres/`); Quetzal connects as
 that role through `QUETZAL_DATABASE_URL` with the password in `PGPASSWORD`,
-so its login has no authority outside its own database. Schema migrations
-apply on startup. Quetzal refuses to start without a database unless
+so its login has no authority outside its own database. The database
+counts as healthy only once that login works. If a first start was
+interrupted and the login fails, repair it without touching the volume:
+`docker compose exec postgres /docker-entrypoint-initdb.d/10-quetzal-role.sh`
+creates whatever is missing and resets the role's password from `.env`.
+Schema migrations apply on startup. Quetzal refuses to start without a database unless
 `QUETZAL_STORAGE=files` keeps state in `QUETZAL_STATE_DIR` (development only;
 it wins over a set `QUETZAL_DATABASE_URL`).
 

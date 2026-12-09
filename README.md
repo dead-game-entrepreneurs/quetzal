@@ -459,9 +459,12 @@ with Quazal, Eidos, Atari or the games' publishers.
 
 ## Development
 
-The pinned Go toolchain runs in Docker; a local Go install is optional.
+The pinned Go toolchain runs in Docker; a local Go install is optional. It
+runs offline, so download the modules once (and after `go.mod` changes) with
+the network allowed:
 
 ```sh
+QUETZAL_GO_NETWORK=1 scripts/go mod download
 scripts/go test ./...
 scripts/test-postgres ./...
 scripts/go vet ./...

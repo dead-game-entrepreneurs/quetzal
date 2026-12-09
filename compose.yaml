@@ -16,7 +16,9 @@ services:
       - quetzal-postgres:/var/lib/postgresql
       - ./deploy/postgres:/docker-entrypoint-initdb.d:ro,Z
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d quetzal"]
+      # Healthy only once Quetzal's own login works over TCP, which the image's
+      # first-start initialisation (socket only) and an incomplete setup fail.
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$QUETZAL_DB_PASSWORD\" psql -h 127.0.0.1 -U quetzal -d quetzal -Atqc 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 3s
       retries: 20
