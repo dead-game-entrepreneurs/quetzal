@@ -90,6 +90,94 @@ Transient rooms are not persisted. Players must sign in again and create fresh
 rooms after a restart. The stock game can cache an expired room ID, so leave
 online mode completely or reboot without loading a save state.
 
+## Automatic deployment
+
+[`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) runs when the
+"Go" workflow (tests and publication audit) succeeds on a push to `main`. In the
+`production` environment (restricted to `main`) it streams `git archive` of that
+revision over SSH with a key that may run only
+[`deploy/quetzal-deploy`](../deploy/quetzal-deploy), the same procedure as
+Tubisoft's:
+
+1. accept only `deploy <40-hex revision>`, under `shared/deployment.lock`;
+2. refuse archive paths that are absolute or contain `..`, and unpack the
+   revision into `releases/<revision>`;
+3. validate the Compose configuration and build `quetzal:<revision>`;
+4. start PostgreSQL if it is stopped and take this deployment's own `pg_dump`
+   into `backups/pre-deploy-<timestamp>-<revision>/quetzal.dump`, printing its
+   path (migrations cannot be undone by an older image). It uses the deployed
+   release's Compose file, before any change the candidate makes;
+5. tag the running image `quetzal:rollback`, make the new one `quetzal:local`,
+   and `docker compose up -d --no-build --wait` with the release's
+   `compose.yaml` and the host's `shared/compose.local.yaml`;
+6. if Quetzal does not become healthy within 120 s, retag `:rollback` and bring
+   the previous release back up (after a migration this can fail; restore the
+   dump from step 4 as below); on success, point `current` at the release.
+
+A deploy that changes the image restarts Quetzal, which disconnects everyone
+signed in. Merge when a restart is acceptable.
+
+The host layout is `~/quetzal-service/{releases/<revision>, current, shared/.env,
+shared/compose.local.yaml, shared/data/, bin/quetzal, bin/backup, backups/}`.
+`shared/data/` is the directory Compose otherwise mounts from `./data` (state
+before the PostgreSQL import, captures, resources); `shared/compose.local.yaml`
+mounts it instead. `bin/quetzal` runs `docker compose --project-name quetzal
+--env-file shared/.env -f current/compose.yaml -f shared/compose.local.yaml`, and
+`bin/backup` keeps fourteen daily `pg_dump` archives in `backups/<timestamp>/`
+(cron).
+
+To restore after a failed migration, use the pre-deploy dump the failed
+deployment printed (the daily archives may postdate the migration):
+
+```sh
+dump=backups/pre-deploy-<timestamp>-<revision>/quetzal.dump  # from the deploy's output
+cd ~/quetzal-service && bash -euo pipefail -s "$dump" <<'RESTORE'
+dump=$1
+exec 9>shared/deployment.lock && flock 9   # no deployment can start meanwhile
+readlink current                           # the release the dump belongs to
+bin/quetzal stop quetzal
+bin/quetzal up -d --no-build --wait postgres
+test "$(docker inspect -f '{{range .Mounts}}{{if .Name}}{{.Name}} {{end}}{{end}}' quetzal-postgres-1)" = "quetzal_quetzal-postgres "
+bin/quetzal exec -T postgres pg_restore --list < "$dump" > /dev/null
+bin/quetzal exec -T postgres dropdb -U quetzal --if-exists quetzal < /dev/null
+bin/quetzal exec -T postgres psql -U postgres -c 'CREATE DATABASE quetzal OWNER quetzal' < /dev/null
+bin/quetzal exec -T postgres pg_restore -U quetzal -d quetzal --no-owner \
+  --exit-on-error --single-transaction < "$dump"
+bin/quetzal up -d --no-build --wait --wait-timeout 120 quetzal
+rm -f shared/recovery-required             # allow deployments again (only once healthy)
+RESTORE
+```
+
+with `current` and the `quetzal:local` image pointing at the release that
+matches the dump (the previous release's image is `quetzal:rollback`). A failed
+deployment whose rollback did not come up healthy writes
+`shared/recovery-required`, naming its dump; until that file is removed the
+deploy script refuses every revision.
+
+To set it up on a new host, as the deploy user (in the `docker` group):
+
+1. `mkdir -m 700 -p ~/quetzal-service/{releases,shared/data,bin,backups}`.
+2. Write `shared/.env` (mode 0600, as under [State and upgrades](#state-and-upgrades))
+   and `shared/compose.local.yaml`:
+   ```yaml
+   services:
+     quetzal:
+       volumes:
+         - /home/<user>/quetzal-service/shared/data:/data:Z
+   ```
+3. Install `bin/quetzal` and `bin/backup` as described above, and a daily cron
+   for `bin/backup`.
+4. Install `deploy/quetzal-deploy` as root-owned `/usr/local/sbin/quetzal-deploy`.
+5. Deploy the first revision once by hand:
+   `git archive <rev> | ssh <host> SSH_ORIGINAL_COMMAND="deploy <rev>" /usr/local/sbin/quetzal-deploy`,
+   or through the key once it is installed, so that `current` exists (import
+   the state first, as above, if moving an existing installation).
+6. Add a dedicated ed25519 key to the deploy user's `authorized_keys` as
+   `restrict,command="/usr/local/sbin/quetzal-deploy" <key>`, and set the
+   `production` environment secrets `QUETZAL_DEPLOY_KEY` (the private key),
+   `QUETZAL_KNOWN_HOSTS` (the host's verified `known_hosts` lines),
+   `QUETZAL_RACK_HOST` and `QUETZAL_RACK_USER`.
+
 ## Selecting games and reserving ports
 
 `QUETZAL_GAMES` defaults to `25tolife`. Set it to `tdu` or `25tolife,tdu` to
