@@ -24,12 +24,17 @@ title's saved data to the shared PIDs; see
 
 1. Stop Quetzal and back up the whole `data/state/` directory.
 2. Start the new release and read the log: `tenant accounts merged into shared
-   store` per title, and `account renamed in shared store` for each player whose
-   name belonged to someone else. `account-merge.json` at the state root lists
-   every moved account (old and new name and PID) for telling players.
-3. If startup stops with `account merge`, nothing of that title was changed
-   beyond the shared store: its original files are in
-   `tenants/<key>/pre-global-accounts/`. Fix the reported data and start again.
+   store` per title, and `account merged under another title's password` for
+   each player who must now sign in with another title's password.
+   `account-merge.json` at the state root lists every moved account (old and
+   new name and PID, and `"other_password": true` where the password changed)
+   for telling players.
+3. If startup stops with `account merge`, the title's live files may already
+   be partly re-keyed (Snowblind, for example, writes its ranking before its
+   clans), and the shared store may hold some of its accounts. The originals
+   are in `tenants/<key>/pre-global-accounts/`, and every retry reads only
+   those and reaches the same accounts and PIDs. Fix the reported data in that
+   backup copy, not in the live file, and start again.
 
 The account file is written in format version 3. Older releases refuse it, so
 rolling back means restoring the stopped-state backup, not just the image.
