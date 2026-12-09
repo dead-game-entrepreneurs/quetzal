@@ -25,6 +25,9 @@ func Remap(src, dst storage.Doc, m accounts.Remap) error {
 		if err != nil {
 			return fmt.Errorf("TDU title data: %w", err)
 		}
+		// Stats carry the player's name, which name lookups and the
+		// game's own leaderboard display match.
+		stats.Name = m.Name(stats.Name)
 		next.Games[shared] = stats
 	}
 	for key, event := range d.Events {
@@ -37,6 +40,7 @@ func Remap(src, dst storage.Doc, m accounts.Remap) error {
 		if err != nil {
 			return fmt.Errorf("TDU title data: %w", err)
 		}
+		event.Name = m.Name(event.Name)
 		next.Events[eventKey(shared, id)] = event
 	}
 	for id, file := range d.Files {
