@@ -256,9 +256,10 @@ func (b accountBackend) Commit(_ map[string]accounts.Account, a accounts.Account
 var ErrPIDTaken = errors.New("postgres: the PID already belongs to another account")
 
 // storedText is what a text column can hold of a client string: invalid
-// UTF-8 and NUL become U+FFFD, as the JSON account file stored them.
+// UTF-8 bytes and NUL become U+FFFD (accounts.StoredText), as the JSON
+// account file stored them.
 func storedText(s string) string {
-	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
+	return strings.ReplaceAll(accounts.StoredText(s), "\x00", "\uFFFD")
 }
 
 func saveAccount(ctx context.Context, tx pgx.Tx, a accounts.Account) error {

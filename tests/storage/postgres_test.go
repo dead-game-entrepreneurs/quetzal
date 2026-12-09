@@ -290,14 +290,14 @@ func TestContactsWithInvalidUTF8AreStored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.UpdateContact(ace.PID, "\xe9@example.test"); err != nil {
+	if err := store.UpdateContact(ace.PID, "\xff\xfe@example.test"); err != nil {
 		t.Fatalf("contact update: %v", err)
 	}
 	again, err := accounts.OpenBackend(db.Accounts(), accounts.Global)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := again.LookupPID(ace.PID); got.Contact != "�@example.test" {
+	if got, _ := again.LookupPID(ace.PID); got.Contact != "\uFFFD\uFFFD@example.test" {
 		t.Fatalf("contact %q", got.Contact)
 	}
 }

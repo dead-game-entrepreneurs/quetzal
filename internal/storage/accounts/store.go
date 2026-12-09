@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 
@@ -410,11 +411,31 @@ func (s *Store) CreateWithData(title, name string, initial kerberos.Key, contact
 	return s.create(name, initial, contact, map[string]Records{title: {Public: public, Private: private}})
 }
 
-// validContact is the contact as stored: invalid UTF-8 becomes U+FFFD (the
-// JSON file and PostgreSQL both store text), checked against the 255-byte
-// limit the loaders enforce after that conversion. NUL is refused.
+// StoredText is a client string as text storage keeps it: each invalid
+// UTF-8 byte becomes U+FFFD, as encoding/json writes it, so the JSON file
+// and PostgreSQL hold the same value.
+func StoredText(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	var b strings.Builder
+	for len(s) > 0 {
+		r, size := utf8.DecodeRuneInString(s)
+		if r == utf8.RuneError && size == 1 {
+			b.WriteString("\uFFFD")
+		} else {
+			b.WriteString(s[:size])
+		}
+		s = s[size:]
+	}
+	return b.String()
+}
+
+// validContact is the contact as stored (StoredText), checked against the
+// 255-byte limit the loaders enforce after that conversion, so no accepted
+// contact can make the store fail to load. NUL is refused.
 func validContact(contact string) (string, bool) {
-	contact = strings.ToValidUTF8(contact, "\uFFFD")
+	contact = StoredText(contact)
 	return contact, len(contact) <= 255 && strings.IndexByte(contact, 0) < 0
 }
 

@@ -233,10 +233,49 @@ func TestContactsAreCheckedAsStored(t *testing.T) {
 	if err := store.UpdateContact(ace.PID, "\xe9@example.test"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.LookupPID(ace.PID); got.Contact != "�@example.test" {
+	if got, _ := store.LookupPID(ace.PID); got.Contact != "\uFFFD@example.test" {
 		t.Fatalf("contact in memory %q", got.Contact)
 	}
 	if _, err := Open(path); err != nil {
 		t.Fatalf("store no longer loads: %v", err)
+	}
+}
+
+// Each invalid byte becomes its own U+FFFD, as encoding/json writes it, and
+// the 255-byte limit applies to that stored form at signup and on update.
+func TestContactConversionMatchesTheJSONFile(t *testing.T) {
+	if got := StoredText("\xff\xfe@x"); got != "\uFFFD\uFFFD@x" {
+		t.Fatalf("converted %q", got)
+	}
+	encoded, err := json.Marshal("\xff\xfe@x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded string
+	if err := json.Unmarshal(encoded, &decoded); err != nil || decoded != StoredText("\xff\xfe@x") {
+		t.Fatalf("JSON keeps %q", decoded)
+	}
+	store, err := Open(filepath.Join(t.TempDir(), "accounts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One invalid byte stores as three: 84 of them fill 252 bytes.
+	fits := strings.Repeat("\xe9", 84) + "abc"     // 255 bytes stored
+	tooLong := strings.Repeat("\xe9", 84) + "abcd" // 256 bytes stored
+	if _, err := store.CreateWithContact("Ace", kerberos.InitialKey([]byte("a")), fits); err != nil {
+		t.Fatalf("signup at the limit: %v", err)
+	}
+	if _, err := store.CreateWithContact("Bee", kerberos.InitialKey([]byte("b")), tooLong); err == nil {
+		t.Fatal("signup over the limit accepted")
+	}
+	ace, _ := store.Lookup("Ace")
+	if len(ace.Contact) != 255 {
+		t.Fatalf("stored contact is %d bytes", len(ace.Contact))
+	}
+	if err := store.UpdateContact(ace.PID, tooLong); err == nil {
+		t.Fatal("update over the limit accepted")
+	}
+	if err := store.UpdateContact(ace.PID, fits); err != nil {
+		t.Fatalf("update at the limit: %v", err)
 	}
 }
