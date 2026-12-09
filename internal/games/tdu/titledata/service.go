@@ -7,11 +7,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
 
 type Accounts interface {
-	LookupPID(uint32) (quazal.Account, bool)
+	LookupPID(uint32) (accounts.Account, bool)
 }
 type Service struct {
 	store    *Store
@@ -24,7 +28,7 @@ func New(store *Store, accounts Accounts) (*Service, error) {
 	}
 	return &Service{store, accounts}, nil
 }
-func (s *Service) Handle(pid uint32, q quazal.Request) ([]byte, error) {
+func (s *Service) Handle(pid uint32, q rmc.Request) ([]byte, error) {
 	a, ok := s.accounts.LookupPID(pid)
 	if !ok {
 		return nil, errors.New("unknown title data account")
@@ -35,9 +39,9 @@ func (s *Service) Handle(pid uint32, q quazal.Request) ([]byte, error) {
 	case 103:
 		return s.stats(a, q)
 	}
-	return nil, errors.New("unsupported title data protocol")
+	return nil, service.Unsupported("unsupported title data protocol")
 }
-func (s *Service) stats(a quazal.Account, q quazal.Request) ([]byte, error) {
+func (s *Service) stats(a accounts.Account, q rmc.Request) ([]byte, error) {
 	r := reader{b: q.Args}
 	switch q.Method {
 	case 1:
@@ -176,7 +180,7 @@ func (s *Service) stats(a quazal.Account, q quazal.Request) ([]byte, error) {
 		}
 		return b, nil
 	default:
-		return nil, errors.New("unsupported event statistics method")
+		return nil, service.Unsupported("unsupported event statistics method")
 	}
 }
 func sortedGames(d diskState, selector uint32) []GameStats {
@@ -232,7 +236,7 @@ func slicePage[T any](rows []T, start, count uint32) []T {
 	end := min(uint64(len(rows)), uint64(start)+uint64(count))
 	return rows[int(start):int(end)]
 }
-func (s *Service) challenge(a quazal.Account, q quazal.Request) ([]byte, error) {
+func (s *Service) challenge(a accounts.Account, q rmc.Request) ([]byte, error) {
 	r := reader{b: q.Args}
 	switch q.Method {
 	case 1:
@@ -312,6 +316,6 @@ func (s *Service) challenge(a quazal.Account, q quazal.Request) ([]byte, error) 
 		}
 		return b, nil
 	default:
-		return nil, errors.New("unsupported challenge method")
+		return nil, service.Unsupported("unsupported challenge method")
 	}
 }

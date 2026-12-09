@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 func testRegistry() (*registry, *time.Time) {
@@ -34,9 +36,9 @@ func call(t *testing.T, s *registry, p prudp.Peer, pid uint32, protocol byte, me
 	var out []byte
 	var err error
 	if protocol == 50 {
-		out, err = s.extension(p, pid, quazal.Request{Protocol: 50, Method: method, Args: args})
+		out, err = s.extension(p, pid, rmc.Request{Protocol: 50, Method: method, Args: args})
 	} else {
-		out, err = s.matchmaking(p, pid, quazal.Request{Protocol: 21, Method: method, Args: args})
+		out, err = s.matchmaking(p, pid, rmc.Request{Protocol: 21, Method: method, Args: args})
 	}
 	if err != nil {
 		t.Fatalf("%d/%d: %v", protocol, method, err)
@@ -70,8 +72,8 @@ func TestOwnerDepartureMigrationAndExpiry(t *testing.T) {
 		t.Fatal("participant could not claim orphaned gathering")
 	}
 	found := call(t, s, b, 1002, 21, 21, u32(gid))
-	r := reader{b: found[1:]}
-	data := r.any(maxGatheringPayload)
+	r := ddl.NewReader(found[1:])
+	data := readAny(r, maxGatheringPayload)
 	if binary.LittleEndian.Uint32(data.Payload[offsetOwner:]) != 1001 || binary.LittleEndian.Uint32(data.Payload[offsetHost:]) != 1001 {
 		t.Fatal("migration did not restamp owner and host")
 	}
@@ -105,11 +107,11 @@ func TestCapacityAndValidation(t *testing.T) {
 		t.Fatal("full gathering accepted a participant")
 	}
 	for name, payload := range map[string][]byte{
-		"unknown type":  putAny(nil, quazal.AnyData{Type: "TTLSession", Payload: wccPayload()}),
-		"bad body size": putAny(nil, quazal.AnyData{Type: "WCCGathering", Payload: append(wccPayload(), 0)}),
-		"short":         putAny(nil, quazal.AnyData{Type: "WCCGathering", Payload: u32(0)}),
+		"unknown type":  ddl.AppendAny(nil, ddl.AnyData{Type: "TTLSession", Payload: wccPayload()}),
+		"bad body size": ddl.AppendAny(nil, ddl.AnyData{Type: "WCCGathering", Payload: append(wccPayload(), 0)}),
+		"short":         ddl.AppendAny(nil, ddl.AnyData{Type: "WCCGathering", Payload: u32(0)}),
 	} {
-		if _, err := s.matchmaking(host, 1000, quazal.Request{Protocol: 21, Method: 1, Args: payload}); err == nil {
+		if _, err := s.matchmaking(host, 1000, rmc.Request{Protocol: 21, Method: 1, Args: payload}); err == nil {
 			t.Fatalf("%s accepted", name)
 		}
 	}
@@ -117,18 +119,18 @@ func TestCapacityAndValidation(t *testing.T) {
 		call(t, s, b, 1002, 21, 1, wccGathering(0, 2, false))
 	}
 	call(t, s, b, 1002, 21, 1, wccGathering(0, 2, false))
-	if _, err := s.matchmaking(b, 1002, quazal.Request{Protocol: 21, Method: 1, Args: wccGathering(0, 2, false)}); err == nil {
+	if _, err := s.matchmaking(b, 1002, rmc.Request{Protocol: 21, Method: 1, Args: wccGathering(0, 2, false)}); err == nil {
 		t.Fatal("connection exceeded its gathering limit")
 	}
 	unregistered := prudp.Peer{ID: 9, LocalPort: SecurePort}
-	if _, err := s.matchmaking(unregistered, 1009, quazal.Request{Protocol: 21, Method: 17, Args: cat(str("WCCGathering"), u32(0), u32(1))}); err == nil {
+	if _, err := s.matchmaking(unregistered, 1009, rmc.Request{Protocol: 21, Method: 17, Args: cat(str("WCCGathering"), u32(0), u32(1))}); err == nil {
 		t.Fatal("unregistered connection reached matchmaking")
 	}
 }
 
 func wccPayload() []byte {
-	r := reader{b: wccGathering(0, 4, false)}
-	return r.any(maxGatheringPayload).Payload
+	r := ddl.NewReader(wccGathering(0, 4, false))
+	return readAny(r, maxGatheringPayload).Payload
 }
 
 func TestProbesAndConnectionLookupRequireSharedGathering(t *testing.T) {
@@ -195,8 +197,8 @@ func FuzzMatchmakingArguments(f *testing.F) {
 	f.Fuzz(func(t *testing.T, method uint32, args []byte) {
 		s, _ := testRegistry()
 		p := player(s, 1, 1000)
-		_, _ = s.matchmaking(p, 1000, quazal.Request{Protocol: 21, Method: method % 40, Args: args})
-		_, _ = s.extension(p, 1000, quazal.Request{Protocol: 50, Method: method % 6, Args: args})
+		_, _ = s.matchmaking(p, 1000, rmc.Request{Protocol: 21, Method: method % 40, Args: args})
+		_, _ = s.extension(p, 1000, rmc.Request{Protocol: 50, Method: method % 6, Args: args})
 	})
 }
 
@@ -266,17 +268,17 @@ func retailGathering(t *testing.T, players byte) []byte {
 		t.Fatal("fixture", err, len(payload))
 	}
 	payload[len(payload)-cardTableTail+cardTableNumPlayers] = players
-	return putAny(nil, quazal.AnyData{Type: "WCCGathering", Payload: payload})
+	return ddl.AppendAny(nil, ddl.AnyData{Type: "WCCGathering", Payload: payload})
 }
 
 func listedPlayers(t *testing.T, s *registry, p prudp.Peer, pid uint32) (owner uint32, players uint16, n uint32) {
 	t.Helper()
-	r := reader{b: call(t, s, p, pid, 21, 17, cat(str("WCCGathering"), u32(0), u32(10)))}
-	n = r.u32()
+	r := ddl.NewReader(call(t, s, p, pid, 21, 17, cat(str("WCCGathering"), u32(0), u32(10))))
+	n = r.U32()
 	if n == 0 {
 		return 0, 0, 0
 	}
-	data := r.any(maxGatheringPayload)
+	data := readAny(r, maxGatheringPayload)
 	owner = binary.LittleEndian.Uint32(data.Payload[offsetOwner:])
 	players = binary.LittleEndian.Uint16(data.Payload[len(data.Payload)-cardTableTail+cardTableNumPlayers:])
 	return owner, players, n
@@ -291,10 +293,10 @@ func TestHostLeavingKeepsTableJoinable(t *testing.T) {
 	call(t, s, host, 1000, 21, 11, cat(u32(gid), str("")))
 	call(t, s, joiner, 1001, 21, 11, cat(u32(gid), str("")))
 	update := retailGathering(t, 2)
-	r := reader{b: update}
-	data := r.any(maxGatheringPayload)
+	r := ddl.NewReader(update)
+	data := readAny(r, maxGatheringPayload)
 	binary.LittleEndian.PutUint32(data.Payload[offsetID:], gid)
-	if !bytes.Equal(call(t, s, host, 1000, 21, 4, putAny(nil, data)), []byte{1}) {
+	if !bytes.Equal(call(t, s, host, 1000, 21, 4, ddl.AppendAny(nil, data)), []byte{1}) {
 		t.Fatal("host update")
 	}
 	if _, players, _ := listedPlayers(t, s, host, 1000); players != 2 {

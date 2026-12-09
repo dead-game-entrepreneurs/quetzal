@@ -10,8 +10,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
 
 // Gathering classes declared by the title's DDL metadata (namespace WCCPS2).
@@ -38,7 +44,7 @@ const (
 	orphanGrace           = 30 * time.Second
 )
 
-var errUnsupported = errors.New("unsupported matchmaking method")
+var errUnsupported = service.Unsupported("unsupported matchmaking method")
 
 type connection struct {
 	port uint16
@@ -57,7 +63,7 @@ type liveConnection struct {
 
 type gathering struct {
 	owner      connection
-	data       quazal.AnyData
+	data       ddl.AnyData
 	members    map[connection]string
 	sessionURL string
 	// A departed owner's gathering stays reachable by its participants until
@@ -75,8 +81,8 @@ type registry struct {
 	live       map[connection]liveConnection
 	// Server-initiated NAT probes (3/2) and other calls (14/1 notification
 	// events) queued for the secure transport.
-	probes    []quazal.ProbeInstruction
-	calls     []quazal.ServerCall
+	probes    []rendezvous.ProbeInstruction
+	calls     []rendezvous.ServerCall
 	lastProbe map[[2]connection]time.Time
 }
 
@@ -89,21 +95,21 @@ func newRegistry(log *slog.Logger, name func(uint32) string) *registry {
 
 // validateGathering checks the SDK base header and bounds without
 // interpreting the title-specific tail.
-func validateGathering(data quazal.AnyData) error {
+func validateGathering(data ddl.AnyData) error {
 	p := data.Payload
 	if !gatheringTypes[data.Type] || len(p) > maxGatheringPayload || len(p) < offsetDescription+3 {
-		return quazal.ErrRMC
+		return ddl.ErrMalformed
 	}
 	if binary.LittleEndian.Uint32(p[offsetBody:]) != uint32(len(p)-4) {
-		return quazal.ErrRMC
+		return ddl.ErrMalformed
 	}
 	min, max := binary.LittleEndian.Uint16(p[16:]), binary.LittleEndian.Uint16(p[offsetMax:])
 	if max != 0 && min > max {
-		return quazal.ErrRMC
+		return ddl.ErrMalformed
 	}
-	r := reader{b: p[offsetDescription:]}
-	r.str(256)
-	return r.err
+	r := ddl.NewReader(p[offsetDescription:])
+	r.String(256)
+	return r.Err()
 }
 
 func capacity(g *gathering) int {
@@ -137,9 +143,9 @@ func (g *gathering) syncPlayers() {
 	if g.data.Type != "WCCGathering" && g.data.Type != "WackyGathering" {
 		return
 	}
-	r := reader{b: g.data.Payload[offsetDescription:]}
-	r.str(256)
-	if r.err != nil || len(r.b) != cardTableTail {
+	r := ddl.NewReader(g.data.Payload[offsetDescription:])
+	r.String(256)
+	if r.Err() != nil || r.Remaining() != cardTableTail {
 		return
 	}
 	at := len(g.data.Payload) - cardTableTail + cardTableNumPlayers
@@ -215,9 +221,9 @@ func (s *registry) pageLocked(ids []uint32, offset, size uint32) []byte {
 	size = min(size, maxPage)
 	start := min(uint64(offset), uint64(len(ids)))
 	end := min(start+uint64(size), uint64(len(ids)))
-	b := putU32(nil, uint32(end-start))
+	b := ddl.AppendU32(nil, uint32(end-start))
 	for _, id := range ids[start:end] {
-		b = putAny(b, s.gatherings[id].data)
+		b = ddl.AppendAny(b, s.gatherings[id].data)
 	}
 	return b
 }
@@ -254,9 +260,9 @@ func validSessionURL(url string) bool {
 // matchmaking handles the MatchMakingProtocol (21) methods called by the
 // title (1, 2, 4, 11, 12, 16, 17, 21, 26, 29, 30, 36) plus read-only
 // companions that share the same records.
-func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	c := connectionOf(peer, pid)
-	r := reader{b: request.Args}
+	r := ddl.NewReader(request.Args)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pruneLocked()
@@ -265,9 +271,9 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request quazal.Reque
 	}
 	switch request.Method {
 	case 1: // RegisterGathering(any<Gathering>) -> u32 gid
-		data := r.any(maxGatheringPayload)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		data := readAny(r, maxGatheringPayload)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		if err := validateGathering(data); err != nil {
 			s.log.Warn("wcc gathering rejected", "pid", pid, "type", data.Type, "bytes", len(data.Payload))
@@ -291,11 +297,11 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request quazal.Reque
 		g.stamp(id, pid)
 		s.gatherings[id] = g
 		s.log.Info("wcc gathering registered", "gid", id, "pid", pid, "type", data.Type)
-		return putU32(nil, id), nil
+		return ddl.AppendU32(nil, id), nil
 	case 4: // UpdateGathering(any<Gathering>) -> bool
-		data := r.any(maxGatheringPayload)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		data := readAny(r, maxGatheringPayload)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		if err := validateGathering(data); err != nil {
 			return nil, err
@@ -303,20 +309,20 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request quazal.Reque
 		id := binary.LittleEndian.Uint32(data.Payload[offsetID:])
 		g := s.gatherings[id]
 		if g == nil || g.owner != c || g.data.Type != data.Type || !g.visible() {
-			return putBool(nil, false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		next := &gathering{data: data}
 		if len(g.members) > capacity(next) {
-			return putBool(nil, false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		g.data = data
 		g.stamp(id, pid)
-		return putBool(nil, true), nil
+		return ddl.AppendBool(nil, true), nil
 	case 17: // FindByType(String, ResultRange) -> list<any<Gathering>>
-		kind := r.str(64)
-		offset, size := r.u32(), r.u32()
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		kind := r.String(64)
+		offset, size := r.U32(), r.U32()
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		var ids []uint32
 		for id, g := range s.gatherings {
@@ -326,9 +332,9 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request quazal.Reque
 		}
 		return s.pageLocked(ids, offset, size), nil
 	case 20: // FindByID(list<u32>) -> list<any<Gathering>>
-		wanted := r.ids(256)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		wanted := readIDs(r, 256)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		var ids []uint32
 		seen := map[uint32]bool{}
@@ -340,10 +346,10 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request quazal.Reque
 		}
 		return s.pageLocked(ids, 0, maxPage), nil
 	case 22: // FindByOwner(u32, ResultRange) -> list<any<Gathering>>
-		owner := r.u32()
-		offset, size := r.u32(), r.u32()
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		owner := r.U32()
+		offset, size := r.U32(), r.U32()
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		var ids []uint32
 		for id, g := range s.gatherings {
@@ -353,70 +359,70 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request quazal.Reque
 		}
 		return s.pageLocked(ids, offset, size), nil
 	case 36: // MigrateGatheringOwnership(u32, list<u32>) -> bool
-		id := r.u32()
-		candidates := r.ids(32)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		id := r.U32()
+		candidates := readIDs(r, 32)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
-		return putBool(nil, s.migrateLocked(c, id, candidates)), nil
+		return ddl.AppendBool(nil, s.migrateLocked(c, id, candidates)), nil
 	}
 
-	id := r.u32()
+	id := r.U32()
 	var text string
 	var state uint32
 	switch request.Method {
 	case 11, 12, 26, 27:
-		text = r.str(512)
+		text = r.String(512)
 	case 30:
-		state = r.u32()
+		state = r.U32()
 	case 2, 13, 15, 16, 21, 28, 29:
 	default:
 		return nil, errUnsupported
 	}
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	g := s.gatherings[id]
 	member := g != nil && (g.owner == c || g.hasPID(pid))
 	switch request.Method {
 	case 2: // UnregisterGathering(u32) -> bool
 		if g == nil || g.owner != c {
-			return putBool(nil, false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		delete(s.gatherings, id)
 		s.log.Info("wcc gathering closed", "gid", id, "reason", "unregistered")
-		return putBool(nil, true), nil
+		return ddl.AppendBool(nil, true), nil
 	case 11: // Participate(u32, String) -> bool
 		if g == nil {
-			return putBool(nil, false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		if _, ok := g.members[c]; ok {
-			return putBool(nil, true), nil
+			return ddl.AppendBool(nil, true), nil
 		}
 		if !g.visible() && !member || len(g.members) >= capacity(g) {
-			return putBool(nil, false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		g.members[c] = text
 		s.log.Info("wcc participant joined", "gid", id, "pid", pid, "participants", len(g.members))
-		return putBool(nil, true), nil
+		return ddl.AppendBool(nil, true), nil
 	case 12: // CancelParticipation(u32, String) -> bool
-		return putBool(nil, s.leaveLocked(c, id)), nil
+		return ddl.AppendBool(nil, s.leaveLocked(c, id)), nil
 	case 13: // GetParticipants(u32) -> list<u32>
 		if g == nil {
-			return putU32(nil, 0), nil
+			return ddl.AppendU32(nil, 0), nil
 		}
 		ids := g.memberPIDs()
-		b := putU32(nil, uint32(len(ids)))
+		b := ddl.AppendU32(nil, uint32(len(ids)))
 		for _, id := range ids {
-			b = putU32(b, id)
+			b = ddl.AppendU32(b, id)
 		}
 		return b, nil
 	case 15: // GetDetailedParticipants(u32) -> list<ParticipantDetails>
 		if g == nil {
-			return putU32(nil, 0), nil
+			return ddl.AppendU32(nil, 0), nil
 		}
 		ids := g.memberPIDs()
-		b := putU32(nil, uint32(len(ids)))
+		b := ddl.AppendU32(nil, uint32(len(ids)))
 		for _, member := range ids {
 			message := ""
 			for mc, m := range g.members {
@@ -425,53 +431,53 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request quazal.Reque
 					break
 				}
 			}
-			b = putU32(b, member)
-			b = putString(b, s.name(member))
-			b = putString(b, message)
+			b = ddl.AppendU32(b, member)
+			b = ddl.AppendString(b, s.name(member))
+			b = ddl.AppendString(b, message)
 		}
 		return b, nil
 	case 16: // GetParticipantsURLs(u32) -> list<StationURL>
 		if g == nil || !g.visible() && !member {
-			return putU32(nil, 0), nil
+			return ddl.AppendU32(nil, 0), nil
 		}
 		urls := s.urlsLocked(g)
-		b := putU32(nil, uint32(len(urls)))
+		b := ddl.AppendU32(nil, uint32(len(urls)))
 		for _, u := range urls {
-			b = putString(b, u)
+			b = ddl.AppendString(b, u)
 		}
 		return b, nil
 	case 21: // FindBySingleID(u32) -> bool, any<Gathering>
 		if g == nil || !g.visible() && !member {
-			return putAny(putBool(nil, false), quazal.AnyData{}), nil
+			return ddl.AppendAny(ddl.AppendBool(nil, false), ddl.AnyData{}), nil
 		}
-		return putAny(putBool(nil, true), g.data), nil
+		return ddl.AppendAny(ddl.AppendBool(nil, true), g.data), nil
 	case 26, 27: // LaunchSession / UpdateSessionURL(u32, String) -> bool
 		// The retail host launches with an empty URL: peers then reach it
 		// through its registered StationURL (21/16, 11/3).
 		if g == nil || g.owner != c || text != "" && !validSessionURL(text) {
-			return putBool(nil, false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		g.sessionURL = text
 		s.log.Info("wcc session launched", "gid", id, "pid", pid, "method", request.Method)
-		return putBool(nil, true), nil
+		return ddl.AppendBool(nil, true), nil
 	case 28: // GetSessionURL(u32) -> bool, String
 		ok := g != nil && g.sessionURL != "" && (g.visible() || member)
 		url := ""
 		if ok {
 			url = g.sessionURL
 		}
-		return putString(putBool(nil, ok), url), nil
+		return ddl.AppendString(ddl.AppendBool(nil, ok), url), nil
 	case 29: // GetState(u32) -> bool, u32
 		if g == nil {
-			return putU32(putBool(nil, false), 0), nil
+			return ddl.AppendU32(ddl.AppendBool(nil, false), 0), nil
 		}
-		return putU32(putBool(nil, true), binary.LittleEndian.Uint32(g.data.Payload[offsetState:])), nil
+		return ddl.AppendU32(ddl.AppendBool(nil, true), binary.LittleEndian.Uint32(g.data.Payload[offsetState:])), nil
 	case 30: // SetState(u32, u32) -> bool
 		if g == nil || g.owner != c || !g.visible() {
-			return putBool(nil, false), nil
+			return ddl.AppendBool(nil, false), nil
 		}
 		binary.LittleEndian.PutUint32(g.data.Payload[offsetState:], state)
-		return putBool(nil, true), nil
+		return ddl.AppendBool(nil, true), nil
 	}
 	return nil, errUnsupported
 }
@@ -540,23 +546,23 @@ const ownershipChanged = 4000
 // type, param1, param2, String) to every remaining participant except the
 // caller of 21/36. Sending it to the caller could toggle its host state.
 func (s *registry) notifyOwnershipLocked(g *gathering, caller connection, gid, owner uint32) {
-	args := putU32(nil, caller.pid)
-	args = putU32(args, ownershipChanged)
-	args = putU32(args, gid)
-	args = putU32(args, owner)
-	args = putString(args, "")
+	args := ddl.AppendU32(nil, caller.pid)
+	args = ddl.AppendU32(args, ownershipChanged)
+	args = ddl.AppendU32(args, gid)
+	args = ddl.AppendU32(args, owner)
+	args = ddl.AppendString(args, "")
 	for mc := range g.members {
 		live, ok := s.live[mc]
 		if mc == caller || !ok || len(s.calls) >= maxProbes {
 			continue
 		}
-		s.calls = append(s.calls, quazal.ServerCall{Peer: live.peer, Protocol: 14, Method: 1, Args: args})
+		s.calls = append(s.calls, rendezvous.ServerCall{Peer: live.peer, Protocol: 14, Method: 1, Args: args})
 		s.log.Info("wcc ownership notification queued", "gid", gid, "to", mc.pid, "owner", owner)
 	}
 }
 
 // serverCalls is drained by the secure transport with probe instructions.
-func (s *registry) serverCalls() []quazal.ServerCall {
+func (s *registry) serverCalls() []rendezvous.ServerCall {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.calls
@@ -566,33 +572,33 @@ func (s *registry) serverCalls() []quazal.ServerCall {
 
 // extension handles MatchMakingProtocolExt (50) methods 1-4. Method 5,
 // GetGatheringRelations, is declared by this build but not yet mapped.
-func (s *registry) extension(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
-	r := reader{b: request.Args}
+func (s *registry) extension(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+	r := ddl.NewReader(request.Args)
 	switch request.Method {
 	case 1: // EndParticipation(u32, String) -> bool
-		id := r.u32()
-		r.str(512)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		id := r.U32()
+		r.String(512)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		return putBool(nil, s.leaveLocked(connectionOf(peer, pid), id)), nil
+		return ddl.AppendBool(nil, s.leaveLocked(connectionOf(peer, pid), id)), nil
 	case 2, 3: // GetParticipants / GetDetailedParticipants(u32, bool onlyActive)
-		id := r.u32()
-		b := r.take(1)
-		if !r.done() || b[0] > 1 {
-			return nil, quazal.ErrRMC
+		id := r.U32()
+		b := r.Raw(1)
+		if !r.Done() || b[0] > 1 {
+			return nil, ddl.ErrMalformed
 		}
 		method := uint32(13)
 		if request.Method == 3 {
 			method = 15
 		}
-		return s.matchmaking(peer, pid, quazal.Request{Protocol: 21, Method: method, Args: putU32(nil, id)})
+		return s.matchmaking(peer, pid, rmc.Request{Protocol: 21, Method: method, Args: ddl.AppendU32(nil, id)})
 	case 4: // GetParticipantsURLs(list<u32>) -> list<GatheringURLs>
-		ids := r.ids(32)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		ids := readIDs(r, 32)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -608,13 +614,13 @@ func (s *registry) extension(peer prudp.Peer, pid uint32, request quazal.Request
 			seen[id] = true
 			count++
 			urls := s.urlsLocked(g)
-			out = putU32(out, id)
-			out = putU32(out, uint32(len(urls)))
+			out = ddl.AppendU32(out, id)
+			out = ddl.AppendU32(out, uint32(len(urls)))
 			for _, u := range urls {
-				out = putString(out, u)
+				out = ddl.AppendString(out, u)
 			}
 		}
-		return append(putU32(nil, count), out...), nil
+		return append(ddl.AppendU32(nil, count), out...), nil
 	}
 	return nil, errUnsupported
 }
@@ -744,12 +750,12 @@ func (s *registry) queueProbeLocked(prober, toward connection) {
 		return
 	}
 	s.lastProbe[key] = now
-	s.probes = append(s.probes, quazal.ProbeInstruction{Peer: source.peer, URL: target.url + ";RVCID=" + cid})
+	s.probes = append(s.probes, rendezvous.ProbeInstruction{Peer: source.peer, URL: target.url + ";RVCID=" + cid})
 	s.log.Info("wcc probe queued", "prober", prober.pid, "toward", toward.pid)
 }
 
 // probeInstructions is drained by the secure transport, including on idle ticks.
-func (s *registry) probeInstructions() []quazal.ProbeInstruction {
+func (s *registry) probeInstructions() []rendezvous.ProbeInstruction {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.probes

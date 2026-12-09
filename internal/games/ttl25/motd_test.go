@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 func TestMOTDLocalesReloadAndRetainLastValidMessage(t *testing.T) {
@@ -48,9 +50,9 @@ func TestMOTDLocalesReloadAndRetainLastValidMessage(t *testing.T) {
 
 func TestCommunityMOTDReturnsSDKString(t *testing.T) {
 	f := newCommunityFixture(t)
-	b := communityCall(t, f.c, f.pa, f.a.PID, 38, rankingString(nil, "English"))
-	r := rankingReader{b: b}
-	if r.str() != defaultMOTD || !r.done() {
+	b := communityCall(t, f.c, f.pa, f.a.PID, 38, ddl.AppendString(nil, "English"))
+	r := ddl.NewReader(b)
+	if r.String(255) != defaultMOTD || !r.Done() {
 		t.Fatal("invalid MOTD reply")
 	}
 }

@@ -6,8 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // Admit only currently published room endpoints. Private rooms require an
@@ -146,7 +147,7 @@ func (s *sessionRegistry) participantURLsFor(caller sessionOwner, gid uint32, ro
 // RVCID identifies the native NAT probe record. Secure registration assigns
 // CID; the retail host adds the same value when publishing its native URL.
 func nativeStationURL(url string) string {
-	return quazal.WithRVCID(url)
+	return ddl.WithRVCID(url)
 }
 
 func (s *sessionRegistry) connectionURLs(peer prudp.Peer, pid, cid, targetPID uint32) ([]string, error) {

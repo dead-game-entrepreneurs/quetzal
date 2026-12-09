@@ -9,16 +9,19 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // friendEvent checks a 14/1 friend notification.
-func friendEvent(t *testing.T, call quazal.Request, source, relationship uint32, name string) {
+func friendEvent(t *testing.T, call rmc.Request, source, relationship uint32, name string) {
 	t.Helper()
-	r := reader{b: call.Args}
-	if call.Protocol != 14 || call.Method != 1 || r.u32() != source || r.u32() != eventFriend ||
-		r.u32() != source || r.u32() != relationship || r.str(64) != name || !r.done() {
+	r := ddl.NewReader(call.Args)
+	if call.Protocol != 14 || call.Method != 1 || r.U32() != source || r.U32() != eventFriend ||
+		r.U32() != source || r.U32() != relationship || r.String(64) != name || !r.Done() {
 		t.Fatalf("friend event %d/%d %x", call.Protocol, call.Method, call.Args)
 	}
 }
@@ -34,13 +37,13 @@ type friendRow struct {
 
 func friendRows(t *testing.T, b []byte) []friendRow {
 	t.Helper()
-	r := reader{b: b}
-	rows := make([]friendRow, r.u32())
+	r := ddl.NewReader(b)
+	rows := make([]friendRow, r.U32())
 	for i := range rows {
-		rows[i] = friendRow{pid: r.u32(), name: r.str(64), status: r.str(64), friend: r.bool(), incoming: r.bool(),
-			outgoing: r.bool(), rating: r.u32(), playing: r.str(64)}
+		rows[i] = friendRow{pid: r.U32(), name: r.String(64), status: r.String(64), friend: r.Bool(), incoming: r.Bool(),
+			outgoing: r.Bool(), rating: r.U32(), playing: r.String(64)}
 	}
-	if !r.done() {
+	if !r.Done() {
 		t.Fatalf("friends list %x", b)
 	}
 	return rows
@@ -150,7 +153,7 @@ func TestFriendsCrossRequestsAndStoredState(t *testing.T) {
 	g.registered(prudp.Peer{ID: 1}, 1000, "")
 	call := func(pid, method uint32, args []byte) []byte {
 		t.Helper()
-		reply, ok, err := s.friends(pid, quazal.Request{Protocol: FriendsProtocol, Method: method, Args: args})
+		reply, ok, err := s.friends(pid, rmc.Request{Protocol: FriendsProtocol, Method: method, Args: args})
 		if !ok || err != nil {
 			t.Fatal(ok, err)
 		}
@@ -165,14 +168,14 @@ func TestFriendsCrossRequestsAndStoredState(t *testing.T) {
 	if len(calls) != 1 {
 		t.Fatalf("notifications %+v", calls)
 	}
-	friendEvent(t, quazal.Request{Protocol: 14, Method: 1, Args: calls[0].Args}, 1001, friendAccepted, "Sneed")
+	friendEvent(t, rmc.Request{Protocol: 14, Method: 1, Args: calls[0].Args}, 1001, friendAccepted, "Sneed")
 	if rel := s.relationLocked(1000, 1001); rel != (relation{friend: true}) {
 		t.Fatalf("relation %+v", rel)
 	}
 	if got := call(1000, 8, cat(u32(1001), u32(5))); !bytes.Equal(got, []byte{1}) {
 		t.Fatalf("UpdateDetails %x", got)
 	}
-	if _, ok, _ := s.friends(1000, quazal.Request{Protocol: FriendsProtocol, Method: 5, Args: cat(u32(1001), u32(0))}); ok {
+	if _, ok, _ := s.friends(1000, rmc.Request{Protocol: FriendsProtocol, Method: 5, Args: cat(u32(1001), u32(0))}); ok {
 		t.Fatal("blacklist answered")
 	}
 	reopened, err := openSocial(path, g, lookup)

@@ -1,15 +1,13 @@
 package snowblind
 
 import (
-	"bytes"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"io"
 	"maps"
-	"os"
 	"reflect"
 	"sync"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 const (
@@ -52,27 +50,20 @@ func openStats(path string, validPID func(uint32) bool) (*statsStore, error) {
 		return nil, errors.New("Snowblind stats path and account validator are required")
 	}
 	s := &statsStore{path: path, state: statsDisk{Version: 1, Rounds: map[string]statRound{}}}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	disk := s.state // absent fields keep their defaults, as before
+	found, err := jsonfile.Load(path, maxStatsStateBytes, &disk)
+	switch {
+	case errors.Is(err, jsonfile.ErrUnsafe):
+		return nil, errors.New("invalid Snowblind stats file")
+	case errors.Is(err, jsonfile.ErrTrailing):
+		return nil, errors.New("invalid Snowblind stats state")
+	case err != nil:
+		return nil, err
+	case !found:
 		return s, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxStatsStateBytes {
-		return nil, errors.New("invalid Snowblind stats file")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&s.state); err != nil {
-		return nil, err
-	}
-	var extra any
-	if d.Decode(&extra) != io.EOF || s.state.Version != 1 || s.state.Rounds == nil || len(s.state.Rounds) > maxStatsRounds {
+	s.state = disk
+	if s.state.Version != 1 || s.state.Rounds == nil || len(s.state.Rounds) > maxStatsRounds {
 		return nil, errors.New("invalid Snowblind stats state")
 	}
 	for key, round := range s.state.Rounds {
@@ -205,7 +196,7 @@ func (s *statsStore) commit(key string, round statRound) error {
 		next.Rounds[k] = v
 	}
 	next.Rounds[key] = round
-	if err := saveState(s.path, ".stats-*", next, maxStatsStateBytes); err != nil {
+	if err := saveState(s.path, next, maxStatsStateBytes); err != nil {
 		return err
 	}
 	s.state = next

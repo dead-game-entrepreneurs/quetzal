@@ -10,20 +10,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/ednet"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/presence"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/sessionmaster"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/titledata"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/ednet"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/presence"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/sessionmaster"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/titledata"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 func testAccount(t *testing.T, a Addresses, name string, nonce uint32) (uint32, *protocolClient) {
 	t.Helper()
 	pid, ticket := loginTicket(t, a.Auth, "guest", "h7fyctiuucf", a.Secure.Port())
 	guest := secureProtocol(t, a.Secure, pid, ticket, nonce)
-	initial := quazalcrypto.InitialKey([]byte("synthetic world password"))
+	initial := kerberos.InitialKey([]byte("synthetic world password"))
 	args := append(sdkString(name), sdkString(hex.EncodeToString(initial[:]))...)
 	args = append(args, u32(0x20)...)
 	args = append(args, sdkString("unused@example.invalid")...)
@@ -93,7 +94,7 @@ func freeRideRequest(t *testing.T, cid uint32, name string) []byte {
 }
 func acceptNativeProbe(t *testing.T, host *protocolClient, source *nativeClient) {
 	t.Helper()
-	var probe quazal.Request
+	var probe rmc.Request
 	for attempts := 0; attempts < 8; attempts++ {
 		p := host.read()
 		if p.Flags&prudp.FlagAck != 0 {
@@ -104,7 +105,7 @@ func acceptNativeProbe(t *testing.T, host *protocolClient, source *nativeClient)
 		}
 		host.send(prudp.Packet{Type: prudp.DATA, Flags: prudp.FlagAck, Sequence: p.Sequence, Fragment: p.Fragment})
 		var err error
-		probe, err = quazal.ParseRequest(unwrapRPC(t, p.Payload))
+		probe, err = rmc.ParseRequest(unwrapRPC(t, p.Payload))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -122,7 +123,7 @@ func acceptNativeProbe(t *testing.T, host *protocolClient, source *nativeClient)
 	if !strings.HasPrefix(url, "udp:/") || !strings.Contains(url, fmt.Sprintf("port=%d;", nativePort)) {
 		t.Fatalf("probe used wrong native socket %s", url)
 	}
-	ack, err := quazal.SuccessReply(probe, nil)
+	ack, err := rmc.SuccessReply(probe, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

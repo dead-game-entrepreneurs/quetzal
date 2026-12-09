@@ -16,7 +16,7 @@ revival server via local DNS.
 
 | Package | Implemented contract |
 | --- | --- |
-| `internal/quazalcrypto` | Signup/PID password derivation, RC4/HMAC-MD5 containers, opaque destination tickets, service-ticket envelopes, secure CONNECT challenge and nonce reply |
+| `internal/protocol/kerberos` | Signup/PID password derivation, RC4/HMAC-MD5 containers, opaque destination tickets, service-ticket envelopes, secure CONNECT challenge and nonce reply |
 | `internal/games/tdu/proxycrypto` | Native client-hello verification, custom-group DH public exchange, signed server handshake messages, directional key derivation, AES-CTR/HMAC traffic and explicit sequence state |
 | `internal/games/tdu/peercrypto` | Native client-generated EncKey tickets, descriptor/connection-ID/address checks, downloaded-key peer packet wrapper |
 

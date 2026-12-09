@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/app"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/app"
 )
 
 type readinessLog struct {

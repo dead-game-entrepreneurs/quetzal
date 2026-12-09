@@ -7,16 +7,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"sync"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
 
 type clanRecord struct {
@@ -58,7 +62,7 @@ type community struct {
 	mu       sync.Mutex
 	path     string
 	state    communityState
-	accounts *quazal.Store
+	accounts *accounts.Store
 	sessions *sessionRegistry
 	now      func() time.Time
 	online   map[sessionOwner]string
@@ -68,34 +72,25 @@ type community struct {
 func initialCommunity() communityState {
 	return communityState{Version: 1, NextClan: 1, Friends: map[string]bool{}, Invites: map[string]bool{}, Blocks: map[string]bool{}, Clans: map[uint32]clanRecord{}, ClanInvites: map[string]clanInvitation{}, ClanBlocks: map[string]bool{}, AcceptInvites: map[uint32]bool{}, Kicked: map[uint32]bool{}, Stats: map[uint32]playerStatistics{}, Reports: map[string]string{}, Competitors: map[uint32]bool{}}
 }
-func openCommunity(path string, accounts *quazal.Store, sessions *sessionRegistry) (*community, error) {
+func openCommunity(path string, accounts *accounts.Store, sessions *sessionRegistry) (*community, error) {
 	c := &community{path: path, accounts: accounts, sessions: sessions, now: time.Now, state: initialCommunity(), online: make(map[sessionOwner]string)}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	var loaded communityState
+	found, err := jsonfile.Load(path, 16<<20, &loaded)
+	switch {
+	case errors.Is(err, jsonfile.ErrUnsafe):
+		return nil, errors.New("invalid community state file")
+	case errors.Is(err, jsonfile.ErrTrailing):
+		return nil, errors.New("invalid community state")
+	case err != nil:
+		return nil, err
+	case !found:
 		if err := c.persist(c.state); err != nil {
 			return nil, err
 		}
 		return c, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 16<<20 {
-		return nil, errors.New("invalid community state file")
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	d := json.NewDecoder(io.LimitReader(f, (16<<20)+1))
-	d.DisallowUnknownFields()
-	c.state = communityState{}
-	if err := d.Decode(&c.state); err != nil {
-		return nil, err
-	}
-	var extra any
-	if d.Decode(&extra) != io.EOF || c.state.Version != 1 || c.state.NextClan == 0 {
+	c.state = loaded
+	if c.state.Version != 1 || c.state.NextClan == 0 {
 		return nil, errors.New("invalid community state")
 	}
 	if err := validateCommunity(c.state); err != nil {
@@ -148,32 +143,7 @@ func (c *community) persist(s communityState) error {
 	if len(b) > 16<<20 {
 		return errors.New("community state capacity exceeded")
 	}
-	f, err := os.CreateTemp(filepath.Dir(c.path), ".community-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	if err := f.Chmod(0600); err != nil {
-		return err
-	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(f.Name(), c.path); err != nil {
-		return err
-	}
-	if d, err := os.Open(filepath.Dir(c.path)); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
-	}
-	return nil
+	return jsonfile.Replace(c.path, append(b, '\n'))
 }
 func (c *community) transaction(fn func(*communityState) ([]byte, error)) ([]byte, error) {
 	b, err := json.Marshal(c.state)
@@ -215,22 +185,6 @@ func splitPair(key string) (uint32, uint32, error) {
 	}
 	return a, b, nil
 }
-func boolReply(v bool) []byte {
-	if v {
-		return []byte{1}
-	}
-	return []byte{0}
-}
-func (r *rankingReader) boolean() bool {
-	b := r.take(1)
-	if b == nil {
-		return false
-	}
-	if b[0] > 1 {
-		r.err = quazal.ErrRMC
-	}
-	return b[0] != 0
-}
 func (c *community) accountName(pid uint32) string {
 	a, ok := c.accounts.LookupPID(pid)
 	if !ok {
@@ -259,9 +213,9 @@ func sortedPIDs(m map[uint32]bool) []uint32 {
 	return ids
 }
 func appendIDs(b []byte, ids []uint32) []byte {
-	b = rankingU32(b, uint32(len(ids)))
+	b = ddl.AppendU32(b, uint32(len(ids)))
 	for _, id := range ids {
-		b = rankingU32(b, id)
+		b = ddl.AppendU32(b, id)
 	}
 	return b
 }
@@ -273,9 +227,9 @@ func clanInviteKey(cid, pid uint32) string {
 	return strconv.FormatUint(uint64(cid), 10) + ":" + strconv.FormatUint(uint64(pid), 10)
 }
 
-func (c *community) handle(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (c *community) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if request.Protocol != 101 {
-		return nil, errors.New("unsupported community protocol")
+		return nil, service.Unsupported("unsupported community protocol")
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -296,12 +250,12 @@ func (c *community) handle(peer prudp.Peer, pid uint32, request quazal.Request) 
 	case request.Method == 39:
 		return c.accountInfo(pid, request.Args)
 	case request.Method == 38:
-		r := rankingReader{b: request.Args}
-		locale := r.strLimit(64)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		r := ddl.NewReader(request.Args)
+		locale := r.String(64)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
-		return rankingString(nil, c.motd.message(locale)), nil
+		return ddl.AppendString(nil, c.motd.message(locale)), nil
 	default:
 		return socialBootstrap(request)
 	}
@@ -327,15 +281,18 @@ func (c *community) presence(pid uint32) (string, bool) {
 }
 
 func (c *community) competition(pid uint32, args []byte) ([]byte, error) {
-	r := rankingReader{b: args}
-	gid := r.u32()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	gid := r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	if gid != 1 {
-		return boolReply(false), nil
+		return ddl.AppendBool(nil, false), nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.transaction(func(s *communityState) ([]byte, error) { s.Competitors[pid] = true; return boolReply(true), nil })
+	return c.transaction(func(s *communityState) ([]byte, error) {
+		s.Competitors[pid] = true
+		return ddl.AppendBool(nil, true), nil
+	})
 }

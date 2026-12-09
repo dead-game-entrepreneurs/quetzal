@@ -8,8 +8,8 @@ See [running.md](running.md) for current Quetzal operation.
 
 Target: US PS2 `SLUS-214.90`, SHA-256 recorded in [build.json](build.json).
 All addresses below are main ELF virtual addresses. Static findings now back
-a runnable auth/secure-RDV service in `internal/protocol/quazal` and offline crypto in
-`internal/quazalcrypto`. Handler integration tests exercise real ticket proof,
+a runnable auth/secure-RDV service in `internal/service/rendezvous` and offline crypto in
+`internal/protocol/kerberos`. Handler integration tests exercise real ticket proof,
 signup, account login, registration and bootstrap lookup. No retail login has
 been validated by this project.
 
@@ -374,7 +374,7 @@ Still required before claiming a working login:
 
 ## Usable Go crypto and codecs
 
-`internal/quazalcrypto` contains standard-library implementations of the recovered
+`internal/protocol/kerberos` contains standard-library implementations of the recovered
 formats. It opens no sockets and accepts no fake accounts. Its public entry points
 are:
 
@@ -401,14 +401,14 @@ nested ticket/CONNECT fixture, nonce wrap and malformed/truncated lengths.
 All fixture keys and payloads are synthetic.
 
 ```sh
-scripts/go test -v ./internal/quazalcrypto
-scripts/go vet ./internal/quazalcrypto
-scripts/go test -run '^$' -fuzz '^FuzzConnectAndTicketBounds$' -fuzztime=3s -parallel=1 ./internal/quazalcrypto
+scripts/go test -v ./internal/protocol/kerberos
+scripts/go vet ./internal/protocol/kerberos
+scripts/go test -run '^$' -fuzz '^FuzzConnectAndTicketBounds$' -fuzztime=3s -parallel=1 ./internal/protocol/kerberos
 ```
 
 ## Runnable application service
 
-`internal/protocol/quazal` implements two `prudp.Handler` roles sharing one `Store`.
+`internal/service/rendezvous` implements two `prudp.Handler` roles sharing one account store and ticket book.
 The auth endpoint accepts the empty authentication CONNECT security payload;
 the secure endpoint requires the complete authenticated ticket/challenge.
 `New(Options)` does not bind sockets; the command/runtime owns the UDP listeners.
@@ -462,7 +462,7 @@ There is no password bypass or unconditional-success path for an unknown task.
 
 The service tests complete guest secure login, URL registration, account signup,
 private persistence/reload, ordinary account login, ticket issuance, secure
-challenge and the bootstrap query using real `quazalcrypto` containers. They also
+challenge and the bootstrap query using real `kerberos` containers. They also
 cover wrong passwords, PID spoofing, expiry, cross-peer replay, tampering,
 unsupported calls, malformed prefixes and atomic-write failure. Vet passes; a
 bounded three-second `FuzzRMCBoundaries` run completed 80,913 inputs without a
@@ -470,8 +470,8 @@ failure. These are executable application checks, not stock-PS2 interoperability
 claims.
 
 ```sh
-scripts/go test -v ./internal/protocol/quazal
-scripts/go vet ./internal/protocol/quazal
+scripts/go test -v ./internal/service/rendezvous
+scripts/go vet ./internal/service/rendezvous
 ```
 
 ## Evidence and reproduction

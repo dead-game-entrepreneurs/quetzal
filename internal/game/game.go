@@ -26,10 +26,9 @@ type Definition struct {
 	UDPPorts  []int
 	HTTP      http.Handler
 	Mode      string
-	NewUDP    func(conn *net.UDPConn, observe func(string, netip.AddrPort, netip.AddrPort, []byte) error) (UDPService, error)
-	// NewServices receives all sockets in UDPPorts order after binding. It lets
-	// adapters compose protocols that share state across several endpoints.
-	// It is mutually exclusive with NewUDP. No goroutines start until it returns.
+	// NewServices receives all sockets in UDPPorts order after binding and
+	// returns the services that serve them (see internal/title). Nil serves
+	// capture-only listeners. No goroutines start until it returns.
 	NewServices func([]*net.UDPConn, Observe) ([]UDPService, error)
 	Auxiliary   []UDPService
 }

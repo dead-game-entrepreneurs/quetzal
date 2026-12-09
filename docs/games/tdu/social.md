@@ -48,9 +48,9 @@ The server bounds rows to 128, matching the projection limit in the native
 client. Account names obey the existing 15-byte tenant account bound; status
 text has a separate 255-byte replacement-server limit. Text remains SDK bytes
 and is not required to be UTF-8; embedded NULs are rejected. These lower server
-bounds do not change the SDK's u16 string-length encoding. The shared GameRPC
-gate must enforce registered, ticket-proven named-account context before calling
-this module. Native connection IDs or source addresses are not account proof.
+bounds do not change the SDK's u16 string-length encoding. The Rendez-Vous core
+enforces registered, ticket-proven named-account context before the title's
+router calls this module. Native connection IDs or source addresses are not account proof.
 
 ## Native code and startup behavior
 

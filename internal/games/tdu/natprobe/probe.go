@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"net/netip"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 )
 
 var ErrProbe = errors.New("unsupported TDU public-endpoint probe")

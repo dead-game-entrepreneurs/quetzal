@@ -215,7 +215,7 @@ The sibling research tool `tools/generate_activity_catalog.py` verifies the
 exact executable, island bank and mission-table hashes before generating only
 protocol names/indices. It writes0600 JSON and includes no game code, display
 text, coordinates or layouts. Private output for this environment is
-`/home/logan/code/quetzal/work/tdu/activity-catalog.json`; configure it with
+`work/tdu/activity-catalog.json`; configure it with
 `QUETZAL_TDU_ACTIVITY_CATALOG`. The runtime has no ISO or research dependency.
 
 The mission table parser is grounded in `303510` and primitives `3015e0`,

@@ -1,6 +1,8 @@
 package ednet
 
-import "strings"
+import (
+	"strings"
+)
 
 // DefaultSetting is a numeric client setting. The retail client caches each
 // supplied value in integer, float, u16 and byte forms; the consumer selects

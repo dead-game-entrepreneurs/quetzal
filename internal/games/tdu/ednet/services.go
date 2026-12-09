@@ -7,7 +7,7 @@ import (
 	"net/netip"
 	"sort"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/nativeproxy"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/nativeproxy"
 )
 
 // Options explicitly chooses logical service ports. They are not UDP listeners.

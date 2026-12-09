@@ -1,15 +1,18 @@
 package snowblind
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"io"
-	"os"
 	"strings"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 const (
@@ -50,40 +53,31 @@ type clanDisk struct {
 type clanStore struct {
 	mu          sync.Mutex
 	path        string
-	accounts    *quazal.Store
+	accounts    *accounts.Store
 	records     []clanRecord
 	online      func(uint32) bool
 	invitations []clanInvitation
 	declined    []uint32
 }
 
-func openClans(path string, accounts *quazal.Store) (*clanStore, error) {
+func openClans(path string, accounts *accounts.Store) (*clanStore, error) {
 	if accounts == nil || path == "" {
 		return nil, errors.New("Snowblind clan path and account store are required")
 	}
 	s := &clanStore{path: path, accounts: accounts, records: []clanRecord{}}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	var disk clanDisk
+	found, err := jsonfile.Load(path, maxClanStateBytes, &disk)
+	switch {
+	case errors.Is(err, jsonfile.ErrUnsafe):
+		return nil, errors.New("invalid Snowblind clan state file")
+	case errors.Is(err, jsonfile.ErrTrailing):
+		return nil, errors.New("invalid Snowblind clan state")
+	case err != nil:
+		return nil, err
+	case !found:
 		return s, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxClanStateBytes {
-		return nil, errors.New("invalid Snowblind clan state file")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	var disk clanDisk
-	if err := d.Decode(&disk); err != nil {
-		return nil, err
-	}
-	var extra any
-	if d.Decode(&extra) != io.EOF || disk.Version != 1 || disk.Clans == nil || len(disk.Clans) > maxClans {
+	if disk.Version != 1 || disk.Clans == nil || len(disk.Clans) > maxClans {
 		return nil, errors.New("invalid Snowblind clan state")
 	}
 	abbreviations, names, founders := map[string]bool{}, map[string]bool{}, map[uint32]bool{}
@@ -126,7 +120,7 @@ func clanText(text string, limit int) bool {
 }
 
 func clanStatus(status uint32) ([]byte, error) {
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(status)
 	return w.Bytes()
 }
@@ -143,10 +137,10 @@ func clanNoticeText(text string) bool {
 	return true
 }
 
-func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
+func (s *clanStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 	account, ok := s.accounts.LookupPID(pid)
 	if request.Protocol != 102 || !ok || pid < 1000 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -159,12 +153,12 @@ func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
 	switch request.Method {
 	case 3:
 		// Native 0x16f660 writes ClanDesc through 0x173950; reply is u32.
-		r := quazal.NewReader(request.Args)
+		r := ddl.NewReader(request.Args)
 		abbr, name := r.String(255), r.String(255)
 		r.U32() // Client rank is not authoritative.
 		notices := r.U32()
 		if !r.Done() || notices != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		if !clanText(abbr, 3) || !clanText(name, 20) {
 			return clanStatus(clanIllegalText)
@@ -195,30 +189,30 @@ func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
 				pending = append(pending, inv)
 			}
 		}
-		if err := saveState(s.path, ".clans-*", clanDisk{Version: 1, Clans: next, Invitations: pending, Declined: s.declined}, maxClanStateBytes); err != nil {
+		if err := saveState(s.path, clanDisk{Version: 1, Clans: next, Invitations: pending, Declined: s.declined}, maxClanStateBytes); err != nil {
 			return nil, err
 		}
 		s.records, s.invitations = next, pending
 		return clanStatus(0)
 	case 2:
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		return s.fetchClan(pid)
 	case 16:
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
-		var w quazal.Writer
+		var w ddl.Writer
 		w.U32(0)
 		s.writeAlerts(&w, pid)
 		return w.Bytes()
 	case 17:
 		// Native 0x170f50: one notice String, then a u32 application status.
-		r := quazal.NewReader(request.Args)
+		r := ddl.NewReader(request.Args)
 		body := r.String(1024)
 		if !r.Done() {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		for i, clan := range s.records {
 			if !clanCanRecruit(clan, pid) {
@@ -252,7 +246,7 @@ func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
 	case 18:
 		// Native 0x171110: MarkNoticesRead has no arguments and a u32 status.
 		if len(request.Args) != 0 {
-			return nil, quazal.ErrRMC
+			return nil, ddl.ErrMalformed
 		}
 		for i, clan := range s.records {
 			if clanHasMember(clan, pid) {
@@ -269,11 +263,11 @@ func (s *clanStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
 		}
 		return clanStatus(clanNotMember)
 	default:
-		return nil, errors.New("unsupported Snowblind clan method")
+		return nil, service.Unsupported("unsupported Snowblind clan method")
 	}
 }
 
-func writeClanMember(w *quazal.Writer, name string, leader, officer, accepting, online bool) {
+func writeClanMember(w *ddl.Writer, name string, leader, officer, accepting, online bool) {
 	w.String(name)
 	w.String("")
 	w.Bool(leader)    // Leader: UI controls at 0x207a18/0x207b60 consume member +0x10.
@@ -295,5 +289,5 @@ func (s *clanStore) abbreviation(pid uint32) string {
 }
 
 func (s *clanStore) save(records []clanRecord) error {
-	return saveState(s.path, ".clans-*", clanDisk{Version: 1, Clans: records, Invitations: s.invitations, Declined: s.declined}, maxClanStateBytes)
+	return saveState(s.path, clanDisk{Version: 1, Clans: records, Invitations: s.invitations, Declined: s.declined}, maxClanStateBytes)
 }

@@ -1,6 +1,8 @@
 package sessionmaster
 
-import "sort"
+import (
+	"sort"
+)
 
 const (
 	FilteredSearch       uint16 = 0x3e43

@@ -1,6 +1,9 @@
 package snowblind
 
-import "github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+import (
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+)
 
 func clanCanRecruit(clan clanRecord, pid uint32) bool {
 	return clan.FounderPID == pid || containsPID(clan.Officers, pid)
@@ -9,11 +12,11 @@ func clanCanRecruit(clan clanRecord, pid uint32) bool {
 // Native 0x170848/0x170a08 send a player-name String for Promote/Demote;
 // decoder 0x171f98 reads a single u32 status. These change Officer status,
 // while leadership transfer is the distinct method 15.
-func (s *clanStore) roleRPC(pid uint32, request quazal.Request) ([]byte, error) {
-	r := quazal.NewReader(request.Args)
+func (s *clanStore) roleRPC(pid uint32, request rmc.Request) ([]byte, error) {
+	r := ddl.NewReader(request.Args)
 	name := r.String(255)
 	if !r.Done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	index := s.memberClan(pid)
 	if index < 0 {

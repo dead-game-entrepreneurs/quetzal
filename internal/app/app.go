@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/capture"
-	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/capture"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 )
 
 type Config struct {
@@ -208,19 +208,6 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 				return fmt.Errorf("tenant %s services: %w", key, err)
 			}
 			for _, s := range group {
-				if s == nil {
-					return fmt.Errorf("tenant %s returned a nil service", key)
-				}
-			}
-		} else if t.def.NewUDP != nil {
-			for _, conn := range t.conns {
-				s, err := t.def.NewUDP(conn, t.observe)
-				if s != nil {
-					services = append(services, s)
-				}
-				if err != nil {
-					return fmt.Errorf("tenant %s service: %w", key, err)
-				}
 				if s == nil {
 					return fmt.Errorf("tenant %s returned a nil service", key)
 				}

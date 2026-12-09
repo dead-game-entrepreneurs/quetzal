@@ -154,7 +154,7 @@ different Internet NATs. Host migration remains unimplemented.
 
 ## Adaptive relay
 
-Commandos and 25 to Life share `internal/protocol/quazal/peerrelay`; account and
+Commandos and 25 to Life share `internal/service/peerrelay`; account and
 room admission stay in each adapter. Commandos normally returns direct then
 virtual URLs in 21/16, keeping each player's PID, CID and RVCID. The SDK chooses
 a fallback after the direct attempt. If a player's direct IP equals the relay's
@@ -185,8 +185,8 @@ pair and increasing forwarded counters during the test.
 seed 0; Ghidra `0x8daf10`/`0x8db0b0` confirms the shared 13-byte NAT layout.
 ### Successful adaptive fallback, 2026-11-23
 
-With the second PC (`192.168.2.46`) hosting and the backend PC
-(`192.168.2.141`) joining, a temporary pre-connection-tracking firewall rule
+With the second PC (`192.0.2.46`) hosting and the backend PC
+(`192.0.2.141`) joining, a temporary pre-connection-tracking firewall rule
 blocked direct UDP 9103 from the second PC to the backend PC. The rule was
 reported active during the successful join; it was then removed.
 
@@ -206,7 +206,7 @@ Forced-relay mode remains available as a separate diagnostic option.
 ### Same-IP browser compatibility
 
 The first blocked-direct retail attempt hosted on the backend PC. Both the
-direct host and virtual relay URL therefore had address `192.168.2.141` and
+direct host and virtual relay URL therefore had address `192.0.2.141` and
 the same RVCID, with different ports. The client requested NAT probing only
 for the direct URL and removed the room when that path was blocked. No relay
 mapping was proved or activated. `0x8db6e0` matches probe records on address and
@@ -227,8 +227,8 @@ tests cover publication in both directions, counterpart introductions and the
 real-UDP lobby response.
 
 The stock same-IP join succeeded on 2026-11-23 after deploying the workaround:
-the host was `192.168.2.141`, alongside the backend and relay, and the guest was
-`192.168.2.46`. Both mappings passed their native challenges at 23:41:54–55 UTC;
+the host was `192.0.2.141`, alongside the backend and relay, and the guest was
+`192.0.2.46`. Both mappings passed their native challenges at 23:41:54–55 UTC;
 the guest selected the virtual endpoint with a native SYN at 23:42:04 UTC. The
 tester confirmed joining. Logs showed traffic in both directions (152 packets
 each at 23:42:25 UTC), and diagnostics subsequently reported one active pair,

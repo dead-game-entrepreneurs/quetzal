@@ -11,8 +11,11 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 func TestRecordGoldensAndBoundaries(t *testing.T) {
@@ -64,21 +67,21 @@ func TestRecordGoldensAndBoundaries(t *testing.T) {
 type fixture struct {
 	store    *Store
 	service  *Service
-	ace, bee quazal.Account
+	ace, bee accounts.Account
 }
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	dir := t.TempDir()
-	accounts, err := quazal.OpenStore(filepath.Join(dir, "accounts.json"))
+	players, err := accounts.Open(filepath.Join(dir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ace, err := accounts.Create("Ace", quazalcrypto.InitialKey([]byte("synthetic ace")))
+	ace, err := players.Create("Ace", kerberos.InitialKey([]byte("synthetic ace")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	bee, err := accounts.Create("Bee", quazalcrypto.InitialKey([]byte("synthetic bee")))
+	bee, err := players.Create("Bee", kerberos.InitialKey([]byte("synthetic bee")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +89,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := New(store, accounts)
+	service, err := New(store, players)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +97,7 @@ func setup(t *testing.T) *fixture {
 }
 func (f *fixture) rpc(t *testing.T, pid uint32, protocol byte, method uint32, args []byte) []byte {
 	t.Helper()
-	b, err := f.service.Handle(pid, quazal.Request{Protocol: protocol, Method: method, Args: args})
+	b, err := f.service.Handle(pid, rmc.Request{Protocol: protocol, Method: method, Args: args})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,10 +160,10 @@ func TestAccountBoundStatsPersistAndQueriesReturnReportedData(t *testing.T) {
 		t.Fatal("report file not private", err)
 	}
 	bad, _ := GameStats{Name: "Bee"}.MarshalBinary()
-	if _, err := f.service.Handle(f.ace.PID, quazal.Request{Protocol: 103, Method: 1, Args: bad}); err == nil {
+	if _, err := f.service.Handle(f.ace.PID, rmc.Request{Protocol: 103, Method: 1, Args: bad}); err == nil {
 		t.Fatal("cross-account report accepted")
 	}
-	if _, err := f.service.Handle(100, quazal.Request{Protocol: 103, Method: 1, Args: bad}); err == nil {
+	if _, err := f.service.Handle(100, rmc.Request{Protocol: 103, Method: 1, Args: bad}); err == nil {
 		t.Fatal("guest report accepted")
 	}
 }
@@ -203,11 +206,11 @@ func TestChallengesUploadBrowseDownloadIdempotently(t *testing.T) {
 		t.Fatal("challenge did not persist", err)
 	}
 	bad := putblob(putstr(putstr(putstr(put32(nil, 7), "x"), "x"), "Bee"), payload)
-	if _, err := f.service.Handle(f.ace.PID, quazal.Request{Protocol: 102, Method: 1, Args: bad}); err == nil {
+	if _, err := f.service.Handle(f.ace.PID, rmc.Request{Protocol: 102, Method: 1, Args: bad}); err == nil {
 		t.Fatal("creator impersonation accepted")
 	}
 	for n := range len(upload) {
-		if _, err := f.service.Handle(f.ace.PID, quazal.Request{Protocol: 102, Method: 1, Args: upload[:n]}); err == nil {
+		if _, err := f.service.Handle(f.ace.PID, rmc.Request{Protocol: 102, Method: 1, Args: upload[:n]}); err == nil {
 			t.Fatalf("accepted upload truncation%d", n)
 		}
 	}
@@ -216,7 +219,7 @@ func TestFailedDiskCommitDoesNotPublishReport(t *testing.T) {
 	f := setup(t)
 	f.store.path = filepath.Join(t.TempDir(), "missing", "state.json")
 	wire, _ := GameStats{Name: "Ace", Values: [3]uint32{999}}.MarshalBinary()
-	if _, err := f.service.Handle(f.ace.PID, quazal.Request{Protocol: 103, Method: 1, Args: wire}); err == nil {
+	if _, err := f.service.Handle(f.ace.PID, rmc.Request{Protocol: 103, Method: 1, Args: wire}); err == nil {
 		t.Fatal("disk failure returned success")
 	}
 	if len(f.store.data.Games) != 0 {

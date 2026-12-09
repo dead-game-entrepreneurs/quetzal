@@ -12,12 +12,17 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/ranking"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
-func encode(f func(*quazal.Writer)) []byte {
-	var w quazal.Writer
+func encode(f func(*ddl.Writer)) []byte {
+	var w ddl.Writer
 	f(&w)
 	b, err := w.Bytes()
 	if err != nil {
@@ -28,20 +33,20 @@ func encode(f func(*quazal.Writer)) []byte {
 
 func TestStartupRankingPersistsAndRejectsOtherTitleRecords(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ranking.json")
-	ranking, err := quazal.OpenRanking(path, rankingSpec)
+	rankings, err := ranking.Open(path, rankingSpec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &startup{ranking: ranking}
+	s := &startup{ranking: rankings}
 	call := func(protocol byte, method uint32, args []byte) []byte {
 		t.Helper()
-		b, err := s.handle(prudp.Peer{}, 1000, quazal.Request{Protocol: protocol, Method: method, Args: args})
+		b, err := s.handle(prudp.Peer{}, 1000, rmc.Request{Protocol: protocol, Method: method, Args: args})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return b
 	}
-	query := encode(func(w *quazal.Writer) { w.String("BO3Stats"); w.U32(0); w.U32(25) })
+	query := encode(func(w *ddl.Writer) { w.String("BO3Stats"); w.U32(0); w.U32(25) })
 	if b := call(101, 1, nil); !bytes.Equal(b, []byte{0, 0, 0, 0}) {
 		t.Fatal("tune defaults", b)
 	}
@@ -51,13 +56,13 @@ func TestStartupRankingPersistsAndRejectsOtherTitleRecords(t *testing.T) {
 	if b := call(26, 1, []byte{1, 0, 0, 0}); !bytes.Equal(b, []byte{0}) {
 		t.Fatal("unregistered competition")
 	}
-	body := encode(func(w *quazal.Writer) {
-		w.Gathering(quazal.Gathering{Policy: 2, PolicyArgument: 0x20, Flags: 1, Description: "BO3Stats"})
+	body := encode(func(w *ddl.Writer) {
+		w.Gathering(ddl.Gathering{Policy: 2, PolicyArgument: 0x20, Flags: 1, Description: "BO3Stats"})
 		w.String("BO3Stats")
 		w.U32(0)
 	})
-	any := quazal.AnyData{Type: "Ranking", Payload: encode(func(w *quazal.Writer) { w.Buffer(body) })}
-	create := encode(func(w *quazal.Writer) { w.Any(any) })
+	any := ddl.AnyData{Type: "Ranking", Payload: encode(func(w *ddl.Writer) { w.Buffer(body) })}
+	create := encode(func(w *ddl.Writer) { w.Any(any) })
 	fixture, err := os.ReadFile("testdata/ranking-retail.json")
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +79,7 @@ func TestStartupRankingPersistsAndRejectsOtherTitleRecords(t *testing.T) {
 	}
 
 	for n := range len(create) {
-		if _, err := s.handle(prudp.Peer{}, 1000, quazal.Request{Protocol: 21, Method: 1, Args: create[:n]}); err == nil {
+		if _, err := s.handle(prudp.Peer{}, 1000, rmc.Request{Protocol: 21, Method: 1, Args: create[:n]}); err == nil {
 			t.Fatalf("accepted truncation %d", n)
 		}
 	}
@@ -84,26 +89,26 @@ func TestStartupRankingPersistsAndRejectsOtherTitleRecords(t *testing.T) {
 	if b := call(26, 1, []byte{1, 0, 0, 0}); !bytes.Equal(b, []byte{1}) {
 		t.Fatal("competition registration", b)
 	}
-	if _, err := quazal.OpenRanking(path, quazal.RankingSpec{Description: "Nonladder", Name: "NonladderRanking"}); err == nil {
+	if _, err := ranking.Open(path, ranking.Spec{Description: "Nonladder", Name: "NonladderRanking"}); err == nil {
 		t.Fatal("accepted TTL metadata")
 	}
-	ranking, err = quazal.OpenRanking(path, rankingSpec)
+	rankings, err = ranking.Open(path, rankingSpec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.ranking = ranking
-	r := quazal.NewReader(call(21, 18, query))
+	s.ranking = rankings
+	r := ddl.NewReader(call(21, 18, query))
 	if r.U32() != 1 {
 		t.Fatal("missing persisted ranking")
 	}
 	stored := r.Any(1024)
-	if !r.Done() || quazal.ValidateRanking(stored, false, rankingSpec) != nil {
+	if !r.Done() || ranking.Validate(stored, false, rankingSpec) != nil {
 		t.Fatal("stored ranking shape")
 	}
-	for _, request := range []quazal.Request{{Protocol: 101, Method: 1, Args: []byte{0}}, {Protocol: 26, Method: 1, Args: []byte{1}}, {Protocol: 103, Method: 1}, {Protocol: 101, Method: 4}, {Protocol: 21, Method: 1, Args: create}} {
+	for _, request := range []rmc.Request{{Protocol: 101, Method: 1, Args: []byte{0}}, {Protocol: 26, Method: 1, Args: []byte{1}}, {Protocol: 103, Method: 1}, {Protocol: 101, Method: 4}, {Protocol: 21, Method: 1, Args: create}} {
 		pid := uint32(1000)
 		if request.Protocol == 21 {
-			pid = quazal.GuestPID
+			pid = accounts.GuestPID
 		}
 		if _, err := s.handle(prudp.Peer{}, pid, request); err == nil {
 			t.Fatalf("accepted unsupported or unauthorized request %+v", request)

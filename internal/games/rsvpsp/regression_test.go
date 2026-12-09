@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 )
 
 type logBuffer struct {
@@ -42,7 +42,7 @@ func TestAccountRPCLogsOmitPayloads(t *testing.T) {
 		t.Fatal("malformed profile accepted")
 	}
 	user, _ := account(t, a, "LogTest", 8100)
-	initial := quazalcrypto.InitialKey([]byte("DifferentPassword"))
+	initial := kerberos.InitialKey([]byte("DifferentPassword"))
 	hash := hex.EncodeToString(initial[:])
 	private := record(str("Private Question"), str("Private Answer"))
 	for _, request := range []struct {

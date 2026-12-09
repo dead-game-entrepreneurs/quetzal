@@ -4,10 +4,10 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
-func syntheticProfile() (quazal.AnyData, quazal.AnyData) {
+func syntheticProfile() (ddl.AnyData, ddl.AnyData) {
 	public := make([]byte, 8)
 	binary.LittleEndian.PutUint32(public, 4)
 	binary.LittleEndian.PutUint32(public[4:], 1)
@@ -15,7 +15,7 @@ func syntheticProfile() (quazal.AnyData, quazal.AnyData) {
 	binary.LittleEndian.PutUint32(private, 17)
 	binary.LittleEndian.PutUint16(private[5:], 6)
 	copy(private[7:], []byte("00000\x00"))
-	return quazal.AnyData{Type: "EidosAccountPublic", Payload: public}, quazal.AnyData{Type: "EidosAccountPrivate", Payload: private}
+	return ddl.AnyData{Type: "EidosAccountPublic", Payload: public}, ddl.AnyData{Type: "EidosAccountPrivate", Payload: private}
 }
 
 func TestEidosAccountDataRecord(t *testing.T) {
@@ -54,7 +54,7 @@ func TestEidosAccountDataRecord(t *testing.T) {
 
 func TestEidosNullPostalString(t *testing.T) {
 	public, _ := syntheticProfile()
-	private := quazal.AnyData{Type: "EidosAccountPrivate", Payload: make([]byte, 15)}
+	private := ddl.AnyData{Type: "EidosAccountPrivate", Payload: make([]byte, 15)}
 	binary.LittleEndian.PutUint32(private.Payload, 11)
 	if err := ValidateAccountData(public, private); err != nil {
 		t.Fatal("SDK null String rejected", err)

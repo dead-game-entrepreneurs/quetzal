@@ -10,7 +10,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 )
 
 func request(t *testing.T) prudp.Packet {

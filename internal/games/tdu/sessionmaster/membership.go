@@ -1,6 +1,8 @@
 package sessionmaster
 
-import "time"
+import (
+	"time"
+)
 
 // Membership relates only unverified, transport-owned FreeRide claims. Callers
 // must independently authenticate any Quazal CID and check endpoint/admission

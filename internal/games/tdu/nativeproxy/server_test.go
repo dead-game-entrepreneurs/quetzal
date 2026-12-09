@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/proxycrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/proxycrypto"
 )
 
 func startServer(t *testing.T, change func(*Options)) (*Server, context.CancelFunc, <-chan error) {

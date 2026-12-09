@@ -5,7 +5,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 )
 
 func validKey(key string) bool {
@@ -38,9 +38,6 @@ func ValidateTenants(c Config, defs []game.Definition) error {
 			return fmt.Errorf("invalid or duplicate tenant key %q", def.Key)
 		}
 		keys[def.Key] = true
-		if def.NewUDP != nil && def.NewServices != nil {
-			return fmt.Errorf("tenant %s defines both UDP constructors", def.Key)
-		}
 		for _, s := range def.Auxiliary {
 			if s == nil {
 				return fmt.Errorf("tenant %s has a nil auxiliary service", def.Key)

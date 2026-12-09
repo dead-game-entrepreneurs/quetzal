@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 const (
@@ -110,32 +112,7 @@ func (s *Store) persist(d diskState) error {
 	if len(b)+1 > maxStateBytes {
 		return errors.New("title data capacity reached")
 	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), ".title-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	if err = f.Chmod(0600); err == nil {
-		_, err = f.Write(append(b, '\n'))
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	if err = os.Rename(f.Name(), s.path); err != nil {
-		return err
-	}
-	if dir, e := os.Open(filepath.Dir(s.path)); e == nil {
-		_ = dir.Sync()
-		_ = dir.Close()
-	}
-	return nil
+	return jsonfile.Replace(s.path, append(b, '\n'))
 }
 
 // Transactions commit the private file before replacing the live snapshot.

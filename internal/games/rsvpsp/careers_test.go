@@ -10,8 +10,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 // statRecord builds a reported record with eight floats and an empty second
@@ -34,23 +37,23 @@ type statRow struct {
 
 func statRows(t *testing.T, b []byte) []statRow {
 	t.Helper()
-	r := reader{b: b}
-	f := func() float32 { return math.Float32frombits(r.u32()) }
-	rows := make([]statRow, r.u32())
+	r := ddl.NewReader(b)
+	f := func() float32 { return math.Float32frombits(r.U32()) }
+	rows := make([]statRow, r.U32())
 	for i := range rows {
-		row := statRow{pid: r.u32(), name: r.str(64)}
-		if r.u32() != statusPlaying || r.u32() != statValues {
+		row := statRow{pid: r.U32(), name: r.String(64)}
+		if r.U32() != statusPlaying || r.U32() != statValues {
 			t.Fatalf("stat record header %x", b)
 		}
 		row.rating, _, row.change, row.rank, _ = f(), f(), f(), f(), f()
 		row.stat5, row.hits, row.shots = f(), f(), f()
-		if r.u32() != 1 {
+		if r.U32() != 1 {
 			t.Fatalf("play time object %x", b)
 		}
 		row.minutes = f()
 		rows[i] = row
 	}
-	if !r.done() {
+	if !r.Done() {
 		t.Fatalf("stat list %x", b)
 	}
 	return rows
@@ -96,7 +99,7 @@ func newStatsRig(t *testing.T, dir string) statsRig {
 
 func (rig statsRig) spark(t *testing.T, peer prudp.Peer, pid, method uint32, args []byte) []byte {
 	t.Helper()
-	request := quazal.Request{Protocol: SparkProtocol, Method: method, Args: args}
+	request := rmc.Request{Protocol: SparkProtocol, Method: method, Args: args}
 	var reply []byte
 	var err error
 	switch method {
@@ -188,7 +191,7 @@ func TestCareerStatsFromReports(t *testing.T) {
 		method uint32
 		args   []byte
 	}{{1000, 1, cat(u32(1002), u32(0), str(""))}, {1002, 3, u32(1000)}} {
-		reply, ok, err := rig.s.friends(step.pid, quazal.Request{Protocol: FriendsProtocol, Method: step.method, Args: step.args})
+		reply, ok, err := rig.s.friends(step.pid, rmc.Request{Protocol: FriendsProtocol, Method: step.method, Args: step.args})
 		if !ok || err != nil || !bytes.Equal(reply, []byte{1}) {
 			t.Fatalf("friends %d/%d: %x %v %v", step.pid, step.method, reply, ok, err)
 		}
@@ -202,7 +205,7 @@ func TestCareerStatsFromReports(t *testing.T) {
 		t.Fatalf("friends list rating %+v", list)
 	}
 	// A malformed request is refused.
-	if _, err := rig.c.spark(1000, quazal.Request{Protocol: SparkProtocol, Method: 17, Args: cat(u32(2), u32(0), u32(20))}); err == nil {
+	if _, err := rig.c.spark(1000, rmc.Request{Protocol: SparkProtocol, Method: 17, Args: cat(u32(2), u32(0), u32(20))}); err == nil {
 		t.Fatal("unknown stat set accepted")
 	}
 
@@ -232,11 +235,11 @@ func mustList(t *testing.T, s *social, pid uint32) []byte {
 func createNextRoundArgs(t *testing.T) []byte {
 	t.Helper()
 	args := createArgs(t)
-	r := reader{b: args}
-	r.str(64)
-	r.take(int(r.u32()))
-	r.bool()
-	head := args[:len(args)-len(r.b)]
+	r := ddl.NewReader(args)
+	r.String(64)
+	r.Raw(int(r.U32()))
+	r.Bool()
+	head := args[:len(args)-r.Remaining()]
 	return cat(head, u32(1), str("udp:/fullhouse"))
 }
 

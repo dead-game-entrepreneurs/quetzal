@@ -3,7 +3,8 @@ package ttl25
 import (
 	"sort"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 // 0x348930 maps these wire values to OSIPlayer flags; the UI filter at
@@ -14,12 +15,12 @@ const (
 	friendAccepted byte = 2
 )
 
-func (c *community) friends(pid uint32, request quazal.Request) ([]byte, error) {
-	r := rankingReader{b: request.Args}
+func (c *community) friends(pid uint32, request rmc.Request) ([]byte, error) {
+	r := ddl.NewReader(request.Args)
 	if request.Method == 16 {
-		r.strLimit(64)
-		if !r.done() {
-			return nil, quazal.ErrRMC
+		r.String(64)
+		if !r.Done() {
+			return nil, ddl.ErrMalformed
 		}
 		targets := map[uint32]byte{}
 		for key := range c.state.Friends {
@@ -51,7 +52,7 @@ func (c *community) friends(pid uint32, request quazal.Request) ([]byte, error) 
 			ids = append(ids, id)
 		}
 		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-		b := rankingU32(nil, uint32(len(ids)))
+		b := ddl.AppendU32(nil, uint32(len(ids)))
 		for _, id := range ids {
 			b = c.appendFriend(b, pid, id, targets[id])
 		}
@@ -59,22 +60,22 @@ func (c *community) friends(pid uint32, request quazal.Request) ([]byte, error) 
 	}
 	var target uint32
 	if request.Method == 11 {
-		a, ok := c.accounts.Lookup(r.str())
+		a, ok := c.accounts.Lookup(r.String(255))
 		if ok {
 			target = a.PID
 		}
 	} else {
-		target = r.u32()
+		target = r.U32()
 	}
 	block := false
 	if request.Method == 14 {
-		block = r.boolean()
+		block = r.Bool()
 	}
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	if target == 0 || target == pid || c.accountName(target) == "" {
-		return boolReply(false), nil
+		return ddl.AppendBool(nil, false), nil
 	}
 	return c.transaction(func(s *communityState) ([]byte, error) {
 		edge := friendship(pid, target)
@@ -82,7 +83,7 @@ func (c *community) friends(pid uint32, request quazal.Request) ([]byte, error) 
 		switch request.Method {
 		case 11, 12:
 			if s.Blocks[outgoing] || s.Blocks[incoming] || s.Friends[edge] {
-				return boolReply(false), nil
+				return ddl.AppendBool(nil, false), nil
 			}
 			if s.Invites[incoming] {
 				delete(s.Invites, incoming)
@@ -92,14 +93,14 @@ func (c *community) friends(pid uint32, request quazal.Request) ([]byte, error) 
 			}
 		case 13:
 			if !s.Invites[incoming] && !s.Friends[edge] {
-				return boolReply(false), nil
+				return ddl.AppendBool(nil, false), nil
 			}
 			delete(s.Invites, incoming)
 			delete(s.Invites, outgoing)
 			s.Friends[edge] = true
 		case 14:
 			if !s.Invites[incoming] && !s.Blocks[outgoing] {
-				return boolReply(false), nil
+				return ddl.AppendBool(nil, false), nil
 			}
 			delete(s.Invites, incoming)
 			if block {
@@ -111,30 +112,30 @@ func (c *community) friends(pid uint32, request quazal.Request) ([]byte, error) 
 			delete(s.Invites, incoming)
 			delete(s.Blocks, outgoing)
 		}
-		return boolReply(true), nil
+		return ddl.AppendBool(nil, true), nil
 	})
 }
 
 func (c *community) appendFriend(b []byte, viewer, pid uint32, relationship byte) []byte {
-	b = rankingU32(b, pid)
-	b = rankingString(b, c.accountName(pid))
+	b = ddl.AppendU32(b, pid)
+	b = ddl.AppendString(b, c.accountName(pid))
 	b = append(b, relationship)
 	status, online := c.presence(pid)
 	details := uint32(0)
 	if online {
 		details = 1
 	}
-	b = rankingU32(b, details)
-	b = rankingString(b, status)
+	b = ddl.AppendU32(b, details)
+	b = ddl.AppendString(b, status)
 	abbr := ""
 	if clan, ok := c.clanOf(&c.state, pid); ok {
 		abbr = clan.Abbr
 	}
-	b = rankingString(b, abbr)
+	b = ddl.AppendString(b, abbr)
 	rooms := c.sessions.forPlayer(pid)
-	b = rankingU32(b, uint32(len(rooms)))
+	b = ddl.AppendU32(b, uint32(len(rooms)))
 	for _, room := range rooms {
-		b = rankingAny(b, room)
+		b = ddl.AppendAny(b, room)
 	}
 	b = append(b, 0) // looking-to-play preference defaults false
 	return b

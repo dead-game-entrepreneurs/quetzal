@@ -6,9 +6,13 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/peerrelay"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
 
 type participant struct {
@@ -47,7 +51,7 @@ func newSessions() *sessions {
 func (s *sessions) registered(peer prudp.Peer, pid uint32, url string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.peers[identity(peer, pid)] = registration{peer, quazal.WithRVCID(url)}
+	s.peers[identity(peer, pid)] = registration{peer, ddl.WithRVCID(url)}
 }
 func (s *sessions) disconnect(peer prudp.Peer, pid uint32) {
 	s.mu.Lock()
@@ -64,12 +68,7 @@ func (s *sessions) disconnect(peer prudp.Peer, pid uint32) {
 		}
 	}
 }
-func boolResult(v bool) ([]byte, error) {
-	var w quazal.Writer
-	w.Bool(v)
-	return w.Bytes()
-}
-func (s *sessions) handle(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
+func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if pid < 1000 {
 		return nil, errors.New("Commandos requires a named account")
 	}
@@ -86,9 +85,9 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request quazal.Request) (
 		return s.search(request.Args)
 	}
 	if request.Protocol != 21 && !(request.Protocol == 50 && request.Method == 2) {
-		return nil, errors.New("unsupported Commandos protocol")
+		return nil, service.Unsupported("unsupported Commandos protocol")
 	}
-	r := quazal.NewReader(request.Args)
+	r := ddl.NewReader(request.Args)
 	id := r.U32()
 	var text string
 	var state uint32
@@ -102,11 +101,11 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request quazal.Request) (
 			state = r.U32()
 		case 13, 16:
 		default:
-			return nil, errors.New("unsupported Commandos matchmaking method")
+			return nil, service.Unsupported("unsupported Commandos matchmaking method")
 		}
 	}
 	if !r.Done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	room, exists := s.rooms[id]
 	if request.Protocol == 50 || request.Method == 13 {
@@ -117,7 +116,7 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request quazal.Request) (
 			}
 		}
 		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-		var w quazal.Writer
+		var w ddl.Writer
 		w.U32(uint32(len(ids)))
 		for _, pid := range ids {
 			w.U32(pid)
@@ -129,7 +128,7 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request quazal.Request) (
 		if exists {
 			list = s.participantURLs(who, id, room)
 		}
-		var w quazal.Writer
+		var w ddl.Writer
 		w.U32(uint32(len(list)))
 		for _, url := range list {
 			w.String(url)
@@ -137,23 +136,23 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request quazal.Request) (
 		return w.Bytes()
 	}
 	if !exists {
-		return boolResult(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	switch request.Method {
 	case 11:
 		if room.members[who] {
-			return boolResult(true)
+			return ddl.AppendBool(nil, true), nil
 		}
 		if len(room.members) >= 8 {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		for member := range room.members {
 			if member.PID == pid {
-				return boolResult(false)
+				return ddl.AppendBool(nil, false), nil
 			}
 		}
 		room.members[who] = true
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	case 12:
 		if room.owner == who {
 			s.removeRoomRoutes(id, room)
@@ -162,43 +161,43 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request quazal.Request) (
 			s.relay.RemoveParticipant(relayOwner(who), id)
 			delete(room.members, who)
 		}
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	case 26, 27:
 		if room.owner != who {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		// The host passes an empty String to RegisterLocalURL (0x464610).
 		// In that form publish the connection's proven observed endpoint.
 		if text == "" {
 			text = s.peers[who].url
 		}
-		endpoint, err := quazal.ParseStationURL(text)
+		endpoint, err := ddl.ParseStationURL(text)
 		if err != nil || endpoint.PID != pid || endpoint.Address.Addr() != peer.Addr.Addr() {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
-		registered, err := quazal.ParseStationURL(s.peers[who].url)
+		registered, err := ddl.ParseStationURL(s.peers[who].url)
 		if err != nil || endpoint.Fields["CID"] != registered.Fields["CID"] ||
 			(endpoint.Fields["RVCID"] != "" && endpoint.Fields["RVCID"] != registered.Fields["RVCID"]) {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
-		published := quazal.WithRVCID(text)
+		published := ddl.WithRVCID(text)
 		if len(published) > 512 {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		room.url = published
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	case 30:
 		if room.owner != who {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		room.data.State = state
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	}
-	return nil, errors.New("unsupported Commandos matchmaking method")
+	return nil, service.Unsupported("unsupported Commandos matchmaking method")
 }
 
 // Caller holds s.mu. Counts are native host reports, not a backend capacity.
-func (s *sessions) put(who participant, request quazal.Request) ([]byte, error) {
+func (s *sessions) put(who participant, request rmc.Request) ([]byte, error) {
 	g, err := decodeGathering(request.Args)
 	if err != nil {
 		return nil, err
@@ -209,20 +208,20 @@ func (s *sessions) put(who participant, request quazal.Request) ([]byte, error) 
 	if request.Method == 4 {
 		room, ok := s.rooms[g.ID]
 		if !ok || room.owner != who {
-			return boolResult(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		g.OwnerPID = who.PID
 		g.HostPID = who.PID
 		room.data = g
-		return boolResult(true)
+		return ddl.AppendBool(nil, true), nil
 	}
 	if g.ID != 0 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	for id, room := range s.rooms {
 		if room.owner.PID == who.PID {
 			if room.owner == who && bytes.Equal(room.input, request.Args) {
-				var w quazal.Writer
+				var w ddl.Writer
 				w.U32(id)
 				return w.Bytes()
 			}
@@ -238,16 +237,16 @@ func (s *sessions) put(who participant, request quazal.Request) ([]byte, error) 
 	g.OwnerPID = who.PID
 	g.HostPID = who.PID
 	s.rooms[id] = &room{owner: who, data: g, input: bytes.Clone(request.Args), members: map[participant]bool{}}
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(id)
 	return w.Bytes()
 }
 func (s *sessions) search(args []byte) ([]byte, error) {
-	r := quazal.NewReader(args)
+	r := ddl.NewReader(args)
 	pattern := r.String(6)
 	offset, count := r.U32(), r.U32()
 	if !r.Done() || count > 100 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	match, err := descriptionFilter(pattern)
 	if err != nil {
@@ -265,7 +264,7 @@ func (s *sessions) search(args []byte) ([]byte, error) {
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	start := min(uint64(offset), uint64(len(ids)))
 	end := min(start+uint64(count), uint64(len(ids)))
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(uint32(end - start))
 	for _, id := range ids[start:end] {
 		encoded, err := s.rooms[id].data.encode()
@@ -290,7 +289,7 @@ func (s *sessions) probe(peer prudp.Peer, pid uint32, urls []string) ([]prudp.Pe
 	seen := map[participant]bool{}
 	var targets []prudp.Peer
 	for _, url := range urls {
-		url = quazal.WithRVCID(url)
+		url = ddl.WithRVCID(url)
 		if url == caller.url {
 			continue
 		}

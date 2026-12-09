@@ -1,0 +1,165 @@
+package rendezvous
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"testing"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+)
+
+func TestTitleSignupPrincipalAndParameterStayScoped(t *testing.T) {
+	f := newFixture(t)
+	const principal = "**CuentaCrearCSFv1**"
+	policy := SignupPolicy{Name: principal, Password: principal, Parameter: 0}
+	opts := f.auth.options
+	opts.Signup = &policy
+	var err error
+	f.auth, err = New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Role = Secure
+	f.secure, err = New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy.Name = "mutated" // Constructor must own a copy of the policy.
+	pid, ticket := startAuth(t, f, authPeer(1), principal, kerberos.PasswordKey([]byte(principal), accounts.GuestPID))
+	startSecure(t, f, securePeer(2), pid, ticket, 1)
+	registerPeer(t, f, securePeer(2))
+	initial := kerberos.InitialKey([]byte("synthetic password"))
+	signup := func(parameter uint32) []byte {
+		return arguments(func(w *ddl.Writer) {
+			w.String("commando")
+			w.String(hex.EncodeToString(initial[:]))
+			w.U32(parameter)
+			w.String("")
+		})
+	}
+	if rpc(t, f.secure, securePeer(2), 25, 1, 11, signup(0x20)).Success {
+		t.Fatal("accepted another title's signup parameter")
+	}
+	if !rpc(t, f.secure, securePeer(2), 25, 1, 12, signup(0)).Success {
+		t.Fatal("title signup rejected")
+	}
+	if rpc(t, f.secure, securePeer(2), 21, 1, 13, nil).Success {
+		t.Fatal("bootstrap reached gameplay")
+	}
+	if _, err = f.auth.Connect(context.Background(), authPeer(3), nil); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"guest", "**CuentaCrearCSFv2**", "another_long_username"} {
+		if rpc(t, f.auth, authPeer(3), 10, 1, uint32(i+1), arguments(func(w *ddl.Writer) { w.String(name) })).Success {
+			t.Fatalf("accepted %q", name)
+		}
+	}
+	// The default title still accepts only its own bootstrap identity.
+	defaultTitle := newFixture(t)
+	if _, err = defaultTitle.auth.Connect(context.Background(), authPeer(1), nil); err != nil {
+		t.Fatal(err)
+	}
+	if rpc(t, defaultTitle.auth, authPeer(1), 10, 1, 1, arguments(func(w *ddl.Writer) { w.String(principal) })).Success {
+		t.Fatal("title principal leaked into defaults")
+	}
+}
+
+func TestPasswordChangePersistsAndRevokesTicketsAndCachedProofs(t *testing.T) {
+	f := newFixture(t)
+	initial := kerberos.InitialKey([]byte("old synthetic password"))
+	account, err := f.store.Create("commando", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, ticket := startAuth(t, f, authPeer(1), account.Name, kerberos.ExtendInitial(initial, account.PID))
+	startSecure(t, f, securePeer(2), pid, ticket, 1)
+	registerPeer(t, f, securePeer(2))
+	startSecure(t, f, securePeer(3), pid, ticket, 2)
+	registerPeer(t, f, securePeer(3))
+	next := kerberos.InitialKey([]byte("new synthetic password"))
+	args := arguments(func(w *ddl.Writer) { w.String(hex.EncodeToString(next[:])) })
+	if rpc(t, f.secure, securePeer(2), 25, 4, 11, args).Success {
+		t.Fatal("password change enabled without title opt-in")
+	}
+	f.secure.options.EnablePasswordChange = true
+	if rpc(t, f.secure, securePeer(2), 25, 4, 12, arguments(func(w *ddl.Writer) { w.String("not a hash") })).Success {
+		t.Fatal("malformed password accepted")
+	}
+	if !rpc(t, f.secure, securePeer(3), 25, 17, 11, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
+		t.Fatal("second proof rejected before change")
+	}
+	disconnects := 0
+	f.secure.options.GameDisconnect = func(_ prudp.Peer, pid uint32) {
+		if pid != account.PID {
+			t.Fatal("wrong identity")
+		}
+		disconnects++
+	}
+	changed := rpc(t, f.secure, securePeer(2), 25, 4, 13, args)
+	if !changed.Success || !bytes.Equal(changed.Payload, []byte{1}) {
+		t.Fatalf("password result %+v", changed)
+	}
+	if disconnects != 2 {
+		t.Fatalf("revoked %d registrations", disconnects)
+	}
+	if rpc(t, f.secure, securePeer(3), 25, 17, 11, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
+		t.Fatal("revoked session served cached success")
+	}
+	if rpc(t, f.secure, securePeer(2), 25, 17, 14, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
+		t.Fatal("changing session retained proof")
+	}
+	connect, err := kerberos.BuildConnect(ticket.Ticket, ticket.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.secure.Connect(context.Background(), securePeer(4), connect); err == nil {
+		t.Fatal("old ticket still accepted")
+	}
+	reloaded, err := accounts.Open(f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := reloaded.Lookup(account.Name)
+	if !ok || got.InitialKey != next {
+		t.Fatal("new initial hash not persisted")
+	}
+	pid, newTicket := startAuth(t, f, authPeer(5), account.Name, kerberos.ExtendInitial(next, pid))
+	startSecure(t, f, securePeer(6), pid, newTicket, 4)
+	registerPeer(t, f, securePeer(6))
+	f.secure.Disconnect(securePeer(2))
+	f.secure.Disconnect(securePeer(3))
+	if disconnects != 2 {
+		t.Fatal("revoked connection cleanup repeated")
+	}
+}
+
+func TestFailedPasswordPersistencePreservesOldProof(t *testing.T) {
+	f := newFixture(t)
+	f.secure.options.EnablePasswordChange = true
+	initial := kerberos.InitialKey([]byte("synthetic password"))
+	account, err := f.store.Create("commando", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, ticket := startAuth(t, f, authPeer(1), account.Name, kerberos.ExtendInitial(initial, account.PID))
+	startSecure(t, f, securePeer(2), pid, ticket, 1)
+	registerPeer(t, f, securePeer(2))
+	readOnlyStore(t, f)
+	next := kerberos.InitialKey([]byte("different synthetic password"))
+	if rpc(t, f.secure, securePeer(2), 25, 4, 11, arguments(func(w *ddl.Writer) { w.String(hex.EncodeToString(next[:])) })).Success {
+		t.Fatal("failed persistence reported success")
+	}
+	got, _ := f.store.Lookup(account.Name)
+	if got.InitialKey != initial {
+		t.Fatal("failed write changed password")
+	}
+	if !rpc(t, f.secure, securePeer(2), 25, 17, 12, arguments(func(w *ddl.Writer) { w.String("Online") })).Success {
+		t.Fatal("failed write revoked proof")
+	}
+}

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"testing"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
 func TestCompetitionRoundRequiresExactRoundOwnerAndRanking(t *testing.T) {
@@ -18,7 +20,7 @@ func TestCompetitionRoundRequiresExactRoundOwnerAndRanking(t *testing.T) {
 		t.Fatal(err)
 	}
 	gid := binary.LittleEndian.Uint32(b)
-	args := rankingU32(rankingU32(nil, 1), gid)
+	args := ddl.AppendU32(ddl.AppendU32(nil, 1), gid)
 	for range 2 {
 		b, err = s.registerCompetitionRound(f.pa, f.a.PID, args)
 		if err != nil {
@@ -41,7 +43,7 @@ func TestCompetitionRoundRequiresExactRoundOwnerAndRanking(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantBool(t, b, false)
-	b, err = s.registerCompetitionRound(f.pa, f.a.PID, rankingU32(rankingU32(nil, 2), gid))
+	b, err = s.registerCompetitionRound(f.pa, f.a.PID, ddl.AppendU32(ddl.AppendU32(nil, 2), gid))
 	if err != nil {
 		t.Fatal(err)
 	}

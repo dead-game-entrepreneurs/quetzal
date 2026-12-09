@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/ednet"
-	"github.com/princebyyourlogic/quetzal/internal/state"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/ednet"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/state"
 )
 
 func nativeResources(c Config) (map[string][]byte, error) {

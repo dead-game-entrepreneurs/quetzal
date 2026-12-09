@@ -1,15 +1,16 @@
 package snowblind
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"io"
-	"os"
 	"sort"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 // Native 0x229a98 preserves these values; 0x1f7ed0 and the Friends UI use
@@ -43,39 +44,31 @@ type friendDisk struct {
 type friendStore struct {
 	mu       sync.Mutex
 	path     string
-	accounts *quazal.Store
+	accounts *accounts.Store
 	state    friendDisk
 	online   func(uint32) bool
 	clan     func(uint32) string
 }
 
-func openFriends(path string, accounts *quazal.Store) (*friendStore, error) {
+func openFriends(path string, accounts *accounts.Store) (*friendStore, error) {
 	if path == "" || accounts == nil {
 		return nil, errors.New("Snowblind friend path and account store are required")
 	}
 	s := &friendStore{path: path, accounts: accounts, state: friendDisk{Version: 1, Edges: []friendEdge{}, Blocks: []friendBlock{}}}
-	info, err := os.Lstat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	var disk friendDisk
+	found, err := jsonfile.Load(path, maxFriendStateBytes, &disk)
+	switch {
+	case errors.Is(err, jsonfile.ErrUnsafe):
+		return nil, errors.New("invalid Snowblind friend state file")
+	case errors.Is(err, jsonfile.ErrTrailing):
+		return nil, errors.New("invalid Snowblind friend state")
+	case err != nil:
+		return nil, err
+	case !found:
 		return s, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxFriendStateBytes {
-		return nil, errors.New("invalid Snowblind friend state file")
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	s.state = friendDisk{}
-	if err := d.Decode(&s.state); err != nil {
-		return nil, err
-	}
-	var extra any
-	if d.Decode(&extra) != io.EOF || s.state.Version != 1 || s.state.Edges == nil || s.state.Blocks == nil || len(s.state.Edges) > maxFriendEdges || len(s.state.Blocks) > maxFriendEdges {
+	s.state = disk
+	if s.state.Version != 1 || s.state.Edges == nil || s.state.Blocks == nil || len(s.state.Edges) > maxFriendEdges || len(s.state.Blocks) > maxFriendEdges {
 		return nil, errors.New("invalid Snowblind friend state")
 	}
 	validPair := func(a, b uint32) bool {
@@ -114,11 +107,11 @@ func friendPair(a, b uint32) [2]uint32 {
 	return [2]uint32{a, b}
 }
 
-func (s *friendStore) handle(pid uint32, request quazal.Request) ([]byte, error) {
+func (s *friendStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 	if _, ok := s.accounts.LookupPID(pid); pid < 1000 || !ok || request.Protocol != 103 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
-	r := quazal.NewReader(request.Args)
+	r := ddl.NewReader(request.Args)
 	var target uint32
 	var block bool
 	if request.Method == 5 {
@@ -134,10 +127,10 @@ func (s *friendStore) handle(pid uint32, request quazal.Request) ([]byte, error)
 			block = r.Bool()
 		}
 	} else {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if !r.Done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -145,7 +138,7 @@ func (s *friendStore) handle(pid uint32, request quazal.Request) ([]byte, error)
 		return s.query(pid)
 	}
 	if _, ok := s.accounts.LookupPID(target); !ok || target < 1000 || target == pid {
-		return boolean(false)
+		return ddl.AppendBool(nil, false), nil
 	}
 	next := friendDisk{Version: 1, Edges: append([]friendEdge{}, s.state.Edges...), Blocks: append([]friendBlock{}, s.state.Blocks...)}
 	index, fromCount, toCount := -1, 0, 0
@@ -164,49 +157,49 @@ func (s *friendStore) handle(pid uint32, request quazal.Request) ([]byte, error)
 	case 1: // FriendInvite: neither a new invite nor a reciprocal invite is acceptance.
 		for _, blocked := range next.Blocks {
 			if friendPair(blocked.From, blocked.To) == friendPair(pid, target) {
-				return boolean(false)
+				return ddl.AppendBool(nil, false), nil
 			}
 		}
 		if index >= 0 {
-			return boolean(true) // Idempotent retry; never overwrites a pending direction.
+			return ddl.AppendBool(nil, true), nil // Idempotent retry; never overwrites a pending direction.
 		}
 		if fromCount >= maxFriendsPerPlayer || toCount >= maxFriendsPerPlayer || len(next.Edges) >= maxFriendEdges {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		next.Edges = append(next.Edges, friendEdge{From: pid, To: target})
 	case 2: // FriendAccept: only the recipient may accept an invitation.
 		if index < 0 {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		if !next.Edges[index].Accepted && next.Edges[index].To != pid {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		next.Edges[index].Accepted = true
 	case 3: // FriendReject(pid, blockFutureRequests).
 		if index < 0 || next.Edges[index].Accepted || next.Edges[index].To != pid {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		next.Edges = append(next.Edges[:index], next.Edges[index+1:]...)
 		if block {
 			if len(next.Blocks) >= maxFriendEdges {
-				return boolean(false)
+				return ddl.AppendBool(nil, false), nil
 			}
 			next.Blocks = append(next.Blocks, friendBlock{From: pid, To: target})
 		}
 	case 4: // FriendDelete: accepted friendship or the sender's pending request.
 		if index < 0 {
-			return boolean(true)
+			return ddl.AppendBool(nil, true), nil
 		}
 		if !next.Edges[index].Accepted && next.Edges[index].From != pid {
-			return boolean(false)
+			return ddl.AppendBool(nil, false), nil
 		}
 		next.Edges = append(next.Edges[:index], next.Edges[index+1:]...)
 	}
-	if err := saveState(s.path, ".friends-*", next, maxFriendStateBytes); err != nil {
+	if err := saveState(s.path, next, maxFriendStateBytes); err != nil {
 		return nil, err
 	}
 	s.state = next
-	return boolean(true)
+	return ddl.AppendBool(nil, true), nil
 }
 
 func (s *friendStore) query(pid uint32) ([]byte, error) {
@@ -229,7 +222,7 @@ func (s *friendStore) query(pid uint32) ([]byte, error) {
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	var w quazal.Writer
+	var w ddl.Writer
 	w.U32(uint32(len(ids)))
 	for _, id := range ids {
 		account, _ := s.accounts.LookupPID(id)

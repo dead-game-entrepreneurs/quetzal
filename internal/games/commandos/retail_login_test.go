@@ -3,7 +3,10 @@ package commandos
 import (
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 // The 2026-11-23 US retail attempt sent 37 application bytes: selector 0,
@@ -13,9 +16,9 @@ func TestDefaultTransportAcceptsRetailBootstrapLogin(t *testing.T) {
 	addresses := startAdapter(t, DefaultConfig().PayloadMode)
 	auth := connect(t, addresses[0], nil, "plain")
 	auth.call = 3
-	reply := auth.ok(10, 1, args(func(w *quazal.Writer) { w.String(signupPrincipal) }))
-	r := quazal.NewReader(reply)
-	if r.U32() != quazal.Success || r.U32() != quazal.GuestPID {
+	reply := auth.ok(10, 1, args(func(w *ddl.Writer) { w.String(signupPrincipal) }))
+	r := ddl.NewReader(reply)
+	if r.U32() != rmc.Success || r.U32() != accounts.GuestPID {
 		t.Fatal("retail-shaped bootstrap login rejected")
 	}
 }

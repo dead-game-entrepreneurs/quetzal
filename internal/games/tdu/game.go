@@ -9,28 +9,38 @@ import (
 	"net/http"
 	"path/filepath"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/connectivity"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/ednet"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/nativeproxy"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/natprobe"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/presence"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/sessionmaster"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/social"
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/titledata"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/connectivity"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/ednet"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/nativeproxy"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/natprobe"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/presence"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/sessionmaster"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/social"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/titledata"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
+
+// ChecksumSeed is the backend transport checksum seed; payloads use the
+// plain wrapper under the default RC4 key.
+const ChecksumSeed = 0xbe
 
 // Definition creates tenant state and public resource handlers without binding
 // sockets or starting goroutines. The app owns the tenant lock and supplies the
 // four bound sockets in auth, secure, native master, native proxy order.
-func Definition(log *slog.Logger, c Config, key quazalcrypto.Key) (game.Definition, error) {
+func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, error) {
 	if err := c.Validate(); err != nil {
 		return game.Definition{}, err
 	}
-	if key == (quazalcrypto.Key{}) {
+	if key == (kerberos.Key{}) {
 		return game.Definition{}, errors.New("TDU principal key must not be zero")
 	}
 	if log == nil {
@@ -108,7 +118,7 @@ func Definition(log *slog.Logger, c Config, key quazalcrypto.Key) (game.Definiti
 	if err != nil {
 		return game.Definition{}, err
 	}
-	store, err := quazal.OpenStore(filepath.Join(c.StateDir, "accounts.json"))
+	store, err := accounts.Open(filepath.Join(c.StateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, fmt.Errorf("TDU accounts: %w", err)
 	}
@@ -126,6 +136,31 @@ func Definition(log *slog.Logger, c Config, key quazalcrypto.Key) (game.Definiti
 	if err != nil {
 		return game.Definition{}, err
 	}
+	router := service.NewRouter("tdu", log)
+	// SecureConnection 11/2 bridges registrations to native session members.
+	router.Method(11, 2, links.HandleRPC)
+	router.Protocol(20, func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		return friends.Handle(pid, request) // Friends
+	})
+	titleRPC := func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		return titleService.Handle(pid, request)
+	}
+	router.Protocol(102, titleRPC) // challenges
+	router.Protocol(103, titleRPC) // event statistics
+	// 104/1 returns the bootstrap IPv4, before and after signing in. The
+	// retail output slot reads four raw address bytes, not a little-endian
+	// SDK integer (0x247b10 -> 0x236320).
+	router.Method(104, 1, func(_ prudp.Peer, _ uint32, request rmc.Request) ([]byte, error) {
+		if len(request.Args) != 0 {
+			return nil, errors.New("TDU bootstrap accepts no arguments")
+		}
+		ip := c.PublicIP.As4()
+		return ip[:], nil
+	})
+	router.AllowGuest(104, 1)
+	hooks := rendezvous.Options{RegisteredURLScheme: "prudps",
+		GameRegistered: links.Registered, GameDisconnect: links.Disconnect,
+		GameConnectionURLs: links.ConnectionURLs, GameProbe: links.Probe, GameProbeInstructions: links.ProbeInstructions}
 	diagnostics := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/connectivity" {
 			http.NotFound(w, r)
@@ -161,36 +196,12 @@ func Definition(log *slog.Logger, c Config, key quazalcrypto.Key) (game.Definiti
 					return nil, errors.New("TDU sockets are not in configured port order")
 				}
 			}
-			options := quazal.Options{Role: quazal.Auth, PublicIP: c.PublicIP, SecurePort: sockets[1].LocalAddr().(*net.UDPAddr).AddrPort().Port(), ServerPID: 2, PrincipalKey: key, Store: store, Log: log, RegisteredURLScheme: "prudps",
-				AllowGuestGameRPC: func(request quazal.Request) bool { return request.Protocol == 104 && request.Method == 1 },
-				GameRegistered:    links.Registered, GameDisconnect: links.Disconnect,
-				GameConnectionURLs: links.ConnectionURLs, GameProbe: links.Probe, GameProbeInstructions: links.ProbeInstructions,
-				GameRPC: func(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
-					if request.Protocol == 11 && request.Method == 2 {
-						return links.HandleRPC(peer, pid, request)
-					}
-					if request.Protocol == 20 {
-						return friends.Handle(pid, request)
-					}
-					if request.Protocol == 102 || request.Protocol == 103 {
-						return titleService.Handle(pid, request)
-					}
-					if request.Protocol != 104 || request.Method != 1 {
-						return nil, fmt.Errorf("unsupported TDU protocol %d method %d", request.Protocol, request.Method)
-					}
-					if len(request.Args) != 0 {
-						return nil, errors.New("TDU bootstrap accepts no arguments")
-					}
-					// The retail output slot reads four raw address bytes, not a
-					// little-endian SDK integer (0x247b10 -> 0x236320).
-					ip := c.PublicIP.As4()
-					return ip[:], nil
-				},
-			}
-			endpoints, err := quazal.NewEndpoints(sockets[:2], options, [2]prudp.Options{
-				{ChecksumSeed: 0xbe, Log: log, Observe: observe},
-				{ChecksumSeed: 0xbe, UserHandler: natprobe.Handle, UserChecksumSeed: 0, Log: log, Observe: observe},
-			})
+			// The secure endpoint also answers the connectionless public-endpoint
+			// probe (natprobe) with its own checksum key.
+			transport := title.Same(prudp.Options{ChecksumSeed: ChecksumSeed})
+			transport.Secure.UserHandler = natprobe.Handle
+			endpoints, err := title.Endpoints(sockets[:2], observe, title.Services{Name: "tdu", PublicIP: c.PublicIP, Key: key, Accounts: store, Log: log,
+				Transport: transport, Rendezvous: hooks, Router: router})
 			if err != nil {
 				return nil, err
 			}

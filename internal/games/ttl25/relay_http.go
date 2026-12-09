@@ -2,7 +2,7 @@ package ttl25
 
 import (
 	"encoding/json"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal/peerrelay"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/peerrelay"
 	"net/http"
 )
 

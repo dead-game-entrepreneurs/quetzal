@@ -51,8 +51,8 @@ func (c RelayConfig) validate() error {
 	if c.FirstPort < 1024 || c.LastPort <= c.FirstPort || int(c.LastPort)-int(c.FirstPort)+1 > 512 {
 		return fmt.Errorf("relay pool must contain 2 to 512 unprivileged UDP ports")
 	}
-	for _, port := range []uint16{30120, 30121, 10100, 10105, 10110} {
-		if port >= c.FirstPort && port <= c.LastPort {
+	for _, port := range Ports {
+		if port >= int(c.FirstPort) && port <= int(c.LastPort) {
 			return fmt.Errorf("relay pool overlaps a backend port")
 		}
 	}

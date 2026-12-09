@@ -7,8 +7,9 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 func TestRetailMapFirstBrowseKeepsAllFilters(t *testing.T) {
@@ -60,11 +61,11 @@ func TestBrowseDiagnosticsExplainResultsWithoutFreeText(t *testing.T) {
 	}
 	peer := prudp.Peer{ID: 50, LocalPort: 30121}
 	query := "WHERE TTLSessions.levelName = 'Test Level' AND Gatherings.type = 'TTLSession' AND TTLSessions.isPrivate = 0"
-	request := quazal.Request{Protocol: 101, Method: 2, CallID: 99, Args: sessionSearch(query, 0, 25)}
+	request := rmc.Request{Protocol: 101, Method: 2, CallID: 99, Args: sessionSearch(query, 0, 25)}
 	if _, err := s.searchFor(peer, 1050, request); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.searchFor(peer, 1050, quazal.Request{Protocol: 101, Method: 2, CallID: 100, Args: sessionSearch("invalid-private-query@example.test", 0, 25)}); err == nil {
+	if _, err := s.searchFor(peer, 1050, rmc.Request{Protocol: 101, Method: 2, CallID: 100, Args: sessionSearch("invalid-private-query@example.test", 0, 25)}); err == nil {
 		t.Fatal("invalid query accepted")
 	}
 	for _, value := range []string{"private-player-text@example.test", "Test Level", query, "invalid-private-query@example.test"} {

@@ -4,8 +4,12 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 func TestEmptySocialQueriesHaveCompleteNativeReplies(t *testing.T) {
@@ -14,17 +18,17 @@ func TestEmptySocialQueriesHaveCompleteNativeReplies(t *testing.T) {
 		m          uint32
 		args, want []byte
 	}{
-		{103, 5, encode(func(w *quazal.Writer) { w.String("") }), []byte{0, 0, 0, 0}},
+		{103, 5, encode(func(w *ddl.Writer) { w.String("") }), []byte{0, 0, 0, 0}},
 		{102, 16, nil, []byte{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0}},
 	}
 	s := &startup{}
 	for _, test := range tests {
-		request := quazal.Request{Protocol: test.p, Method: test.m, Args: test.args}
+		request := rmc.Request{Protocol: test.p, Method: test.m, Args: test.args}
 		got, err := s.handle(prudp.Peer{}, 1000, request)
 		if err != nil || !bytes.Equal(got, test.want) {
 			t.Fatalf("%d/%d: %x %v", test.p, test.m, got, err)
 		}
-		if _, err = s.handle(prudp.Peer{}, quazal.GuestPID, request); err == nil {
+		if _, err = s.handle(prudp.Peer{}, accounts.GuestPID, request); err == nil {
 			t.Fatal("guest social read")
 		}
 		request.Args = append(append([]byte{}, test.args...), 0)
@@ -33,19 +37,19 @@ func TestEmptySocialQueriesHaveCompleteNativeReplies(t *testing.T) {
 		}
 	}
 	for n := 0; n < 3; n++ {
-		if _, err := socialQuery(quazal.Request{Protocol: 103, Method: 5, Args: []byte{1, 0, 0}[:n]}); err == nil {
+		if _, err := socialQuery(rmc.Request{Protocol: 103, Method: 5, Args: []byte{1, 0, 0}[:n]}); err == nil {
 			t.Fatal("truncated query")
 		}
 	}
 }
 
 func TestNoClanDescriptionIncludesEveryNativeOutput(t *testing.T) {
-	request := quazal.Request{Protocol: 102, Method: 2}
+	request := rmc.Request{Protocol: 102, Method: 2}
 	b, err := (&startup{}).handle(prudp.Peer{}, 1000, request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := quazal.NewReader(b)
+	r := ddl.NewReader(b)
 	if r.U32() != clanNotMember {
 		t.Fatal("native no-membership status")
 	}
@@ -66,7 +70,7 @@ func TestNoClanDescriptionIncludesEveryNativeOutput(t *testing.T) {
 	if _, err := socialQuery(request); err == nil {
 		t.Fatal("trailing clan arguments")
 	}
-	if _, err := (&startup{}).handle(prudp.Peer{}, quazal.GuestPID, quazal.Request{Protocol: 102, Method: 2}); err == nil {
+	if _, err := (&startup{}).handle(prudp.Peer{}, accounts.GuestPID, rmc.Request{Protocol: 102, Method: 2}); err == nil {
 		t.Fatal("guest clan description")
 	}
 }

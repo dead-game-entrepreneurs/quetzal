@@ -11,13 +11,17 @@ import (
 	"net"
 	"net/netip"
 	"path/filepath"
-	"slices"
-	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 const (
@@ -31,25 +35,20 @@ const (
 	// setup 0x08bc7e44 passes the key copied to 0x08f6ad44 to 0x08c1f820,
 	// which sums its bytes. (The EU key "oc9NeH4p" would give 0xaa.)
 	ChecksumSeed = 0x1f
-
-	// Reliable retransmission budget (about 15 seconds), as for WCC.
-	retryLimit    = 20
-	retryInterval = 750 * time.Millisecond
 )
 
 // Definition returns the retail-port tenant.
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key quazalcrypto.Key) (game.Definition, error) {
-	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key)
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, AuthPort, SecurePort, stateDir, key)
 }
 
-func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key quazalcrypto.Key) (game.Definition, error) {
-	store, err := quazal.OpenStore(filepath.Join(stateDir, "accounts.json"))
+// DefinitionOn is Definition on other auth and secure ports (0 binds an
+// ephemeral port, as tests do).
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key) (game.Definition, error) {
+	store, err := accounts.Open(filepath.Join(stateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, err
 	}
-	options := quazal.Options{Role: quazal.Auth, PublicIP: publicIP, SecurePort: securePort, ServerPID: 2,
-		PrincipalKey: key, Store: store, Log: log, SingleRegistration: true,
-		ValidateAccountData: ValidateAccountData}
 	hosted := newGames(log, func(pid uint32) string {
 		if account, ok := store.LookupPID(pid); ok {
 			return account.Name
@@ -78,62 +77,58 @@ func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint
 		}
 		return nil
 	}
-	options.GameDisconnect = hosted.disconnect
-	options.GameRegistered = hosted.registered
-	options.GameServerCalls = hosted.serverCalls
-	options.GameRPC = func(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
-		switch {
-		case request.Protocol == SparkProtocol && request.Method == 10:
-			return friends.list(pid, request.Args)
-		case request.Protocol == SparkProtocol && request.Method == 11:
-			return friends.info(pid, request.Args)
-		case request.Protocol == SparkProtocol && slices.Contains([]uint32{6, 7, 8, 17}, request.Method):
-			return stats.spark(pid, request)
-		case request.Protocol == FriendsProtocol:
-			if reply, ok, err := friends.friends(pid, request); ok {
-				return reply, err
-			}
-		case request.Protocol == SparkProtocol:
-			if reply, ok, err := hosted.spark(peer, pid, request); ok {
-				return reply, err
-			}
-		case request.Protocol == 21 && request.Method == 18:
-			return hosted.findByDescription(request.Args)
-		case request.Protocol == 21 && request.Method == 39:
-			return hosted.updateURLs(pid, request.Args)
-		case request.Protocol == 3 && request.Method == 3:
-			return hosted.probeExt(pid, request.Args)
+	router := service.NewRouter("rsvpsp", log)
+	router.Method(SparkProtocol, 10, func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		return friends.list(pid, request.Args)
+	})
+	router.Method(SparkProtocol, 11, func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		return friends.info(pid, request.Args)
+	})
+	router.Methods(SparkProtocol, []uint32{6, 7, 8, 17}, func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		return stats.spark(pid, request)
+	})
+	router.Protocol(SparkProtocol, optional(hosted.spark)) // hosted matches
+	router.Protocol(FriendsProtocol, func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		reply, ok, err := friends.friends(pid, request)
+		if !ok {
+			return nil, errUnsupported
 		}
-		// Unknown account calls can contain password hashes and private profile
-		// fields. Keep diagnostics to metadata, even when refusing the call.
-		log.Warn("rsvpsp unsupported rpc", "protocol", request.Protocol, "method", request.Method, "pid", pid,
-			"bytes", len(request.Args))
-		return nil, errUnsupported
-	}
-	auth, err := quazal.New(options)
-	if err != nil {
-		return game.Definition{}, err
-	}
-	options.Role = quazal.Secure
-	secure, err := quazal.New(options)
-	if err != nil {
-		return game.Definition{}, err
-	}
+		return reply, err
+	})
+	router.Method(21, 18, func(_ prudp.Peer, _ uint32, request rmc.Request) ([]byte, error) {
+		return hosted.findByDescription(request.Args)
+	})
+	router.Method(21, 39, func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		return hosted.updateURLs(pid, request.Args)
+	})
+	router.Method(3, 3, func(_ prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		return hosted.probeExt(pid, request.Args)
+	})
+	hooks := rendezvous.Options{SingleRegistration: true, ValidateAccountData: ValidateAccountData,
+		GameDisconnect: hosted.disconnect, GameRegistered: hosted.registered, GameServerCalls: hosted.serverCalls}
+	// Core constructor 0x08c19918 installs only the LZO compressor (flag
+	// 0x08e0118c is 1 in .data and never written) and no transport RC4, so
+	// payloads use the plain raw/LZO wrapper.
+	transport := title.Same(title.Retail(ChecksumSeed))
+	// The public-URL probe before hosting arrives on the secure port.
+	transport.Secure.UserHandler = publicURL
 	return game.Definition{Key: "rsvpsp", Game: "rsvpsp", UDPPorts: []int{int(authPort), int(securePort)}, Mode: "accounts_experimental",
-		NewUDP: func(conn *net.UDPConn, observe func(string, netip.AddrPort, netip.AddrPort, []byte) error) (game.UDPService, error) {
-			var handler prudp.Handler = auth
-			var user prudp.UserDatagramHandler
-			if conn.LocalAddr().(*net.UDPAddr).Port == int(securePort) {
-				handler = secure
-				// The public-URL probe before hosting arrives on the secure port.
-				user = publicURL
+		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
+			if err := title.CheckSockets(sockets, authPort, securePort); err != nil {
+				return nil, err
 			}
-			// Core constructor 0x08c19918 installs only the LZO compressor
-			// (flag 0x08e0118c is 1 in .data and never written) and no
-			// transport RC4, so payloads use the plain raw/LZO wrapper.
-			return prudp.New(prudp.Options{Bind: conn.LocalAddr().(*net.UDPAddr).AddrPort(), Conn: conn, ChecksumSeed: ChecksumSeed,
-				PlainPayload: true, MaxDatagramSize: 1000, MaxRetries: retryLimit, RetryInterval: retryInterval,
-				UserHandler: user, UserChecksumSeed: 0,
-				Observe: observe, Handler: handler, Log: log})
+			return title.Endpoints(sockets, observe, title.Services{Name: "rsvpsp", PublicIP: publicIP, Key: key, Accounts: store, Log: log,
+				Transport: transport, Rendezvous: hooks, Router: router})
 		}}, nil
+}
+
+// optional adapts a handler that reports whether it took the call.
+func optional(h func(prudp.Peer, uint32, rmc.Request) ([]byte, bool, error)) service.Handler {
+	return func(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
+		reply, ok, err := h(peer, pid, request)
+		if !ok {
+			return nil, errUnsupported
+		}
+		return reply, err
+	}
 }

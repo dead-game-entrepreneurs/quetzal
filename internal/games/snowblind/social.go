@@ -1,6 +1,9 @@
 package snowblind
 
-import "github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+import (
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+)
 
 // clanNotMember is mapped to clan1_dialog_error_notinclan by native 0x1fa6d8.
 const clanNotMember uint32 = 0x68
@@ -9,9 +12,9 @@ const clanNotMember uint32 = 0x68
 // Production adapters route through the tenant friends/clan stores instead.
 // 0x160c40/0x8005 reads a friend list; 0x171f98/0x8010 reads a status u32
 // followed by 0x173eb0's three bools and two Strings, even for no alerts.
-func socialQuery(request quazal.Request) ([]byte, error) {
-	r := quazal.NewReader(request.Args)
-	var w quazal.Writer
+func socialQuery(request rmc.Request) ([]byte, error) {
+	r := ddl.NewReader(request.Args)
+	var w ddl.Writer
 	switch {
 	case request.Protocol == 103 && request.Method == 5:
 		r.String(2048)
@@ -30,16 +33,16 @@ func socialQuery(request quazal.Request) ([]byte, error) {
 		w.U32(0)
 		writeEmptyClanAlerts(&w)
 	default:
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	if !r.Done() {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	return w.Bytes()
 }
 
 // Native 0x173e48/0x173eb0 alert record.
-func writeEmptyClanAlerts(w *quazal.Writer) {
+func writeEmptyClanAlerts(w *ddl.Writer) {
 	w.Bool(false)
 	w.Bool(false)
 	w.Bool(false)
@@ -49,7 +52,7 @@ func writeEmptyClanAlerts(w *quazal.Writer) {
 
 // Native 0x173ba0/0x173ca0 member record: two Strings, three bools,
 // a list of typed values, and a final bool. No membership grants no roles.
-func writeEmptyClanMember(w *quazal.Writer) {
+func writeEmptyClanMember(w *ddl.Writer) {
 	w.String("")
 	w.String("")
 	w.Bool(false)

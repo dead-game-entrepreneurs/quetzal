@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 func migrationFixture(t *testing.T, private byte) (*communityFixture, uint32) {
@@ -34,15 +36,15 @@ func migrationFixture(t *testing.T, private byte) (*communityFixture, uint32) {
 		peer prudp.Peer
 		pid  uint32
 	}{{f.pa, f.a.PID}, {f.pb, f.b.PID}} {
-		migrationCall(t, s, who.peer, who.pid, 21, 11, rankingString(rankingU32(nil, gid), ""), true)
+		migrationCall(t, s, who.peer, who.pid, 21, 11, ddl.AppendString(ddl.AppendU32(nil, gid), ""), true)
 	}
-	migrationCall(t, s, f.pa, f.a.PID, 21, 26, rankingString(rankingU32(nil, gid), s.urls[ownerOf(f.pa, f.a.PID)]), true)
+	migrationCall(t, s, f.pa, f.a.PID, 21, 26, ddl.AppendString(ddl.AppendU32(nil, gid), s.urls[ownerOf(f.pa, f.a.PID)]), true)
 	return f, gid
 }
 
 func migrationCall(t *testing.T, s *sessionRegistry, peer prudp.Peer, pid uint32, protocol byte, method uint32, args []byte, want bool) {
 	t.Helper()
-	request := quazal.Request{Protocol: protocol, Method: method, Args: args}
+	request := rmc.Request{Protocol: protocol, Method: method, Args: args}
 	var b []byte
 	var err error
 	if protocol == 50 {
@@ -66,25 +68,25 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 			// Preserve a stale native count in the cached update too.
 			binary.LittleEndian.PutUint32(cached.Payload[len(cached.Payload)-13:], 2)
 			oldURL := s.rooms[gid].url
-			leave := rankingString(rankingU32(nil, gid), "")
-			clearURL := rankingString(rankingU32(nil, gid), "")
+			leave := ddl.AppendString(ddl.AppendU32(nil, gid), "")
+			clearURL := ddl.AppendString(ddl.AppendU32(nil, gid), "")
 			// An ordinary member cannot steal an actively owned room.
 			migrationCall(t, s, f.pb, f.b.PID, 21, 27, clearURL, false)
 			migrationCall(t, s, f.pa, f.a.PID, 50, 1, leave, true)
 			if room, exists := s.rooms[gid]; !exists || room.migrationUntil.IsZero() || room.url != "" || len(room.members) != 1 {
 				t.Fatal("departure did not retain an endpoint-free migration vacancy")
 			}
-			lookup, err := s.operation(f.pb, f.b.PID, quazal.Request{Method: 21, Args: rankingU32(nil, gid)})
+			lookup, err := s.operation(f.pb, f.b.PID, rmc.Request{Method: 21, Args: ddl.AppendU32(nil, gid)})
 			if err != nil || len(lookup) < 22 || lookup[0] != 1 {
 				t.Fatal("remaining client lost its gathering record", err)
 			}
-			r := rankingReader{b: lookup[1:]}
-			if r.str() != "TTLSession" {
+			r := ddl.NewReader(lookup[1:])
+			if r.String(255) != "TTLSession" {
 				t.Fatal("lost type")
 			}
-			n := r.u32()
-			data := r.take(int(n))
-			if !r.done() || binary.LittleEndian.Uint32(data[4:]) != gid {
+			n := r.U32()
+			data := r.Raw(int(n))
+			if !r.Done() || binary.LittleEndian.Uint32(data[4:]) != gid {
 				t.Fatal("lost gathering ID")
 			}
 			// Invited outsiders and a different connection using the survivor's
@@ -98,7 +100,7 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 			}{{f.pd, f.d.PID}, {otherPeer, f.b.PID}, {f.pa, f.a.PID}} {
 				migrationCall(t, s, who.peer, who.pid, 21, 27, clearURL, false)
 				migrationCall(t, s, who.peer, who.pid, 21, 11, leave, false)
-				lookup, err := s.operation(who.peer, who.pid, quazal.Request{Method: 21, Args: rankingU32(nil, gid)})
+				lookup, err := s.operation(who.peer, who.pid, rmc.Request{Method: 21, Args: ddl.AppendU32(nil, gid)})
 				if err != nil || len(lookup) == 0 || lookup[0] != 0 {
 					t.Fatal("foreign connection retrieved a migrating record", err)
 				}
@@ -110,11 +112,11 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 				t.Fatal("departed host still probeable")
 			}
 			b, err := s.search(sessionSearch("WHERE Gatherings.type = 'TTLSession'", 0, 25))
-			if err != nil || !bytes.Equal(b, rankingU32(nil, 0)) {
+			if err != nil || !bytes.Equal(b, ddl.AppendU32(nil, 0)) {
 				t.Fatal("vacancy remained discoverable", err)
 			}
-			b, err = s.operation(f.pd, f.d.PID, quazal.Request{Method: 20, Args: rankingU32(rankingU32(nil, 1), gid)})
-			if err != nil || !bytes.Equal(b, rankingU32(nil, 0)) {
+			b, err = s.operation(f.pd, f.d.PID, rmc.Request{Method: 20, Args: ddl.AppendU32(ddl.AppendU32(nil, 1), gid)})
+			if err != nil || !bytes.Equal(b, ddl.AppendU32(nil, 0)) {
 				t.Fatal("generic gathering list exposed a migration vacancy", err)
 			}
 			migrationCall(t, s, f.pb, f.b.PID, 21, 26, clearURL, false)
@@ -126,7 +128,7 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 			// The elected host may still have the original host's PID in its
 			// cached record. The server authorizes the connection and rewrites
 			// both wire identities rather than accepting them as authority.
-			migrationCall(t, s, f.pb, f.b.PID, 21, 4, rankingAny(nil, cached), true)
+			migrationCall(t, s, f.pb, f.b.PID, 21, 4, ddl.AppendAny(nil, cached), true)
 			room = s.rooms[gid]
 			if room.fields["totalConnectedPlayers"] != "1" {
 				t.Fatal("cached update resurrected a departed player count")
@@ -134,15 +136,15 @@ func TestRetailHostMigrationPreservesGatheringAndCanonicalizesCachedIdentity(t *
 			if binary.LittleEndian.Uint32(room.data.Payload[8:]) != f.b.PID || binary.LittleEndian.Uint32(room.data.Payload[12:]) != f.b.PID {
 				t.Fatal("cached identity overwrote successor authority")
 			}
-			migrationCall(t, s, f.pa, f.a.PID, 21, 4, rankingAny(nil, cached), false)
-			if b, err := s.unregister(f.pa, f.a.PID, rankingU32(nil, gid)); err != nil || !bytes.Equal(b, boolReply(false)) {
+			migrationCall(t, s, f.pa, f.a.PID, 21, 4, ddl.AppendAny(nil, cached), false)
+			if b, err := s.unregister(f.pa, f.a.PID, ddl.AppendU32(nil, gid)); err != nil || !bytes.Equal(b, ddl.AppendBool(nil, false)) {
 				t.Fatal("departed owner deleted migrated gathering", err)
 			}
 			urls, err := s.connectionURLs(f.pd, f.d.PID, 0, f.b.PID)
 			if err != nil || len(urls) != 1 || urls[0] != room.url {
 				t.Fatal("new host is not discoverable", err)
 			}
-			if _, err := s.update(f.pb, f.b.PID, rankingAny(nil, quazal.AnyData{Payload: make([]byte, 50)})); err == nil {
+			if _, err := s.update(f.pb, f.b.PID, ddl.AppendAny(nil, ddl.AnyData{Payload: make([]byte, 50)})); err == nil {
 				t.Fatal("empty-type zero-ID update accepted")
 			}
 		})
@@ -154,7 +156,7 @@ func TestMigrationExpiresWithoutTrafficAndCannotBeRevived(t *testing.T) {
 	s := f.c.sessions
 	now := time.Unix(100, 0)
 	s.now = func() time.Time { return now }
-	leave := rankingString(rankingU32(nil, gid), "")
+	leave := ddl.AppendString(ddl.AppendU32(nil, gid), "")
 	migrationCall(t, s, f.pa, f.a.PID, 50, 1, leave, true)
 	deadline := s.rooms[gid].migrationUntil
 	now = now.Add(10 * time.Second)
@@ -178,9 +180,9 @@ func TestHostDisconnectAndOwnerCancelBothPermitMigration(t *testing.T) {
 			if disconnect {
 				s.disconnect(f.pa, f.a.PID)
 			} else {
-				migrationCall(t, s, f.pa, f.a.PID, 21, 12, rankingString(rankingU32(nil, gid), ""), true)
+				migrationCall(t, s, f.pa, f.a.PID, 21, 12, ddl.AppendString(ddl.AppendU32(nil, gid), ""), true)
 			}
-			migrationCall(t, s, f.pb, f.b.PID, 21, 27, rankingString(rankingU32(nil, gid), ""), true)
+			migrationCall(t, s, f.pb, f.b.PID, 21, 27, ddl.AppendString(ddl.AppendU32(nil, gid), ""), true)
 			if s.rooms[gid].owner != ownerOf(f.pb, f.b.PID) {
 				t.Fatal("host did not migrate")
 			}
@@ -236,7 +238,7 @@ func TestMigrationPreservesSurvivorRelayAndRevokesDepartedRoutes(t *testing.T) {
 	if r.core.Snapshot().Candidates != 1 {
 		t.Fatal("host exit removed a survivor route or retained the old host route")
 	}
-	migrationCall(t, s, f.pb, f.b.PID, 21, 27, rankingString(rankingU32(nil, gid), ""), true)
+	migrationCall(t, s, f.pb, f.b.PID, 21, 27, ddl.AppendString(ddl.AppendU32(nil, gid), ""), true)
 	if r.core.Snapshot().Candidates != 1 {
 		t.Fatal("host claim replaced an existing survivor route")
 	}
@@ -249,7 +251,7 @@ func TestMigrationPreservesSurvivorRelayAndRevokesDepartedRoutes(t *testing.T) {
 	}
 	// Explicit removal must revoke every remaining pair, including pairs
 	// between guests that were never owned by the original host.
-	bResult, err := s.unregister(f.pb, f.b.PID, rankingU32(nil, gid))
+	bResult, err := s.unregister(f.pb, f.b.PID, ddl.AppendU32(nil, gid))
 	if err != nil {
 		t.Fatal(err)
 	}

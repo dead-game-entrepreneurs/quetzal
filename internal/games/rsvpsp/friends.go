@@ -12,7 +12,11 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
 )
 
 // FriendsProtocol is the older ten-method Friends protocol (client class
@@ -101,13 +105,6 @@ func splitPair(key string) (uint32, uint32, error) {
 	return a, b, nil
 }
 
-func boolReply(v bool) []byte {
-	if v {
-		return []byte{1}
-	}
-	return []byte{0}
-}
-
 // relation is one player's view of another.
 type relation struct{ friend, incoming, outgoing bool }
 
@@ -137,35 +134,35 @@ func (s *social) relatedLocked(pid uint32) map[uint32]relation {
 
 // friends handles protocol 20. Blacklists (5, 6) and the plain lists (9, 10)
 // have no callers in the menus; they are refused like other unknown calls.
-func (s *social) friends(pid uint32, request quazal.Request) ([]byte, bool, error) {
-	r := reader{b: request.Args}
+func (s *social) friends(pid uint32, request rmc.Request) ([]byte, bool, error) {
+	r := ddl.NewReader(request.Args)
 	var target uint32
 	switch request.Method {
 	case 1: // AddFriend(u32 PID, u32 details, String message)
-		target = r.u32()
-		r.u32()
-		r.str(maxFriendMessage)
+		target = r.U32()
+		r.U32()
+		r.String(maxFriendMessage)
 	case 2: // AddFriendByName(String name, u32 details, String message)
-		name := r.str(maxFriendName)
-		r.u32()
-		r.str(maxFriendMessage)
-		if r.err == nil {
+		name := r.String(maxFriendName)
+		r.U32()
+		r.String(maxFriendMessage)
+		if r.Err() == nil {
 			target, _ = s.lookup(name)
 		}
 	case 3, 4, 7: // AcceptFriendship, DeclineFriendship, ClearRelationship(u32 PID)
-		target = r.u32()
+		target = r.U32()
 	case 8: // UpdateDetails(u32 PID, u32 details)
-		target = r.u32()
-		r.u32()
+		target = r.U32()
+		r.U32()
 	default:
 		return nil, false, nil
 	}
-	if !r.done() {
-		return nil, true, quazal.ErrRMC
+	if !r.Done() {
+		return nil, true, ddl.ErrMalformed
 	}
 	if target == 0 || target == pid || s.games.name(target) == "" {
 		s.games.log.Info("rsvpsp friend request refused", "method", request.Method, "pid", pid, "target", target)
-		return boolReply(false), true, nil
+		return ddl.AppendBool(nil, false), true, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -221,7 +218,7 @@ func (s *social) friends(pid uint32, request quazal.Request) ([]byte, bool, erro
 		s.games.notifyPlayer(target, pid, eventFriend, pid, uint32(event), s.games.name(pid))
 	}
 	s.games.log.Info("rsvpsp friends", "method", request.Method, "pid", pid, "target", target, "ok", ok, "event", event)
-	return boolReply(ok), true, nil
+	return ddl.AppendBool(nil, ok), true, nil
 }
 
 // list is Spark 60/10: List of (u32 PID, String name, String status,
@@ -233,7 +230,7 @@ func (s *social) friends(pid uint32, request quazal.Request) ([]byte, bool, erro
 // player-actions reply uses (friend, incoming, outgoing).
 func (s *social) list(pid uint32, args []byte) ([]byte, error) {
 	if len(args) != 0 {
-		return nil, quazal.ErrRMC
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	related := s.relatedLocked(pid)
@@ -243,7 +240,7 @@ func (s *social) list(pid uint32, args []byte) ([]byte, error) {
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	b := putU32(nil, uint32(len(ids)))
+	b := ddl.AppendU32(nil, uint32(len(ids)))
 	for _, id := range ids {
 		rel := related[id]
 		status := "Offline"
@@ -254,7 +251,7 @@ func (s *social) list(pid uint32, args []byte) ([]byte, error) {
 		if rel.friend {
 			playing, _, _ = s.games.gameOf(id)
 		}
-		b = putU32(b, id)
+		b = ddl.AppendU32(b, id)
 		b = putString(b, s.games.name(id))
 		b = putString(b, status)
 		b = append(b, boolByte(rel.friend), boolByte(rel.incoming), boolByte(rel.outgoing))
@@ -262,7 +259,7 @@ func (s *social) list(pid uint32, args []byte) ([]byte, error) {
 		if s.rating != nil {
 			rating = s.rating(id)
 		}
-		b = putU32(b, math.Float32bits(rating))
+		b = ddl.AppendU32(b, math.Float32bits(rating))
 		b = putString(b, playing)
 	}
 	return b, nil
@@ -291,17 +288,17 @@ func (s *social) friendsOf(pid uint32) []uint32 {
 // (0x08bbdd94, 0x08bbde94), and JoinGame when the game ID is set and the game
 // is joinable (0x08bbdfbc). The String is not read there.
 func (s *social) info(pid uint32, args []byte) ([]byte, error) {
-	r := reader{b: args}
-	target := r.u32()
-	if !r.done() {
-		return nil, quazal.ErrRMC
+	r := ddl.NewReader(args)
+	target := r.U32()
+	if !r.Done() {
+		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
 	rel := s.relationLocked(pid, target)
 	s.mu.Unlock()
 	_, id, joinable := s.games.gameOf(target)
 	b := []byte{boolByte(rel.friend), boolByte(rel.incoming), boolByte(rel.outgoing), 0}
-	b = putU32(b, id)
+	b = ddl.AppendU32(b, id)
 	b = putString(b, "")
 	return append(b, boolByte(joinable && target != pid)), nil
 }
@@ -341,32 +338,7 @@ func writeJSON(path string, v any, limit int) error {
 	if len(b) > limit {
 		return fmt.Errorf("rsvpsp: %s capacity exceeded", filepath.Base(path))
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	defer f.Close()
-	if err := f.Chmod(0o600); err != nil {
-		return err
-	}
-	if _, err := f.Write(append(b, '\n')); err != nil {
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(f.Name(), path); err != nil {
-		return err
-	}
-	if d, err := os.Open(filepath.Dir(path)); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
-	}
-	return nil
+	return jsonfile.Replace(path, append(b, '\n'))
 }
 
 // Helpers on the games registry used by social.
@@ -402,10 +374,10 @@ func (g *games) notifyPlayerLocked(pid, source, kind, param1, param2 uint32, tex
 	if !live || len(g.calls) >= maxCalls {
 		return
 	}
-	args := putU32(nil, source)
-	args = putU32(args, kind)
-	args = putU32(args, param1)
-	args = putU32(args, param2)
+	args := ddl.AppendU32(nil, source)
+	args = ddl.AppendU32(args, kind)
+	args = ddl.AppendU32(args, param1)
+	args = ddl.AppendU32(args, param2)
 	args = putString(args, text)
-	g.calls = append(g.calls, quazal.ServerCall{Peer: peer, Protocol: 14, Method: 1, Args: args})
+	g.calls = append(g.calls, rendezvous.ServerCall{Peer: peer, Protocol: 14, Method: 1, Args: args})
 }

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/games/tdu/proxycrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/proxycrypto"
 )
 
 func TestPreboundSocketsAndCompleteCapture(t *testing.T) {

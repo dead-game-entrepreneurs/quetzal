@@ -7,12 +7,16 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
 
 var (
 	ErrRequest     = errors.New("malformed TDU friend roster request")
-	ErrUnsupported = errors.New("unsupported TDU social operation")
+	ErrUnsupported = service.Unsupported("unsupported TDU social operation")
 	ErrAccount     = errors.New("TDU friend roster requires a named tenant account")
 	ErrRoster      = errors.New("invalid TDU friend roster source")
 )
@@ -20,7 +24,7 @@ var (
 const MaxFriends = 128
 
 type Accounts interface {
-	LookupPID(uint32) (quazal.Account, bool)
+	LookupPID(uint32) (accounts.Account, bool)
 }
 
 // Query preserves both native request selectors. Their full filtering meanings
@@ -58,14 +62,14 @@ func New(accounts Accounts, source Source) (*Service, error) {
 }
 
 // Handle must be called behind the shared registered, ticket-proven GameRPC gate.
-func (s *Service) Handle(pid uint32, q quazal.Request) ([]byte, error) {
+func (s *Service) Handle(pid uint32, q rmc.Request) ([]byte, error) {
 	if q.Protocol != 20 || q.Method != 10 {
 		return nil, ErrUnsupported
 	}
 	if len(q.Args) != 2 || q.Args[1] > 1 {
 		return nil, ErrRequest
 	}
-	if pid == 0 || pid == quazal.GuestPID {
+	if pid == 0 || pid == accounts.GuestPID {
 		return nil, ErrAccount
 	}
 	caller, ok := s.accounts.LookupPID(pid)
@@ -83,7 +87,7 @@ func (s *Service) Handle(pid uint32, q quazal.Request) ([]byte, error) {
 	seen := make(map[uint32]bool, len(rows))
 	for _, row := range rows {
 		account, ok := s.accounts.LookupPID(row.PID)
-		if !ok || account.PID != row.PID || row.PID == 0 || row.PID == pid || row.PID == quazal.GuestPID || seen[row.PID] || len(account.Name) == 0 || !validText(account.Name, 15) || !validText(row.Status, 255) {
+		if !ok || account.PID != row.PID || row.PID == 0 || row.PID == pid || row.PID == accounts.GuestPID || seen[row.PID] || len(account.Name) == 0 || !validText(account.Name, 15) || !validText(row.Status, 255) {
 			return nil, ErrRoster
 		}
 		seen[row.PID] = true

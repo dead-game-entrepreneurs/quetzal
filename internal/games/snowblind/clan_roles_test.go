@@ -8,10 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
-func officerFixture(t *testing.T) (*startup, []quazal.Account, string) {
+func officerFixture(t *testing.T) (*startup, []accounts.Account, string) {
 	t.Helper()
 	s, players, path := clanFixture(t)
 	clanWantStatus(t, clanCall(t, s, players[0].PID, 3, clanCreateArgs("TAG", "Synthetic Clan")), 0)
@@ -80,8 +82,8 @@ func TestClanRolesRequireLeaderAndSameClanTarget(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, member.PID, 14, noticeArgs(member.Name)), clanPermission)
 	clanWantStatus(t, clanCall(t, s, outsider.PID, 3, clanCreateArgs("NEW", "Other Clan")), 0)
 	clanWantStatus(t, clanCall(t, s, leader.PID, 13, noticeArgs(outsider.Name)), clanInvalidPlayer)
-	for _, pid := range []uint32{quazal.GuestPID, 999999} {
-		if _, err := s.clans.handle(pid, quazal.Request{Protocol: 102, Method: 13, Args: noticeArgs(member.Name)}); err == nil {
+	for _, pid := range []uint32{accounts.GuestPID, 999999} {
+		if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: 13, Args: noticeArgs(member.Name)}); err == nil {
 			t.Fatal("unknown account changed role")
 		}
 	}
@@ -134,17 +136,17 @@ func TestClanRoleMalformedInputAndFailedSaveAreAtomic(t *testing.T) {
 	args := noticeArgs(member.Name)
 	for _, method := range []uint32{13, 14} {
 		for n := range len(args) {
-			if _, err := s.clans.handle(leader.PID, quazal.Request{Protocol: 102, Method: method, Args: args[:n]}); err == nil {
+			if _, err := s.clans.handle(leader.PID, rmc.Request{Protocol: 102, Method: method, Args: args[:n]}); err == nil {
 				t.Fatalf("accepted method %d truncation %d", method, n)
 			}
 		}
-		if _, err := s.clans.handle(leader.PID, quazal.Request{Protocol: 102, Method: method, Args: append(bytes.Clone(args), 0)}); err == nil {
+		if _, err := s.clans.handle(leader.PID, rmc.Request{Protocol: 102, Method: method, Args: append(bytes.Clone(args), 0)}); err == nil {
 			t.Fatal("role trailing fields")
 		}
 	}
 	before, _ := os.ReadFile(path)
 	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
-	if _, err := s.clans.handle(leader.PID, quazal.Request{Protocol: 102, Method: 13, Args: args}); err == nil || len(s.clans.records[0].Officers) != 0 {
+	if _, err := s.clans.handle(leader.PID, rmc.Request{Protocol: 102, Method: 13, Args: args}); err == nil || len(s.clans.records[0].Officers) != 0 {
 		t.Fatal("failed promotion published role")
 	}
 	s.clans.path = path
@@ -155,7 +157,7 @@ func TestClanRoleMalformedInputAndFailedSaveAreAtomic(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, leader.PID, 13, args), 0)
 	before, _ = os.ReadFile(path)
 	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
-	if _, err := s.clans.handle(leader.PID, quazal.Request{Protocol: 102, Method: 14, Args: args}); err == nil || !containsPID(s.clans.records[0].Officers, member.PID) {
+	if _, err := s.clans.handle(leader.PID, rmc.Request{Protocol: 102, Method: 14, Args: args}); err == nil || !containsPID(s.clans.records[0].Officers, member.PID) {
 		t.Fatal("failed demotion removed role")
 	}
 	after, _ = os.ReadFile(path)

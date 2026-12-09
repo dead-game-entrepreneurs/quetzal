@@ -11,14 +11,32 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/game"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key quazalcrypto.Key, connectivity ...RelayConfig) (game.Definition, error) {
-	store, err := quazal.OpenStore(filepath.Join(stateDir, "accounts.json"))
+// Ports are the auth, secure and alternate auth endpoints (ttl1-3.quazal.net).
+var Ports = []int{30120, 30121, 10100, 10105, 10110}
+
+// ChecksumSeed is the backend transport checksum seed.
+const ChecksumSeed = 0xff
+
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, connectivity ...RelayConfig) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, stateDir, key, Ports, connectivity...)
+}
+
+// DefinitionOn is Definition on other ports, in Ports order (0 binds an
+// ephemeral port, as tests do).
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, ports []int, connectivity ...RelayConfig) (game.Definition, error) {
+	if len(ports) != len(Ports) {
+		return game.Definition{}, fmt.Errorf("25 to Life needs %d ports", len(Ports))
+	}
+	store, err := accounts.Open(filepath.Join(stateDir, "accounts.json"))
 	if err != nil {
 		return game.Definition{}, err
 	}
@@ -26,7 +44,6 @@ func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key quaz
 	if err != nil {
 		return game.Definition{}, err
 	}
-	options := quazal.Options{Role: quazal.Auth, PublicIP: publicIP, SecurePort: 30121, ServerPID: 2, PrincipalKey: key, Store: store, Log: log, ValidateAccountData: ValidateAccountData, SingleRegistration: true}
 	sessions := newSessions()
 	sessions.log = log
 	var auxiliary []game.UDPService
@@ -57,86 +74,33 @@ func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key quaz
 		return game.Definition{}, fmt.Errorf("MOTD: %w", err)
 	}
 	sessions.name = community.accountName
+	hooks := rendezvous.Options{ValidateAccountData: ValidateAccountData, SingleRegistration: true,
+		GameProbe: sessions.probeTargets, GameConnectionURLs: sessions.connectionURLs, GameStatus: community.status}
 	// The transport drains instructions on idle ticks even in direct mode;
 	// use that lifecycle hook to expire abandoned migration vacancies too.
-	options.GameProbeInstructions = func() []quazal.ProbeInstruction {
+	hooks.GameProbeInstructions = func() []rendezvous.ProbeInstruction {
 		if err := community.settleExpiredRatings(); err != nil {
 			log.Error("rating settlement failed", "err", err)
 		}
 		return sessions.migrationInstructions()
 	}
-	options.GameProbe = sessions.probeTargets
-	options.GameConnectionURLs = sessions.connectionURLs
-	options.GameStatus = community.status
-	options.GameRegistered = func(peer prudp.Peer, pid uint32, url string) {
+	hooks.GameRegistered = func(peer prudp.Peer, pid uint32, url string) {
 		if err := community.ensureStatistics(pid); err != nil {
 			log.Error("initial statistics persistence failed", "pid", pid, "err", err)
 		}
 		community.status(peer, pid, "Online")
 		sessions.registered(peer, pid, url)
 	}
-	options.GameDisconnect = func(peer prudp.Peer, pid uint32) { community.disconnect(peer, pid); sessions.disconnect(peer, pid) }
-	options.GameRPC = func(peer prudp.Peer, pid uint32, request quazal.Request) ([]byte, error) {
-		if request.Protocol == 26 && request.Method == 1 {
-			return community.competition(pid, request.Args)
-		}
-		if request.Protocol == 26 && request.Method == 2 {
-			return sessions.registerCompetitionRound(peer, pid, request.Args)
-		}
-		if request.Protocol == 50 {
-			return sessions.extension(peer, pid, request)
-		}
-		if request.Protocol == 101 && request.Method == 2 {
-			return sessions.searchFor(peer, pid, request)
-		}
-		if request.Protocol == 21 && request.Method == 1 {
-			r := rankingReader{b: request.Args}
-			typeName := r.str()
-			if typeName == "TTLSession" || typeName == "TTLRound" {
-				return sessions.register(peer, pid, request.Args)
-			}
-		}
-		if request.Protocol == 21 && request.Method == 2 {
-			return sessions.unregister(peer, pid, request.Args)
-		}
-		if request.Protocol == 21 && request.Method == 31 {
-			return community.gatheringReport(peer, pid, request.Args)
-		}
-		if request.Protocol == 21 {
-			switch request.Method {
-			case 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30:
-				return sessions.operation(peer, pid, request)
-			}
-		}
-		if request.Protocol == 15 && request.Method == 1 {
-			return community.competition(pid, request.Args)
-		}
-		if request.Protocol == 101 {
-			return community.handle(peer, pid, request)
-		}
-		return ranking.handle(pid, request)
-	}
-	auth, err := quazal.New(options)
-	if err != nil {
-		return game.Definition{}, err
-	}
-	options.Role = quazal.Secure
-	secure, err := quazal.New(options)
-	if err != nil {
-		return game.Definition{}, err
-	}
-	return game.Definition{Key: "25tolife", Game: "25tolife", HTTPPaths: []string{"/TTL/", "/connectivity"}, ReservedUDP: reserved, UDPPorts: []int{30120, 30121, 10100, 10105, 10110}, HTTP: relayDiagnostics(PatchHandler(log), sessions.relay), Auxiliary: auxiliary, Mode: "accounts_experimental",
-		NewUDP: func(conn *net.UDPConn, observe func(string, netip.AddrPort, netip.AddrPort, []byte) error) (game.UDPService, error) {
-			var handler prudp.Handler = auth
-			var keepAlive time.Duration
-			if conn.LocalAddr().(*net.UDPAddr).Port == 30121 {
-				handler = secure
-				keepAlive = 5 * time.Second
-			}
-			return prudp.New(prudp.Options{Bind: conn.LocalAddr().(*net.UDPAddr).AddrPort(), Conn: conn, ChecksumSeed: 0xff,
-				PlainPayload: true, MaxDatagramSize: 1000, MaxRetries: 20, RetryInterval: 750 * time.Millisecond,
-				KeepAliveInterval: keepAlive,
-				Observe:           observe, Handler: handler, Log: log})
+	hooks.GameDisconnect = func(peer prudp.Peer, pid uint32) { community.disconnect(peer, pid); sessions.disconnect(peer, pid) }
+	router := routes(log, sessions, community, ranking)
+	return game.Definition{Key: "25tolife", Game: "25tolife", HTTPPaths: []string{"/TTL/", "/connectivity"}, ReservedUDP: reserved, UDPPorts: ports, HTTP: relayDiagnostics(PatchHandler(log), sessions.relay), Auxiliary: auxiliary, Mode: "accounts_experimental",
+		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
+			// Plain raw/LZO wrapper, backend checksum seed 0xff. Only the
+			// secure endpoint sends keepalive PINGs.
+			transport := title.Same(title.Retail(ChecksumSeed))
+			transport.Secure.KeepAliveInterval = 5 * time.Second
+			return title.Endpoints(sockets, observe, title.Services{Name: "25tolife", PublicIP: publicIP, Key: key, Accounts: store, Log: log,
+				Transport: transport, Rendezvous: hooks, Router: router})
 		}}, nil
 }
 

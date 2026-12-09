@@ -458,17 +458,30 @@ The pinned Go toolchain runs in Docker; a local Go install is optional.
 scripts/go test ./...
 scripts/go vet ./...
 scripts/go build ./cmd/quetzal
+python3 tools/publication_audit.py
 ```
+
+`tests/games/<key>` pins which service answers every RMC protocol and method
+per title; regenerate a golden with `scripts/go test ./tests/games/<key>/ -update`
+after an intended routing change and review the diff. The publication audit
+keeps docs on documentation addresses and the repository free of keys and
+private files. See [components](docs/components.md) and
+[services](docs/services/README.md) for the shared Quazal layer.
 
 | Path | Contents |
 | --- | --- |
 | `cmd/quetzal` | Entry point and explicit game registration |
 | `internal/app` | Configuration, listeners, state lock and shutdown |
 | `internal/game` | Game adapter contract |
+| `internal/title` | Title composition: transport profiles, endpoint pair, shared config |
 | `internal/protocol/prudp` | Framing, checksums, reliability, retries and raw/LZO payloads |
-| `internal/protocol/quazal` | RMC, authentication, tickets, registration and account storage |
-| `internal/protocol/quazal/peerrelay` | Shared native relay, endpoint proofs and pair lifecycle |
-| `internal/quazalcrypto` | Retail key derivation and ticket containers |
+| `internal/protocol/rmc`, `internal/protocol/ddl` | RMC framing; DDL encoding, AnyDataHolder, Gathering and StationURL |
+| `internal/protocol/kerberos` | Password keys, ticket containers and secure CONNECT proofs |
+| `internal/service` | Router for a title's protocols |
+| `internal/service/rendezvous` | Rendez-Vous core: login, tickets, registration, accounts protocol, NAT traversal |
+| `internal/service/health`, `internal/service/ranking` | Health/Monitoring pings; the bootstrap Ranking gathering |
+| `internal/service/peerrelay` | Shared native relay, endpoint proofs and pair lifecycle |
+| `internal/storage/accounts`, `internal/storage/jsonfile` | Account storage; atomic private state files |
 | `internal/games/ttl25` | 25 to Life codecs, matchmaking, friends, clans, stats and native relay |
 | `internal/games/tdu` | TDU adapter, native transport, sessions/presence, peer admission and title-data services |
 | `internal/games/wcc` | World Championship Cards matchmaking, migration and health checks |
@@ -477,6 +490,7 @@ scripts/go build ./cmd/quetzal
 | `internal/games/rsvpsp` | Rainbow Six Vegas (PSP) accounts, profile records, hosted matches, friends and statistics |
 | `internal/state` | Private keys and exclusive tenant state ownership |
 | `internal/capture` | Optional bounded private recording |
+| `tests/` | Black-box tests and the `tests/support/quazaltest` UDP client harness |
 | `tools/`, `ghidra/scripts/` | Local disc analysis helpers; not used by the server |
 
 The layout follows [Angelware](https://github.com/princebyyourlogic/angelware).

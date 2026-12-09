@@ -17,7 +17,7 @@ Retail response dispatcher `0x247b10` calls raw reader `0x236320` /
 Getter `0x1e2c20`, online-entry conversion `0x13aca0`, connection constructor
 `0x1553b0` and UDP sender `0x142c60` carry that value to the socket address.
 The earlier scalar encoding reverses the actual destination: a local server at
-`192.168.2.141` is advertised to the native connection as `141.2.168.192`.
+`192.0.2.141` is advertised to the native connection as `141.2.0.192`.
 This explains successful account creation/registration followed by a timeout
 without a master request arriving at the intended server.
 

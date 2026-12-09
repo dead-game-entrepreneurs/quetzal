@@ -12,9 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 )
 
 // This client uses the documented retail byte shapes on real loopback UDP.
@@ -105,10 +106,10 @@ func connectProtocol(t *testing.T, addr netip.AddrPort, security []byte) (*proto
 	}
 	return c, unwrapRPC(t, ack.Payload)
 }
-func (c *protocolClient) exchange(protocol byte, method uint32, args []byte) quazal.Response {
+func (c *protocolClient) exchange(protocol byte, method uint32, args []byte) rmc.Response {
 	c.t.Helper()
 	c.call++
-	message, err := quazal.EncodeRequest(quazal.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
+	message, err := rmc.EncodeRequest(rmc.Request{Protocol: protocol, Method: method, CallID: c.call, Args: args})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -123,7 +124,7 @@ func (c *protocolClient) exchange(protocol byte, method uint32, args []byte) qua
 			c.t.Fatalf("unexpected RPC packet %+v", p)
 		}
 		c.send(prudp.Packet{Type: prudp.DATA, Flags: prudp.FlagAck, Sequence: p.Sequence, Fragment: p.Fragment})
-		reply, err := quazal.ParseResponse(unwrapRPC(c.t, p.Payload))
+		reply, err := rmc.ParseResponse(unwrapRPC(c.t, p.Payload))
 		if err != nil {
 			c.t.Fatal(err)
 		}
@@ -133,9 +134,9 @@ func (c *protocolClient) exchange(protocol byte, method uint32, args []byte) qua
 		return reply
 	}
 	c.t.Fatal("RPC response not received")
-	return quazal.Response{}
+	return rmc.Response{}
 }
-func (c *protocolClient) rpc(protocol byte, method uint32, args []byte) quazal.Response {
+func (c *protocolClient) rpc(protocol byte, method uint32, args []byte) rmc.Response {
 	c.t.Helper()
 	reply := c.exchange(protocol, method, args)
 	if !reply.Success {
@@ -162,15 +163,15 @@ func takeBuffer(t *testing.T, data []byte) ([]byte, []byte) {
 	end := 4 + int(n)
 	return data[4:end], data[end:]
 }
-func loginTicket(t *testing.T, addr netip.AddrPort, name, password string, securePort uint16) (uint32, quazalcrypto.ServiceTicketEnvelope) {
+func loginTicket(t *testing.T, addr netip.AddrPort, name, password string, securePort uint16) (uint32, kerberos.ServiceTicketEnvelope) {
 	t.Helper()
 	client, _ := connectProtocol(t, addr, nil)
 	response := client.rpc(10, 1, sdkString(name))
-	if len(response.Payload) < 8 || binary.LittleEndian.Uint32(response.Payload) != quazal.Success {
+	if len(response.Payload) < 8 || binary.LittleEndian.Uint32(response.Payload) != rmc.Success {
 		t.Fatal("invalid login result")
 	}
 	pid := binary.LittleEndian.Uint32(response.Payload[4:])
-	key := quazalcrypto.PasswordKey([]byte(password), pid)
+	key := kerberos.PasswordKey([]byte(password), pid)
 	proof, urlData := takeBuffer(t, response.Payload[8:])
 	if len(urlData) < 2 {
 		t.Fatal("missing advertised secure URL")
@@ -183,35 +184,35 @@ func loginTicket(t *testing.T, addr netip.AddrPort, name, password string, secur
 	if !strings.HasPrefix(url, "prudps:/") || !strings.Contains(url, ";port="+strconv.Itoa(int(securePort))+";") {
 		t.Fatalf("incorrect bound secure port in %q", url)
 	}
-	if _, err := quazalcrypto.Open(key, proof); err != nil {
+	if _, err := kerberos.Open(key, proof); err != nil {
 		t.Fatalf("login proof: %v", err)
 	}
 	response = client.rpc(10, 3, append(u32(pid), u32(2)...))
-	if len(response.Payload) < 4 || binary.LittleEndian.Uint32(response.Payload) != quazal.Success {
+	if len(response.Payload) < 4 || binary.LittleEndian.Uint32(response.Payload) != rmc.Success {
 		t.Fatal("invalid ticket result")
 	}
 	sealed, rest := takeBuffer(t, response.Payload[4:])
 	if len(rest) != 0 {
 		t.Fatal("ticket trailing bytes")
 	}
-	envelope, err := quazalcrypto.OpenServiceTicket(key, sealed)
+	envelope, err := kerberos.OpenServiceTicket(key, sealed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return pid, envelope
 }
-func secureProtocol(t *testing.T, addr netip.AddrPort, pid uint32, ticket quazalcrypto.ServiceTicketEnvelope, nonce uint32) *protocolClient {
+func secureProtocol(t *testing.T, addr netip.AddrPort, pid uint32, ticket kerberos.ServiceTicketEnvelope, nonce uint32) *protocolClient {
 	t.Helper()
-	payload, err := quazalcrypto.BuildConnect(ticket.Ticket, ticket.SessionKey, quazalcrypto.Challenge{PrincipalID: pid, Nonce: nonce})
+	payload, err := kerberos.BuildConnect(ticket.Ticket, ticket.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: nonce})
 	if err != nil {
 		t.Fatal(err)
 	}
 	client, reply := connectProtocol(t, addr, payload)
-	if err := quazalcrypto.VerifyConnectReply(reply, nonce); err != nil {
+	if err := kerberos.VerifyConnectReply(reply, nonce); err != nil {
 		t.Fatal(err)
 	}
 	response := client.rpc(11, 1, append(u32(1), sdkString("prudps:/address=192.0.2.40;port=3658;stream=3;sid=15;type=2")...))
-	if len(response.Payload) < 8 || binary.LittleEndian.Uint32(response.Payload) != quazal.Success {
+	if len(response.Payload) < 8 || binary.LittleEndian.Uint32(response.Payload) != rmc.Success {
 		t.Fatal("registration failed")
 	}
 	if len(response.Payload) < 10 {
@@ -239,12 +240,12 @@ func TestRuntimeGuestSignupLoginTicketsAndBootstrapOverUDP(t *testing.T) {
 	if result := guest.exchange(104, 2, nil); result.Success {
 		t.Fatal("guest reached unsupported operation")
 	}
-	initial := quazalcrypto.InitialKey([]byte("synthetic-password"))
+	initial := kerberos.InitialKey([]byte("synthetic-password"))
 	args := append(sdkString("driver"), sdkString(hex.EncodeToString(initial[:]))...)
 	args = append(args, u32(0x20)...)
 	args = append(args, sdkString("unused@example.invalid")...)
 	signup := guest.rpc(25, 1, args)
-	if !bytes.Equal(signup.Payload, u32(quazal.Success)) {
+	if !bytes.Equal(signup.Payload, u32(rmc.Success)) {
 		t.Fatal("signup not accepted")
 	}
 	pid, ticket := loginTicket(t, addresses.Auth, "driver", "synthetic-password", addresses.Secure.Port())

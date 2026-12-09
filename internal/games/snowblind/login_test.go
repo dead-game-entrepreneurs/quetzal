@@ -12,9 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
-	"github.com/princebyyourlogic/quetzal/internal/quazalcrypto"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 // Synthetic UDP client: validates adapter wiring, not retail transport selection.
@@ -27,7 +31,7 @@ func TestBootstrapLoginOverUDP(t *testing.T) {
 			c.StateDir = t.TempDir()
 			c.AuthPort, c.SecurePort = 0, 0
 			c.PayloadMode = mode
-			var key quazalcrypto.Key
+			var key kerberos.Key
 			key[0] = 42
 			def, err := Definition(slog.New(slog.NewTextHandler(io.Discard, nil)), c, key)
 			if err != nil {
@@ -103,7 +107,7 @@ func TestBootstrapLoginOverUDP(t *testing.T) {
 			if p := read(); p.Type != prudp.CONNECT || p.Flags&prudp.FlagAck == 0 {
 				t.Fatal("CONNECT rejected")
 			}
-			wire, err := quazal.EncodeRequest(quazal.Request{Protocol: 10, Method: 1, CallID: 4, Args: encode(func(w *quazal.Writer) { w.String("Guest") })})
+			wire, err := rmc.EncodeRequest(rmc.Request{Protocol: 10, Method: 1, CallID: 4, Args: encode(func(w *ddl.Writer) { w.String("Guest") })})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -145,12 +149,12 @@ func TestBootstrapLoginOverUDP(t *testing.T) {
 					}
 					b = b[1:]
 				}
-				response, err := quazal.ParseResponse(b)
+				response, err := rmc.ParseResponse(b)
 				if err != nil || !response.Success || response.CallID != 4 || response.Protocol != 10 {
 					t.Fatal("login rejected", err)
 				}
-				r := quazal.NewReader(response.Payload)
-				if r.U32() != quazal.Success || r.U32() != quazal.GuestPID {
+				r := ddl.NewReader(response.Payload)
+				if r.U32() != rmc.Success || r.U32() != accounts.GuestPID {
 					t.Fatal("wrong signup identity")
 				}
 				return

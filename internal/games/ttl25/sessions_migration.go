@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"time"
 
-	"github.com/princebyyourlogic/quetzal/internal/protocol/quazal"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
 )
 
 const sessionMigrationTTL = 30 * time.Second
@@ -73,7 +73,7 @@ func (s *sessionRegistry) pruneMigrations() {
 	}
 }
 
-func (s *sessionRegistry) migrationInstructions() []quazal.ProbeInstruction {
+func (s *sessionRegistry) migrationInstructions() []rendezvous.ProbeInstruction {
 	s.mu.Lock()
 	s.pruneMigrations()
 	s.mu.Unlock()
