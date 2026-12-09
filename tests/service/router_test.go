@@ -53,10 +53,15 @@ func TestRouterRefusesAndLogsOnlyMetadata(t *testing.T) {
 		if !ok || record["bytes"] != int64(len(secret)) || record["pid"] != uint64(1001) {
 			t.Fatalf("refusal log %v", record)
 		}
-		for _, value := range record {
-			if s, ok := value.(string); ok && bytes.Contains([]byte(s), secret) {
-				t.Fatal("refusal log contains call arguments")
+		// Only these fields: anything else could carry the arguments.
+		allowed := map[string]bool{"msg": true, "level": true, "protocol": true, "method": true, "pid": true, "bytes": true}
+		for key := range record {
+			if !allowed[key] {
+				t.Fatalf("refusal log has field %q", key)
 			}
+		}
+		if len(record) != len(allowed) {
+			t.Fatalf("refusal log fields %v", record)
 		}
 	}
 	if _, err := r.Serve(prudp.Peer{}, 1001, rmc.Request{Protocol: 21, Method: 1}); err.Error() != "unsupported example method" {

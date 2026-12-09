@@ -48,6 +48,9 @@ type Client struct {
 	cookie   uint32
 	sequence uint16
 	call     uint32
+	// received holds the reliable sequence numbers already delivered, so
+	// resends acknowledged late are not read as the next reply.
+	received map[uint16]bool
 	// ServerCalls collects server-initiated requests seen while waiting for
 	// replies. Each was acknowledged and answered with an empty success.
 	ServerCalls []rmc.Request
@@ -126,7 +129,7 @@ func Dial(t testing.TB, addr netip.AddrPort, tr Transport, security []byte) (*Cl
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	c := &Client{t: t, conn: conn, tr: tr, sequence: 2, call: callBase.Add(1) * 100000}
+	c := &Client{t: t, conn: conn, tr: tr, sequence: 2, call: callBase.Add(1) * 100000, received: map[uint16]bool{}}
 	c.send(prudp.Packet{Type: prudp.SYN, Flags: prudp.FlagNeedsAck})
 	syn, ok := c.read(2 * time.Second)
 	if !ok || syn.Type != prudp.SYN || syn.Flags&prudp.FlagAck == 0 {
@@ -168,7 +171,12 @@ func (c *Client) Call(protocol byte, method uint32, args []byte) rmc.Response {
 		if p.Type != prudp.DATA {
 			c.t.Fatalf("unexpected packet %+v", p)
 		}
-		c.send(prudp.Packet{Type: prudp.DATA, Flags: prudp.FlagAck, Sequence: p.Sequence})
+		// The ACK must echo the fragment ID or the server keeps resending.
+		c.send(prudp.Packet{Type: prudp.DATA, Flags: prudp.FlagAck, Sequence: p.Sequence, Fragment: p.Fragment})
+		if c.received[p.Sequence] {
+			continue // a resend of DATA already delivered
+		}
+		c.received[p.Sequence] = true
 		message = append(message, c.unwrap(p.Payload)...)
 		if p.Fragment != 0 {
 			continue
@@ -183,7 +191,8 @@ func (c *Client) Call(protocol byte, method uint32, args []byte) rmc.Response {
 		if err != nil {
 			c.t.Fatal(err)
 		}
-		if reply.Protocol != protocol || reply.CallID != c.call {
+		// Failure replies carry no method.
+		if reply.Protocol != protocol || reply.CallID != c.call || reply.Success && reply.Method != method {
 			c.t.Fatalf("mismatched reply %+v to %d/%d", reply, protocol, method)
 		}
 		return reply
