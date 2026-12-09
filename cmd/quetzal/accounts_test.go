@@ -46,8 +46,8 @@ func readJSON(t *testing.T, path string, v any) {
 }
 
 // 25 to Life (the state root) keeps its accounts and PIDs. Snowblind's Ace
-// has the same password and becomes the same account; its Bee belongs to
-// someone else and is renamed; Cat is new. RSV's Cat is Snowblind's Cat.
+// becomes the same account; so does its Bee, under 25 to Life's password
+// (one name is one player); Cat is new. RSV's Cat is Snowblind's Cat.
 func TestTitleAccountsMergeIntoTheSharedStore(t *testing.T) {
 	root := t.TempDir()
 	snowblind := filepath.Join(root, "tenants", "snowblind")
@@ -63,18 +63,18 @@ func TestTitleAccountsMergeIntoTheSharedStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]uint32{"Ace": 1000, "Bee": 1001, "Bee_psb": 1002, "Cat": 1003}
+	want := map[string]uint32{"Ace": 1000, "Bee": 1001, "Cat": 1002}
 	for name, pid := range want {
 		a, ok := shared.Lookup(name)
 		if !ok || a.PID != pid {
 			t.Fatalf("%s: %+v %v", name, a, ok)
 		}
 	}
-	if bee, _ := shared.Lookup("Bee"); bee.InitialKey != kerberos.InitialKey([]byte("bee secret")) {
-		t.Fatal("25 to Life's Bee lost the name")
+	if len(shared.Accounts()) != 3 {
+		t.Fatalf("accounts: %d", len(shared.Accounts()))
 	}
-	if renamed, _ := shared.Lookup("Bee_psb"); renamed.InitialKey != kerberos.InitialKey([]byte("another bee")) {
-		t.Fatal("Snowblind's Bee kept a different password")
+	if bee, _ := shared.Lookup("Bee"); bee.InitialKey != kerberos.InitialKey([]byte("bee secret")) {
+		t.Fatal("Bee lost 25 to Life's password")
 	}
 	check := func() {
 		t.Helper()
@@ -85,12 +85,12 @@ func TestTitleAccountsMergeIntoTheSharedStore(t *testing.T) {
 			}
 		}
 		readJSON(t, filepath.Join(snowblind, "friends.json"), &gotFriends)
-		if len(gotFriends.Edges) != 2 || gotFriends.Edges[0].From != 1000 || gotFriends.Edges[0].To != 1003 || gotFriends.Edges[1].From != 1002 || gotFriends.Edges[1].To != 1000 {
+		if len(gotFriends.Edges) != 2 || gotFriends.Edges[0].From != 1000 || gotFriends.Edges[0].To != 1002 || gotFriends.Edges[1].From != 1001 || gotFriends.Edges[1].To != 1000 {
 			t.Fatalf("Snowblind friends %+v", gotFriends)
 		}
 		var stats map[string]json.RawMessage
 		readJSON(t, filepath.Join(rsvpsp, "stats.json"), &stats)
-		if _, ok := stats["1003"]; !ok || len(stats) != 1 {
+		if _, ok := stats["1002"]; !ok || len(stats) != 1 {
 			t.Fatalf("RSV stats keys %v", reflect.ValueOf(stats).MapKeys())
 		}
 		for _, dir := range []string{snowblind, rsvpsp} {
@@ -109,7 +109,7 @@ func TestTitleAccountsMergeIntoTheSharedStore(t *testing.T) {
 	}
 	var report []mergedAccount
 	readJSON(t, filepath.Join(root, mergeReport), &report)
-	if len(report) != 4 || report[1] != (mergedAccount{Title: "snowblind", Name: "Bee", PID: 1001, NewName: "Bee_psb", NewPID: 1002}) {
+	if len(report) != 4 || report[1] != (mergedAccount{Title: "snowblind", Name: "Bee", PID: 1001, NewName: "Bee", NewPID: 1001, OtherPassword: true}) || report[0].OtherPassword {
 		t.Fatalf("report %+v", report)
 	}
 
@@ -121,7 +121,7 @@ func TestTitleAccountsMergeIntoTheSharedStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(again.Accounts()) != 4 {
+	if len(again.Accounts()) != 3 {
 		t.Fatalf("rerun created accounts: %d", len(again.Accounts()))
 	}
 	check()
@@ -141,40 +141,39 @@ func TestMergeRefusesDataForUnknownPIDs(t *testing.T) {
 	}
 }
 
-// A player whose name 25 to Life already gives someone else, and who uses
-// the same second password in Commandos and Snowblind, gets one renamed
-// account, not one per title.
-func TestSecondPasswordSharedAcrossTitlesMergesOnce(t *testing.T) {
+// TDU merges after every other title, so when one player used two
+// passwords, the other title's wins; names differing only in case are one
+// player.
+func TestTDUMergesLast(t *testing.T) {
 	root := t.TempDir()
-	commandos := filepath.Join(root, "tenants", "commandos")
-	snowblind := filepath.Join(root, "tenants", "snowblind")
 	createAccounts(t, root, row{"Ace", "ace secret"})
-	createAccounts(t, commandos, row{"Ace", "second secret"})
-	createAccounts(t, snowblind, row{"Ace", "second secret"}, row{"Ace_csf", "squatter"})
+	createAccounts(t, filepath.Join(root, "tenants", "tdu"), row{"DEE", "tdu secret"})
+	createAccounts(t, filepath.Join(root, "tenants", "commandos"), row{"dee", "dee secret"})
 	shared, err := openAccounts(root, testLog())
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := map[string]uint32{}
-	for _, a := range shared.Accounts() {
-		names[a.Name] = a.PID
-	}
-	// Snowblind's own Ace_csf was merged after Commandos created that name
-	// for its Ace, so it is the one renamed.
-	if len(names) != 3 || names["Ace"] != 1000 || names["Ace_csf"] != 1001 || names["Ace_csf_psb"] != 1002 {
-		t.Fatalf("accounts %v", names)
-	}
-	if a, _ := shared.Lookup("Ace_csf"); a.InitialKey != kerberos.InitialKey([]byte("second secret")) {
-		t.Fatal("Ace_csf is not the second-password account")
+	dee, ok := shared.Lookup("Dee")
+	if !ok || dee.Name != "dee" || dee.PID != 1001 || dee.InitialKey != kerberos.InitialKey([]byte("dee secret")) || len(shared.Accounts()) != 2 {
+		t.Fatalf("dee %+v %v, accounts %d", dee, ok, len(shared.Accounts()))
 	}
 	var report []mergedAccount
 	readJSON(t, filepath.Join(root, mergeReport), &report)
 	want := []mergedAccount{
-		{Title: "commandos", Name: "Ace", PID: 1000, NewName: "Ace_csf", NewPID: 1001},
-		{Title: "snowblind", Name: "Ace", PID: 1000, NewName: "Ace_csf", NewPID: 1001},
-		{Title: "snowblind", Name: "Ace_csf", PID: 1001, NewName: "Ace_csf_psb", NewPID: 1002},
+		{Title: "commandos", Name: "dee", PID: 1000, NewName: "dee", NewPID: 1001},
+		{Title: "tdu", Name: "DEE", PID: 1000, NewName: "dee", NewPID: 1001, OtherPassword: true},
 	}
 	if !reflect.DeepEqual(report, want) {
 		t.Fatalf("report %+v", report)
+	}
+}
+
+func TestEveryTitleMergesOnce(t *testing.T) {
+	seen := map[string]bool{}
+	for _, i := range mergeOrder() {
+		seen[titles[i].key] = true
+	}
+	if len(seen) != len(titles)-1 || seen[accounts.LegacyTitle] || titles[mergeOrder()[len(titles)-2]].key != "tdu" {
+		t.Fatalf("merge order %v", mergeOrder())
 	}
 }

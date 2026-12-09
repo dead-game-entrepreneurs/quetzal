@@ -44,7 +44,9 @@ existing `data/state/` once, while the old release is stopped:
    then copies the accounts, every title's documents and keys into the
    database in one transaction. It refuses a database that already holds
    state. The log line `state imported into PostgreSQL` gives the counts, and
-   `account-merge.json` lists any renamed players.
+   `account-merge.json` lists every merged player; those marked
+   `"other_password": true` must now sign in to that title with the password
+   they use in 25 to Life (or the earliest title they played).
 4. Start Quetzal: `docker compose up -d`.
 
 Principal keys move with the state, so issued tickets and client sessions

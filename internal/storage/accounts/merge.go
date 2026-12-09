@@ -7,52 +7,33 @@ import (
 )
 
 // Merge brings an account from a title's pre-global account file into the
-// shared store and returns the shared account it becomes:
+// shared store and returns the shared account it becomes.
 //
-//   - the account with the same name and the same password hash, which gains
-//     the title's profile records (and its contact, if it had none);
-//   - the same, under a name an earlier title's merge gave it: when the name
-//     belongs to someone else, the names those titles rename to (their
-//     suffixes, in order) are checked for the same password first, so one
-//     player who uses a second password in two titles still gets one account;
-//   - otherwise a new account with a fresh PID. If another player already
-//     owns the name, the new account is renamed: the name is cut to fit
-//     "_<suffix>" (then "_<suffix>2", "_<suffix>3", ...) within 15 characters.
+// The account with the same name (names are case-insensitive) is the same
+// player, whatever the password: the community is small, and players reuse
+// their name in every title but not always their password. The shared
+// account keeps the name, PID and password it already has (titles merged
+// earlier win) and gains the title's profile records, and its contact if it
+// had none. Callers compare InitialKey to find players who must now sign in
+// with another title's password.
+//
+// claimed holds the shared PIDs this title's earlier accounts became. Two
+// accounts of one title are two players even if the shared store's names
+// cannot tell them apart, so the second is not merged into the first: it is
+// renamed to fit "_<suffix>" (then "_<suffix>2", ...) within 15 characters.
+// A name nobody holds becomes a new account with a fresh PID.
 //
 // The result is deterministic, so re-running a migration that stopped part
 // way maps every account to the same shared account again.
-func (s *Store) Merge(title, suffix string, from Account, earlier ...string) (Account, error) {
-	for _, sfx := range append([]string{suffix}, earlier...) {
-		if sfx == "" || len(sfx) > 8 {
-			return Account{}, errors.New("quazal: invalid merge suffix")
+func (s *Store) Merge(title, suffix string, from Account, claimed map[uint32]bool) (Account, error) {
+	if suffix == "" || len(suffix) > 8 {
+		return Account{}, errors.New("quazal: invalid merge suffix")
+	}
+	for attempt := 0; attempt < 100; attempt++ {
+		name := from.Name
+		if attempt > 0 {
+			name = renamed(from.Name, suffix, attempt)
 		}
-	}
-	existing, taken, err := s.lookupMerge(from.Name)
-	if err != nil {
-		return Account{}, err
-	}
-	if !taken {
-		return s.createMerged(title, from.Name, from)
-	}
-	if existing.InitialKey == from.InitialKey {
-		return s.mergeInto(title, existing, from)
-	}
-	for _, sfx := range earlier {
-		for attempt := 1; attempt < 100; attempt++ {
-			existing, taken, err := s.lookupMerge(renamed(from.Name, sfx, attempt))
-			if err != nil {
-				return Account{}, err
-			}
-			if !taken {
-				break
-			}
-			if existing.InitialKey == from.InitialKey {
-				return s.mergeInto(title, existing, from)
-			}
-		}
-	}
-	for attempt := 1; attempt < 100; attempt++ {
-		name := renamed(from.Name, suffix, attempt)
 		existing, taken, err := s.lookupMerge(name)
 		if err != nil {
 			return Account{}, err
@@ -60,7 +41,7 @@ func (s *Store) Merge(title, suffix string, from Account, earlier ...string) (Ac
 		if !taken {
 			return s.createMerged(title, name, from)
 		}
-		if existing.InitialKey == from.InitialKey {
+		if !claimed[existing.PID] {
 			return s.mergeInto(title, existing, from)
 		}
 	}

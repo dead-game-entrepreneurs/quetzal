@@ -31,23 +31,23 @@ step of `quetzal -import-state` before the state moves into PostgreSQL.
 Before accounts were shared, every title but 25 to Life had its own
 `tenants/<key>/accounts.json`, each numbering PIDs from 1000. At startup,
 `cmd/quetzal` merges any such file that still exists, for every known title
-whether enabled or not, in title order (TDU, WCC, Commandos, Snowblind, Rainbow
-Six Vegas):
+whether enabled or not: WCC, Commandos, Snowblind and Rainbow Six Vegas, then
+TDU last (it barely works outside tests, so its passwords are the least used):
 
 1. It copies the title's state files once into
    `tenants/<key>/pre-global-accounts/` and from then on reads only that copy.
 2. Each account, in PID order, joins the shared store (`Store.Merge`):
-   - same name and same password: the same player, who keeps the shared PID
-     and gains the title's profile records;
-   - same name, different password: someone else owns the name (25 to Life
-     first, then earlier titles). The account is renamed to fit
-     `<name>_<suffix>` within 15 characters, with digits if needed, and gets a
-     new PID. Suffixes: `tdu`, `wcc`, `csf`, `psb`, `rsv`. Names in the
-     store are case-insensitive, so `Besouro` with BESOURO's password is
-     BESOURO. Before renaming, the merge checks the names earlier titles
-     renamed to: a player who uses the same second password in Commandos and
-     Snowblind joins Commandos' `<name>_csf` instead of getting a second
-     account;
+   - same name (case-insensitive): the same player, whatever the password.
+     The community is small and players reuse their name in every title, not
+     always their password. The shared account keeps the name, PID and
+     password it already has (25 to Life's, then the earliest title's) and
+     gains the title's profile records. A player who used another password
+     here must use the shared one from now on: `account-merge.json` marks
+     them `"other_password": true` and the log warns
+     `account merged under another title's password`;
+   - two accounts of the same title are never merged into one shared
+     account; the second is renamed to fit `<name>_<suffix>` within 15
+     characters (suffixes `tdu`, `wcc`, `csf`, `psb`, `rsv`);
    - new name: a new account with a new PID.
 3. The title re-keys its saved data from the backup into its live files:
    TDU title data (game and event stats with their player names, event keys,
