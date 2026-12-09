@@ -1,9 +1,21 @@
 #!/bin/sh
-# Match Angelware's Docker-hosted, pinned Go toolchain.
+# Runs the Go toolchain in the pinned golang image (no local Go install needed).
+# Usage: scripts/go test ./...   (offline; see below for downloading modules)
+# The race detector needs cgo: QUETZAL_GO_IMAGE=golang:1.27.4 scripts/go test -race ./...
 set -eu
 cd "$(dirname "$0")/.."
-mkdir -p .cache/go
-exec docker run --rm -i --network none --security-opt label=disable -u "$(id -u):$(id -g)" \
-  -v "$PWD":/src -w /src -v "$PWD/.cache/go":/cache \
-  -e GOCACHE=/cache/build -e GOMODCACHE=/cache/mod -e GOFLAGS=-buildvcs=false \
-  "${QUETZAL_GO_IMAGE:-golang:1.27.4-alpine}" go "$@"
+image="${QUETZAL_GO_IMAGE:-golang:1.27.4-alpine}"
+# Docker creates a new cache volume root-owned; hand it to the user once.
+if ! docker volume inspect quetzal-gocache >/dev/null 2>&1; then
+  docker volume create quetzal-gocache >/dev/null
+  docker run --rm --security-opt label=disable -v quetzal-gocache:/cache "$image" chown "$(id -u):$(id -g)" /cache
+fi
+# Runs offline. Module downloads need the network: run them on their own,
+# for example `QUETZAL_GO_NETWORK=1 scripts/go mod download`.
+network=none
+if [ "${QUETZAL_GO_NETWORK:-}" = 1 ]; then network=bridge; fi
+exec docker run --rm -i --network "$network" --security-opt label=disable -u "$(id -u):$(id -g)" \
+  -v "$PWD":/src -w /src \
+  -v quetzal-gocache:/cache -e GOCACHE=/cache/build -e GOMODCACHE=/cache/mod \
+  -e GOFLAGS=-buildvcs=false \
+  "$image" go "$@"

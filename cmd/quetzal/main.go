@@ -24,12 +24,13 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/ttl25"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/wcc"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
-	"github.com/dead-game-entrepreneurs/quetzal/internal/state"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "check the configured HTTP listener and exit")
+	importDir := flag.Bool("import-state", false, "import QUETZAL_STATE_DIR into the empty QUETZAL_DATABASE_URL database and exit")
 	flag.Parse()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg, err := app.LoadConfig()
@@ -53,6 +54,17 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *importDir {
+		if cfg.DatabaseURL == "" {
+			log.Error("import", "err", "QUETZAL_DATABASE_URL is required")
+			os.Exit(2)
+		}
+		if err := importState(ctx, cfg, log); err != nil {
+			log.Error("import", "err", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := runServer(ctx, cfg, log); err != nil && !errors.Is(err, context.Canceled) {
 		log.Error("exiting", "err", err)
 		os.Exit(1)
@@ -71,12 +83,20 @@ func tenantStateDir(root, key string) string {
 }
 
 func runServer(ctx context.Context, cfg app.Config, log *slog.Logger) error {
-	defs, closeTenants, err := buildTenants(cfg, log)
+	// Losing the database session that holds the state locks stops the
+	// server: another instance may already own them.
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	defs, closeTenants, err := startTenants(ctx, cfg, log, cancel)
 	if err != nil {
 		return err
 	}
 	defer closeTenants()
-	return app.RunTenants(ctx, cfg, defs, log)
+	err = app.RunTenants(ctx, cfg, defs, log)
+	if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) {
+		return cause
+	}
+	return err
 }
 
 // titles registers every adapter. Only enabled ones load their settings.
@@ -87,46 +107,46 @@ var titles = []struct {
 	key    string
 	suffix string
 	remap  func(dir, backup string, old *accounts.Store, m accounts.Remap) error
-	build  func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error)
+	build  func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error)
 }{
-	{"25tolife", "ttl", nil, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	{"25tolife", "ttl", nil, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		relay, err := ttl25.LoadRelayConfig(cfg.Bind, cfg.PublicIP)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("relay: %w", err)
 		}
-		return ttl25.Definition(log, cfg.PublicIP, dir, key, store, relay)
+		return ttl25.Definition(log, cfg.PublicIP, st, key, store, relay)
 	}},
 	{"tdu", "tdu", func(dir, backup string, _ *accounts.Store, m accounts.Remap) error {
-		return titledata.Remap(filepath.Join(backup, "title-data.json"), filepath.Join(dir, "title-data.json"), m)
-	}, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+		return titledata.Remap(storage.File(filepath.Join(backup, "title-data.json")), storage.File(filepath.Join(dir, "title-data.json")), m)
+	}, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := tdu.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
 		}
-		config.Accounts = store
+		config.Accounts, config.Storage = store, st
 		return tdu.Definition(log, config, key)
 	}},
-	{"wcc", "wcc", nil, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
-		return wcc.Definition(log, cfg.PublicIP, dir, key, store)
+	{"wcc", "wcc", nil, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+		return wcc.Definition(log, cfg.PublicIP, st, key, store)
 	}},
-	{"commandos", "csf", nil, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	{"commandos", "csf", nil, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := commandos.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
 		}
-		config.Accounts = store
+		config.Accounts, config.Storage = store, st
 		return commandos.Definition(log, config, key)
 	}},
-	{"snowblind", "psb", snowblind.Remap, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	{"snowblind", "psb", snowblind.Remap, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := snowblind.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
 		}
-		config.Accounts = store
+		config.Accounts, config.Storage = store, st
 		return snowblind.Definition(log, config, key)
 	}},
-	{"rsvpsp", "rsv", rsvpsp.Remap, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
-		return rsvpsp.Definition(log, cfg.PublicIP, dir, key, store)
+	{"rsvpsp", "rsv", rsvpsp.Remap, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+		return rsvpsp.Definition(log, cfg.PublicIP, st, key, store)
 	}},
 }
 
@@ -139,8 +159,16 @@ func titleIndex(key string) int {
 	return -1
 }
 
-func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cleanup func(), err error) {
-	var locks []*os.File
+func buildTenants(cfg app.Config, log *slog.Logger) ([]game.Definition, func(), error) {
+	return startTenants(context.Background(), cfg, log, nil)
+}
+
+// startTenants opens the state backend (ctx bounds waiting for it) and
+// builds every enabled tenant. lost, if set, is called when the database
+// session holding the state locks is gone.
+func startTenants(ctx context.Context, cfg app.Config, log *slog.Logger, lost func(error)) (defs []game.Definition, cleanup func(), err error) {
+	var releases []func()
+	closeBackend := func() {}
 	cleanup = func() {
 		for _, def := range defs {
 			for _, service := range def.Auxiliary {
@@ -149,9 +177,10 @@ func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cle
 				}
 			}
 		}
-		for i := len(locks) - 1; i >= 0; i-- {
-			_ = locks[i].Close()
+		for i := len(releases) - 1; i >= 0; i-- {
+			releases[i]()
 		}
+		closeBackend()
 	}
 	failed := true
 	defer func() {
@@ -178,35 +207,29 @@ func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cle
 		}
 		seen[key] = true
 	}
-	// The state root holds the shared account store (and 25 to Life's own
-	// state); it is locked whether or not 25 to Life is enabled.
-	rootLock, err := state.Lock(cfg.StateDir)
+	backend, err := openBackend(ctx, cfg, lost)
 	if err != nil {
-		return defs, cleanup, fmt.Errorf("state root: %w", err)
+		return defs, cleanup, fmt.Errorf("storage: %w", err)
 	}
-	locks = append(locks, rootLock)
-	store, err := openAccounts(cfg.StateDir, log)
+	closeBackend = backend.close
+	store, releaseAccounts, err := backend.accounts(log)
 	if err != nil {
 		return defs, cleanup, err
 	}
+	releases = append(releases, releaseAccounts)
 	for _, key := range keys {
-		dir := tenantStateDir(cfg.StateDir, key)
-		var principal kerberos.Key
-		var openErr error
-		if dir == cfg.StateDir {
-			principal, openErr = state.PrincipalKey(dir)
-		} else {
-			var lock *os.File
-			lock, principal, openErr = app.OpenState(dir)
-			if openErr == nil {
-				locks = append(locks, lock)
-			}
+		release, err := backend.lock(key)
+		if err != nil {
+			return defs, cleanup, fmt.Errorf("tenant %s state: %w", key, err)
 		}
-		if openErr != nil {
-			return defs, cleanup, fmt.Errorf("tenant %s state: %w", key, openErr)
+		releases = append(releases, release)
+		st := backend.tenant(key)
+		principal, err := st.Key("principal")
+		if err != nil {
+			return defs, cleanup, fmt.Errorf("tenant %s state: %w", key, err)
 		}
 		tenantLog := log.With("tenant", key, "game", key)
-		def, err := titles[titleIndex(key)].build(cfg, dir, tenantLog, principal, store)
+		def, err := titles[titleIndex(key)].build(cfg, tenantStateDir(cfg.StateDir, key), st, tenantLog, principal, store)
 		if err != nil {
 			return defs, cleanup, fmt.Errorf("tenant %s: %w", key, err)
 		}

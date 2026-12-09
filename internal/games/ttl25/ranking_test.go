@@ -10,6 +10,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func rankingCreate() []byte {
@@ -36,7 +38,7 @@ func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
 		t.Fatal("retail ranking layout changed")
 	}
 	path := filepath.Join(t.TempDir(), "ranking.json")
-	s, err := openRanking(path)
+	s, err := openRanking(storage.File(path))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +58,7 @@ func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatal("ranking state permissions", err)
 	}
-	s, err = openRanking(path)
+	s, err = openRanking(storage.File(path))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +86,7 @@ func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
 	}
 }
 func TestRankingRejectsMalformedAndDoesNotPublishFailedWrite(t *testing.T) {
-	s, _ := openRanking(filepath.Join(t.TempDir(), "missing", "ranking.json"))
+	s, _ := openRanking(storage.File(filepath.Join(t.TempDir(), "missing", "ranking.json")))
 	create := rmc.Request{Protocol: 21, Method: 1, Args: rankingCreate()}
 	for n := 0; n < len(create.Args); n++ {
 		bad := create

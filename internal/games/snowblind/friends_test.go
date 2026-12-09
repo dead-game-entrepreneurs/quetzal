@@ -14,13 +14,15 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func friendFixture(t *testing.T) (*startup, []accounts.Account, string) {
 	t.Helper()
 	s, players, clanPath := clanFixture(t)
 	path := filepath.Join(filepath.Dir(clanPath), "friends.json")
-	friends, err := openFriends(path, s.accounts)
+	friends, err := openFriends(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +93,7 @@ func TestFriendInvitationAcceptanceNativeRowsAndDisconnectPresence(t *testing.T)
 	assertNative("2_offline")
 	registry.registered(peers[1], b, urls[1])
 	assertNative("2_online")
-	loaded, err := openFriends(path, s.accounts)
+	loaded, err := openFriends(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +122,7 @@ func TestFriendRejectBlockCancellationAndReciprocalConsent(t *testing.T) {
 	friendBool(t, friendCall(t, s, b, 3, reject(false)), true)
 	invite()
 	friendBool(t, friendCall(t, s, b, 3, reject(true)), true)
-	loaded, err := openFriends(path, s.accounts)
+	loaded, err := openFriends(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,18 +149,18 @@ func TestFriendMalformedUnauthorizedAndFailedMutationDoNotChangeState(t *testing
 			t.Fatal("unknown account sent friend request")
 		}
 	}
-	s.friends.path = filepath.Join(filepath.Dir(path), "missing", "friends.json")
+	s.friends.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "friends.json"))
 	if _, err := s.friends.handle(pid, rmc.Request{Protocol: 103, Method: 1, Args: noticeArgs("Second")}); err == nil || len(s.friends.state.Edges) != 0 {
 		t.Fatal("failed persistence awarded an invitation")
 	}
-	s.friends.path = path
+	s.friends.doc = storage.File(path)
 	friendBool(t, friendCall(t, s, pid, 1, noticeArgs("Second")), true)
 	info, err := os.Stat(path)
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatal("friend state is not private", err)
 	}
 	before, _ := os.ReadFile(path)
-	s.friends.path = filepath.Join(filepath.Dir(path), "missing", "friends.json")
+	s.friends.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "friends.json"))
 	if _, err := s.friends.handle(players[1].PID, rmc.Request{Protocol: 103, Method: 2, Args: gidArgs(pid)}); err == nil || s.friends.state.Edges[0].Accepted {
 		t.Fatal("failed acceptance changed live state")
 	}
@@ -174,14 +176,14 @@ func TestFriendStateRejectsMissingFieldsDuplicateEdgesAndInsecureFiles(t *testin
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := openFriends(path, s.accounts); err == nil {
+		if _, err := openFriends(storage.File(path), s.accounts); err == nil {
 			t.Fatal("accepted corrupt friend state")
 		}
 	}
 	if err := os.Chmod(path, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := openFriends(path, s.accounts); err == nil {
+	if _, err := openFriends(storage.File(path), s.accounts); err == nil {
 		t.Fatal("accepted public friend state")
 	}
 }

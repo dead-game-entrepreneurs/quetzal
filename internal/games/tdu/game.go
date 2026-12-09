@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"path/filepath"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/connectivity"
@@ -118,7 +117,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if err != nil {
 		return game.Definition{}, err
 	}
-	store, err := title.Accounts(c.Accounts, c.StateDir, "tdu", accounts.NamePolicy{})
+	store, err := title.Accounts(c.Accounts, c.Tenant(), "tdu", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, fmt.Errorf("TDU accounts: %w", err)
 	}
@@ -128,7 +127,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if err != nil {
 		return game.Definition{}, err
 	}
-	titleStore, err := titledata.Open(filepath.Join(c.StateDir, "title-data.json"))
+	titleStore, err := titledata.Open(c.Tenant().Doc("title-data"))
 	if err != nil {
 		return game.Definition{}, fmt.Errorf("TDU title data: %w", err)
 	}

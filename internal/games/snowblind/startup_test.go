@@ -19,6 +19,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/ranking"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func encode(f func(*ddl.Writer)) []byte {
@@ -33,7 +35,7 @@ func encode(f func(*ddl.Writer)) []byte {
 
 func TestStartupRankingPersistsAndRejectsOtherTitleRecords(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ranking.json")
-	rankings, err := ranking.Open(path, rankingSpec)
+	rankings, err := ranking.Open(storage.File(path), rankingSpec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,10 +91,10 @@ func TestStartupRankingPersistsAndRejectsOtherTitleRecords(t *testing.T) {
 	if b := call(26, 1, []byte{1, 0, 0, 0}); !bytes.Equal(b, []byte{1}) {
 		t.Fatal("competition registration", b)
 	}
-	if _, err := ranking.Open(path, ranking.Spec{Description: "Nonladder", Name: "NonladderRanking"}); err == nil {
+	if _, err := ranking.Open(storage.File(path), ranking.Spec{Description: "Nonladder", Name: "NonladderRanking"}); err == nil {
 		t.Fatal("accepted TTL metadata")
 	}
-	rankings, err = ranking.Open(path, rankingSpec)
+	rankings, err = ranking.Open(storage.File(path), rankingSpec)
 	if err != nil {
 		t.Fatal(err)
 	}

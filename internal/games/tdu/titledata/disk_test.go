@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func challengeUpload(name, description string) []byte {
@@ -29,7 +31,7 @@ func TestSDKChallengeTextSurvivesRestart(t *testing.T) {
 			upload := challengeUpload(string(tc.title), string(tc.description))
 			id := f.rpc(t, f.ace.PID, 102, 1, upload)
 			before := f.rpc(t, f.ace.PID, 102, 3, put32(nil, 7))
-			store, err := Open(f.store.path)
+			store, err := Open(storage.File(string(f.store.doc.(storage.FilePath))))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -55,7 +57,7 @@ func TestSDKChallengeTextSurvivesRestart(t *testing.T) {
 			if err != nil || !bytes.Equal(id, again) || len(store.data.Files) != 1 {
 				t.Fatal("restarted upload lost idempotency", err)
 			}
-			wire, err := os.ReadFile(store.path)
+			wire, err := os.ReadFile(string(store.doc.(storage.FilePath)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -79,17 +81,17 @@ func TestVersionOneStateMigratesOnSuccessfulCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(f.store.path, original, 0600); err != nil {
+	if err = os.WriteFile(string(f.store.doc.(storage.FilePath)), original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := Open(f.store.path)
+	reopened, err := Open(storage.File(string(f.store.doc.(storage.FilePath))))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if reopened.data.Version != diskVersion || reopened.data.Files[1].Stats.Name != "Café" {
 		t.Fatal("legacy content changed")
 	}
-	unchanged, _ := os.ReadFile(f.store.path)
+	unchanged, _ := os.ReadFile(string(f.store.doc.(storage.FilePath)))
 	if !bytes.Equal(original, unchanged) {
 		t.Fatal("read-only reopen rewrote version1")
 	}
@@ -100,7 +102,7 @@ func TestVersionOneStateMigratesOnSuccessfulCommit(t *testing.T) {
 	if _, err = service.Handle(f.ace.PID, rmc.Request{Protocol: 102, Method: 1, Args: challengeUpload("Café", "legacy UTF-8 description")}); err != nil {
 		t.Fatal(err)
 	}
-	committed, err := os.ReadFile(f.store.path)
+	committed, err := os.ReadFile(string(f.store.doc.(storage.FilePath)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +110,7 @@ func TestVersionOneStateMigratesOnSuccessfulCommit(t *testing.T) {
 	if err = json.Unmarshal(committed, &header); err != nil || header.Version != diskVersion {
 		t.Fatal("successful commit did not migrate", err)
 	}
-	again, err := Open(f.store.path)
+	again, err := Open(storage.File(string(f.store.doc.(storage.FilePath))))
 	if err != nil || again.data.Files[1].Stats.Name != "Café" || len(again.data.Files) != 1 {
 		t.Fatal("migrated state failed to reopen", err)
 	}
@@ -117,7 +119,7 @@ func TestVersionOneStateMigratesOnSuccessfulCommit(t *testing.T) {
 func TestMalformedVersionTwoStateIsRetained(t *testing.T) {
 	f := setup(t)
 	f.rpc(t, f.ace.PID, 102, 1, challengeUpload("title", "description"))
-	valid, err := os.ReadFile(f.store.path)
+	valid, err := os.ReadFile(string(f.store.doc.(storage.FilePath)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +153,7 @@ func TestMalformedVersionTwoStateIsRetained(t *testing.T) {
 			if err = os.WriteFile(path, bad, 0600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = Open(path); err == nil {
+			if _, err = Open(storage.File(path)); err == nil {
 				t.Fatal("malformed state accepted")
 			}
 			retained, _ := os.ReadFile(path)
@@ -168,7 +170,7 @@ func fileStats(d map[string]any) map[string]any {
 func TestFailedSDKTextCommitRetainsPriorSnapshotAndFile(t *testing.T) {
 	f := setup(t)
 	f.rpc(t, f.ace.PID, 102, 1, challengeUpload(string([]byte{0xff}), "kept"))
-	path := f.store.path
+	path := string(f.store.doc.(storage.FilePath))
 	original, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +179,7 @@ func TestFailedSDKTextCommitRetainsPriorSnapshotAndFile(t *testing.T) {
 	if err = os.Mkdir(blocked, 0700); err != nil {
 		t.Fatal(err)
 	}
-	f.store.path = blocked // The temporary file can be written, but rename must fail.
+	f.store.doc = storage.File(blocked) // The temporary file can be written, but rename must fail.
 	if _, err = f.service.Handle(f.ace.PID, rmc.Request{Protocol: 102, Method: 1, Args: challengeUpload(string(bytes.Repeat([]byte{0x80}, 255)), "uncommitted")}); err == nil {
 		t.Fatal("failed rename returned success")
 	}
@@ -188,7 +190,7 @@ func TestFailedSDKTextCommitRetainsPriorSnapshotAndFile(t *testing.T) {
 	if !bytes.Equal(original, retained) {
 		t.Fatal("prior disk state changed")
 	}
-	if _, err = Open(path); err != nil {
+	if _, err = Open(storage.File(path)); err != nil {
 		t.Fatal("prior state no longer loads", err)
 	}
 	temps, err := filepath.Glob(filepath.Join(filepath.Dir(blocked), ".title-*"))

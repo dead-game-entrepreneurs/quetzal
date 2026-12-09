@@ -9,6 +9,7 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/peerrelay"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
@@ -25,8 +26,19 @@ type Config struct {
 	PayloadMode                   string
 	RelayMode                     string
 	RelayFirstPort, RelayLastPort uint16
-	// Accounts is the shared account store; nil opens StateDir/accounts.json.
+	// Accounts is the shared account store; nil opens the title's own.
 	Accounts *accounts.Store
+	// Storage holds the title's documents and keys; nil keeps them in
+	// StateDir (see Tenant).
+	Storage storage.Tenant
+}
+
+// Tenant returns the title's storage: Storage, or the StateDir directory.
+func (c Config) Tenant() storage.Tenant {
+	if c.Storage != nil {
+		return c.Storage
+	}
+	return storage.Dir(c.StateDir)
 }
 
 // Load applies QUETZAL_<Env>_BIND, _PUBLIC_IP, _AUTH_PORT, _SECURE_PORT,
@@ -79,7 +91,7 @@ func (c Config) Validate() error {
 	if !c.PublicIP.Is4() || c.PublicIP.IsUnspecified() || c.PublicIP.IsMulticast() || c.PublicIP.String() == "255.255.255.255" {
 		return fmt.Errorf("%s requires a usable public IPv4 address", c.Name)
 	}
-	if c.StateDir == "" {
+	if c.StateDir == "" && c.Storage == nil {
 		return fmt.Errorf("%s state directory is required", c.Name)
 	}
 	if c.AuthPort != 0 && c.AuthPort == c.SecurePort {

@@ -16,6 +16,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func clanFixture(t *testing.T) (*startup, []accounts.Account, string) {
@@ -34,7 +36,7 @@ func clanFixture(t *testing.T) (*startup, []accounts.Account, string) {
 		players = append(players, a)
 	}
 	path := filepath.Join(dir, "clans.json")
-	clans, err := openClans(path, store)
+	clans, err := openClans(storage.File(path), store)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +107,7 @@ func TestClanCreationPersistsAndReturnsCompleteFounderMembership(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatal("clan state is not private", err)
 	}
-	loaded, err := openClans(path, s.accounts)
+	loaded, err := openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,11 +218,11 @@ func TestClanCreationRejectsMalformedInputAndRollsBackFailedWrite(t *testing.T) 
 		clanWantStatus(t, clanCall(t, s, players[0].PID, 3, clanCreateArgs(pair[0], pair[1])), clanIllegalText)
 	}
 	// A failed commit must not make a clan visible in memory or claim success.
-	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
+	s.clans.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "clans.json"))
 	if _, err := s.clans.handle(players[0].PID, rmc.Request{Protocol: 102, Method: 3, Args: args}); err == nil || len(s.clans.records) != 0 {
 		t.Fatal("failed persistence awarded membership")
 	}
-	s.clans.path = path
+	s.clans.doc = storage.File(path)
 	clanWantStatus(t, clanCall(t, s, players[0].PID, 3, args), 0)
 }
 
@@ -259,7 +261,7 @@ func TestClanStateRejectsCorruptionAndInsecurePermissions(t *testing.T) {
 		if err := os.WriteFile(path, bad, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := openClans(path, s.accounts); err == nil {
+		if _, err := openClans(storage.File(path), s.accounts); err == nil {
 			t.Fatal("accepted corrupt clan state")
 		}
 	}
@@ -269,7 +271,7 @@ func TestClanStateRejectsCorruptionAndInsecurePermissions(t *testing.T) {
 	if err := os.Chmod(path, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := openClans(path, s.accounts); err == nil {
+	if _, err := openClans(storage.File(path), s.accounts); err == nil {
 		t.Fatal("accepted public clan state")
 	}
 }

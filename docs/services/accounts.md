@@ -1,10 +1,13 @@
 # Accounts
 
-`internal/storage/accounts` keeps every player's account in one file, the
-state root's `accounts.json` (versioned JSON, format 3, mode 0600, written
-through `storage/jsonfile`). `cmd/quetzal` opens it once with `OpenGlobal`,
-under the state root's lock, and hands the same `Store` to every title.
-Titles open their own file only when run standalone (tests).
+`internal/storage/accounts` keeps every player's account in one `Store`
+that `cmd/quetzal` opens once, under the account lock, and hands to every
+title. The store keeps all accounts in memory and commits each change to its
+`Backend` before publishing it: PostgreSQL tables in production
+(`internal/storage/postgres`), or the state root's `accounts.json` (versioned
+JSON, format 3) with `QUETZAL_STORAGE=files` (which wins over a set
+`QUETZAL_DATABASE_URL`) and in tests. Titles open their
+own file only when run standalone.
 
 - **Identity**: one name, password and PID per player across every title.
   Names are 3 to 15 printable ASCII characters, compared case-insensitively.
@@ -22,6 +25,9 @@ Titles open their own file only when run standalone (tests).
   and Snowblind use; Rainbow Six Vegas has its own Spark schema.
 
 ## Merging title accounts
+
+The merge works on state directories: at a file-based start, or as the first
+step of `quetzal -import-state` before the state moves into PostgreSQL.
 
 Before accounts were shared, every title but 25 to Life had its own
 `tenants/<key>/accounts.json`, each numbering PIDs from 1000. At startup,

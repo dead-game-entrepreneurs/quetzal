@@ -33,17 +33,19 @@ func (s *Store) ChangePassword(pid uint32, initial kerberos.Key) error {
 	defer s.mu.Unlock()
 	updated := make(map[string]Account, len(s.accounts))
 	found := false
+	var changed Account
 	for name, account := range s.accounts {
 		if account.PID == pid {
 			account.InitialKey = initial
 			found = true
+			changed = account
 		}
 		updated[name] = account
 	}
 	if !found {
 		return errors.New("quazal: account unavailable")
 	}
-	if err := s.persist(updated, s.nextPID); err != nil {
+	if err := s.backend.Commit(updated, changed, s.nextPID); err != nil {
 		return err
 	}
 	s.accounts = updated

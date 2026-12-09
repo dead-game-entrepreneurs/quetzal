@@ -269,7 +269,10 @@ chmod 700 data
 ```
 
 Edit `.env`: set `QUETZAL_PUBLIC_IP` to the address players reach this server on
-(your LAN address for a home test, public IPv4 for an Internet deployment).
+(your LAN address for a home test, public IPv4 for an Internet deployment), and
+set `POSTGRES_PASSWORD` and `QUETZAL_DB_PASSWORD` to strong random values
+(`openssl rand -hex 24`) before the first start, which creates the database
+with them.
 Set `QUETZAL_UID` and `QUETZAL_GID` to the owner of `data/` if different from
 1000. Then:
 
@@ -354,12 +357,14 @@ Rainbow Six Vegas (PSP) requires:
 | UDP 30380 | Rainbow Six Vegas authentication |
 | UDP 30381 | Rainbow Six Vegas ticket-authenticated services |
 
-Compose uses host networking to preserve observed peer addresses. 25 to Life
-accounts, profiles, friends, clans and statistics keep their existing private
-files under `data/state/`; its transient rooms are removed on host departure or
-restart. Each other game uses separate keys/accounts under
-`data/state/tenants/{game}/` (`tdu`, `wcc`, `commandos`, `snowblind` or `rsvpsp`).
-Stop with `docker compose down`. The `data/` directory stays on disk.
+Compose uses host networking to preserve observed peer addresses and runs
+PostgreSQL beside Quetzal (set `POSTGRES_PASSWORD` and `QUETZAL_DB_PASSWORD`
+in `.env`). One account
+works in every game; accounts, profiles, friends, clans, statistics and keys
+live in the database, while rooms are transient. An existing `data/state/`
+directory moves into the database once with `docker compose run --rm quetzal
+-import-state` (see [deployment](docs/deployment.md)). Stop with
+`docker compose down`; the database volume stays.
 
 After restarting the backend or changing connection modes, leave online mode
 completely and reconnect both players. Reboot the games without loading save
@@ -379,7 +384,9 @@ states if an old room ID remains cached.
 | `QUETZAL_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
 | `QUETZAL_CAPTURE_DIR` | empty (disabled) | Optional private packet capture directory |
 | `QUETZAL_TTL_MOTD_FILE` | unset | Optional localized 25 to Life announcement JSON; reloads on each MOTD request |
-| `QUETZAL_STATE_DIR` | binary: `data/state`; Compose: `/data/state` | Persistent state directory |
+| `QUETZAL_DATABASE_URL` | Compose: the bundled `postgres` service | PostgreSQL holding accounts and every title's state (required) |
+| `QUETZAL_STORAGE` | unset | `files` keeps state in `QUETZAL_STATE_DIR` instead (development only) |
+| `QUETZAL_STATE_DIR` | binary: `data/state`; Compose: `/data/state` | Directory state: development runs and the source of `-import-state` |
 
 TDU-specific `QUETZAL_TDU_*` settings are [listed separately](docs/games/tdu/running.md#settings).
 Commandos-specific `QUETZAL_COMMANDOS_*` settings, including its default
@@ -452,10 +459,14 @@ with Quazal, Eidos, Atari or the games' publishers.
 
 ## Development
 
-The pinned Go toolchain runs in Docker; a local Go install is optional.
+The pinned Go toolchain runs in Docker; a local Go install is optional. It
+runs offline, so download the modules once (and after `go.mod` changes) with
+the network allowed:
 
 ```sh
+QUETZAL_GO_NETWORK=1 scripts/go mod download
 scripts/go test ./...
+scripts/test-postgres ./...
 scripts/go vet ./...
 scripts/go build ./cmd/quetzal
 python3 tools/publication_audit.py
@@ -481,7 +492,8 @@ private files. See [components](docs/components.md) and
 | `internal/service/rendezvous` | Rendez-Vous core: login, tickets, registration, accounts protocol, NAT traversal |
 | `internal/service/health`, `internal/service/ranking` | Health/Monitoring pings; the bootstrap Ranking gathering |
 | `internal/service/peerrelay` | Shared native relay, endpoint proofs and pair lifecycle |
-| `internal/storage/accounts`, `internal/storage/jsonfile` | Account storage; atomic private state files |
+| `internal/storage`, `internal/storage/postgres` | Tenant documents, keys and locks; the PostgreSQL store |
+| `internal/storage/accounts`, `internal/storage/jsonfile` | The shared account store; atomic private files for directory state |
 | `internal/games/ttl25` | 25 to Life codecs, matchmaking, friends, clans, stats and native relay |
 | `internal/games/tdu` | TDU adapter, native transport, sessions/presence, peer admission and title-data services |
 | `internal/games/wcc` | World Championship Cards matchmaking, migration and health checks |

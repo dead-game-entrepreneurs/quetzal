@@ -29,6 +29,7 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
@@ -128,12 +129,16 @@ func CheckSockets(sockets []*net.UDPConn, ports ...uint16) error {
 	return nil
 }
 
-// Accounts returns the shared store when the app supplies one, or opens the
-// title's own accounts.json in dir (standalone use and tests).
-func Accounts(shared *accounts.Store, dir, key string, names accounts.NamePolicy) (*accounts.Store, error) {
+// Accounts returns the shared store when the app supplies one. Standalone
+// (tests), a title kept in a directory opens its own accounts.json there.
+func Accounts(shared *accounts.Store, st storage.Tenant, key string, names accounts.NamePolicy) (*accounts.Store, error) {
 	if shared != nil {
 		return shared, nil
 	}
-	// A standalone title's own file: its version 1 and 2 records are its own.
-	return accounts.OpenTitleFile(filepath.Join(dir, "accounts.json"), names, key)
+	dir, ok := st.(storage.Dir)
+	if !ok {
+		return nil, errors.New("title: the shared account store is required")
+	}
+	// Its version 1 and 2 records are the title's own.
+	return accounts.OpenTitleFile(filepath.Join(string(dir), "accounts.json"), names, key)
 }

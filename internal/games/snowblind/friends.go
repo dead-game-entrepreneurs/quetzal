@@ -10,7 +10,7 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 
-	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // Native 0x229a98 preserves these values; 0x1f7ed0 and the Friends UI use
@@ -43,24 +43,24 @@ type friendDisk struct {
 
 type friendStore struct {
 	mu       sync.Mutex
-	path     string
+	doc      storage.Doc
 	accounts *accounts.Store
 	state    friendDisk
 	online   func(uint32) bool
 	clan     func(uint32) string
 }
 
-func openFriends(path string, accounts *accounts.Store) (*friendStore, error) {
-	if path == "" || accounts == nil {
+func openFriends(doc storage.Doc, accounts *accounts.Store) (*friendStore, error) {
+	if doc == nil || accounts == nil {
 		return nil, errors.New("Snowblind friend path and account store are required")
 	}
-	s := &friendStore{path: path, accounts: accounts, state: friendDisk{Version: 1, Edges: []friendEdge{}, Blocks: []friendBlock{}}}
+	s := &friendStore{doc: doc, accounts: accounts, state: friendDisk{Version: 1, Edges: []friendEdge{}, Blocks: []friendBlock{}}}
 	var disk friendDisk
-	found, err := jsonfile.Load(path, maxFriendStateBytes, &disk)
+	found, err := storage.Load(doc, maxFriendStateBytes+1, &disk)
 	switch {
-	case errors.Is(err, jsonfile.ErrUnsafe):
+	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid Snowblind friend state file")
-	case errors.Is(err, jsonfile.ErrTrailing):
+	case errors.Is(err, storage.ErrTrailing):
 		return nil, errors.New("invalid Snowblind friend state")
 	case err != nil:
 		return nil, err
@@ -195,7 +195,7 @@ func (s *friendStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 		}
 		next.Edges = append(next.Edges[:index], next.Edges[index+1:]...)
 	}
-	if err := saveState(s.path, next, maxFriendStateBytes); err != nil {
+	if err := saveState(s.doc, next, maxFriendStateBytes); err != nil {
 		return nil, err
 	}
 	s.state = next

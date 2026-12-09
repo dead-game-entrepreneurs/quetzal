@@ -16,6 +16,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func TestRecordGoldensAndBoundaries(t *testing.T) {
@@ -85,7 +87,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := Open(filepath.Join(dir, "title.json"))
+	store, err := Open(storage.File(filepath.Join(dir, "title.json")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,14 +150,14 @@ func TestAccountBoundStatsPersistAndQueriesReturnReportedData(t *testing.T) {
 	if r.u32() != 1 || readEvent(&r).Values[0] != 150 || r.u32() != 1 || r.u32() != 2 || !r.done() {
 		t.Fatal("event ID/name query incorrect")
 	}
-	again, err := Open(f.store.path)
+	again, err := Open(storage.File(string(f.store.doc.(storage.FilePath))))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if again.data.Games[f.ace.PID].DoubleBits[0] != math.Float64bits(42.25) || len(again.data.Events) != 2 {
 		t.Fatal("persisted reports changed")
 	}
-	info, err := os.Stat(f.store.path)
+	info, err := os.Stat(string(f.store.doc.(storage.FilePath)))
 	if err != nil || info.Mode().Perm() != 0600 {
 		t.Fatal("report file not private", err)
 	}
@@ -201,7 +203,7 @@ func TestChallengesUploadBrowseDownloadIdempotently(t *testing.T) {
 	if !bytes.Equal(missing, make([]byte, 5)) {
 		t.Fatal("missing file claimed success")
 	}
-	reload, err := Open(f.store.path)
+	reload, err := Open(storage.File(string(f.store.doc.(storage.FilePath))))
 	if err != nil || !bytes.Equal(reload.data.Files[id].Data, payload) {
 		t.Fatal("challenge did not persist", err)
 	}
@@ -217,7 +219,7 @@ func TestChallengesUploadBrowseDownloadIdempotently(t *testing.T) {
 }
 func TestFailedDiskCommitDoesNotPublishReport(t *testing.T) {
 	f := setup(t)
-	f.store.path = filepath.Join(t.TempDir(), "missing", "state.json")
+	f.store.doc = storage.File(filepath.Join(t.TempDir(), "missing", "state.json"))
 	wire, _ := GameStats{Name: "Ace", Values: [3]uint32{999}}.MarshalBinary()
 	if _, err := f.service.Handle(f.ace.PID, rmc.Request{Protocol: 103, Method: 1, Args: wire}); err == nil {
 		t.Fatal("disk failure returned success")
@@ -232,7 +234,7 @@ func TestInvalidStoredStateIsNotReplaced(t *testing.T) {
 	if err := os.WriteFile(path, bad, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(path); err == nil {
+	if _, err := Open(storage.File(path)); err == nil {
 		t.Fatal("invalid stored state accepted")
 	}
 	got, _ := os.ReadFile(path)

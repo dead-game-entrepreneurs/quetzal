@@ -10,6 +10,7 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/commandos"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/snowblind"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
 )
@@ -105,7 +106,7 @@ func TestStandaloneAccountsKeepTheirTitlesRecords(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "accounts.json"), []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	store, err := title.Accounts(nil, dir, "snowblind", accounts.NamePolicy{})
+	store, err := title.Accounts(nil, storage.Dir(dir), "snowblind", accounts.NamePolicy{})
 	if err != nil {
 		t.Fatal(err)
 	}

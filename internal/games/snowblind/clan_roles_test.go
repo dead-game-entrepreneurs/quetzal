@@ -11,6 +11,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func officerFixture(t *testing.T) (*startup, []accounts.Account, string) {
@@ -46,7 +48,7 @@ func TestClanPromotionDemotionNativeOfficerReplyAndPersistence(t *testing.T) {
 	if !bytes.Equal(before, after) || len(s.clans.records[0].Officers) != 1 {
 		t.Fatal("promotion retry duplicated role")
 	}
-	loaded, err := openClans(path, s.accounts)
+	loaded, err := openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +58,7 @@ func TestClanPromotionDemotionNativeOfficerReplyAndPersistence(t *testing.T) {
 	}
 	clanWantStatus(t, clanCall(t, s, leader.PID, 14, noticeArgs(member.Name)), 0)
 	clanWantStatus(t, clanCall(t, s, leader.PID, 14, noticeArgs(member.Name)), 0)
-	loaded, err = openClans(path, s.accounts)
+	loaded, err = openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +108,7 @@ func TestClanOfficerCanRecruitCancelOwnInvitationAndPostNotices(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, officer.PID, 5, noticeArgs(target.Name)), 0)
 	clanWantStatus(t, clanCall(t, s, officer.PID, 6, noticeArgs(target.Name)), 0)
 	clanWantStatus(t, clanCall(t, s, officer.PID, 5, noticeArgs(target.Name)), 0)
-	loaded, err := openClans(path, s.accounts)
+	loaded, err := openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +121,7 @@ func TestClanOfficerCanRecruitCancelOwnInvitationAndPostNotices(t *testing.T) {
 	clanWantStatus(t, clanCall(t, s, officer.PID, 6, noticeArgs(target.Name)), clanPermission)
 	clanWantStatus(t, clanCall(t, s, officer.PID, 17, noticeArgs("Denied")), clanPermission)
 	// An offer issued while authorized stays valid after the inviter's demotion.
-	loaded, err = openClans(path, s.accounts)
+	loaded, err = openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,18 +147,18 @@ func TestClanRoleMalformedInputAndFailedSaveAreAtomic(t *testing.T) {
 		}
 	}
 	before, _ := os.ReadFile(path)
-	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
+	s.clans.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "clans.json"))
 	if _, err := s.clans.handle(leader.PID, rmc.Request{Protocol: 102, Method: 13, Args: args}); err == nil || len(s.clans.records[0].Officers) != 0 {
 		t.Fatal("failed promotion published role")
 	}
-	s.clans.path = path
+	s.clans.doc = storage.File(path)
 	after, _ := os.ReadFile(path)
 	if !bytes.Equal(before, after) {
 		t.Fatal("failed promotion changed disk")
 	}
 	clanWantStatus(t, clanCall(t, s, leader.PID, 13, args), 0)
 	before, _ = os.ReadFile(path)
-	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
+	s.clans.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "clans.json"))
 	if _, err := s.clans.handle(leader.PID, rmc.Request{Protocol: 102, Method: 14, Args: args}); err == nil || !containsPID(s.clans.records[0].Officers, member.PID) {
 		t.Fatal("failed demotion removed role")
 	}
@@ -174,7 +176,7 @@ func TestClanRoleStateRejectsInvalidOfficers(t *testing.T) {
 		if err := s.clans.save(bad); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := openClans(path, s.accounts); err == nil {
+		if _, err := openClans(storage.File(path), s.accounts); err == nil {
 			t.Fatal("invalid officer state accepted")
 		}
 	}

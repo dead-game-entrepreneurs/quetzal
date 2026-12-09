@@ -296,6 +296,7 @@ func TestEnabledGameConfiguration(t *testing.T) {
 	for _, key := range []string{"QUETZAL_BIND", "QUETZAL_PUBLIC_IP", "QUETZAL_HTTP_PORT", "QUETZAL_LOG_LEVEL", "QUETZAL_STATE_DIR", "QUETZAL_GAMES"} {
 		t.Setenv(key, "")
 	}
+	t.Setenv("QUETZAL_STORAGE", "files")
 	cfg, err := LoadConfig()
 	if err != nil || len(cfg.Games) != 1 || cfg.Games[0] != "25tolife" {
 		t.Fatalf("default games %+v %v", cfg.Games, err)

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
@@ -14,6 +15,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // friendEvent checks a 14/1 friend notification.
@@ -146,7 +149,7 @@ func TestFriendsCrossRequestsAndStoredState(t *testing.T) {
 		}
 		return 0, false
 	}
-	s, err := openSocial(path, g, lookup)
+	s, err := openSocial(storage.File(path), g, lookup)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,14 +181,35 @@ func TestFriendsCrossRequestsAndStoredState(t *testing.T) {
 	if _, ok, _ := s.friends(1000, rmc.Request{Protocol: FriendsProtocol, Method: 5, Args: cat(u32(1001), u32(0))}); ok {
 		t.Fatal("blacklist answered")
 	}
-	reopened, err := openSocial(path, g, lookup)
+	reopened, err := openSocial(storage.File(path), g, lookup)
 	if err != nil || !reopened.state.Friends[pair(1000, 1001)] || len(reopened.state.Requests) != 0 {
 		t.Fatalf("reopened %+v %v", reopened, err)
 	}
 	if err := os.WriteFile(path, []byte(`{"friends":{"1001:1000":true},"requests":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := openSocial(path, g, lookup); err == nil {
+	if _, err := openSocial(storage.File(path), g, lookup); err == nil {
 		t.Fatal("unordered friendship key accepted")
+	}
+}
+
+// Earlier releases checked the limit before appending the newline, so a
+// friends file can be one byte over it; it still loads. New writes stay
+// within the limit, newline included.
+func TestFriendsFileFromAnEarlierReleaseLoads(t *testing.T) {
+	g := newGames(slog.New(slog.NewTextHandler(io.Discard, nil)), func(uint32) string { return "" })
+	none := func(string) (uint32, bool) { return 0, false }
+	body := `{"friends":{},"requests":{}}`
+	body += strings.Repeat(" ", maxFriendsStorage-len(body))
+	path := filepath.Join(t.TempDir(), "friends.json")
+	if err := os.WriteFile(path, []byte(body+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openSocial(storage.File(path), g, none); err != nil {
+		t.Fatalf("file at the old writer's limit: %v", err)
+	}
+	exact := strings.Repeat("a", maxFriendsStorage-2) // marshals to exactly the limit
+	if err := writeJSON(storage.File(path), exact, maxFriendsStorage); err == nil {
+		t.Fatal("wrote a file past the limit")
 	}
 }

@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 type logBuffer struct {
@@ -127,7 +129,7 @@ func TestStatsSaveFailureCanRecoverOverUDP(t *testing.T) {
 	}
 	joiner.rpc(60, 12, report)
 	host.rpc(60, 12, report)
-	reopened, err := openCareers(path, nil, nil)
+	reopened, err := openCareers(storage.File(path), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

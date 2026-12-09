@@ -18,6 +18,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func reportFixture(t *testing.T) (*startup, []prudp.Peer, uint32, string) {
@@ -26,7 +28,7 @@ func reportFixture(t *testing.T) (*startup, []prudp.Peer, uint32, string) {
 	registry, peers, _ := sessionFixture(t)
 	s.sessions = registry
 	path := filepath.Join(t.TempDir(), "stats.json")
-	stats, err := openStats(path, func(pid uint32) bool { _, ok := s.accounts.LookupPID(pid); return ok })
+	stats, err := openStats(storage.File(path), func(pid uint32) bool { _, ok := s.accounts.LookupPID(pid); return ok })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +101,7 @@ func reportCall(t *testing.T, s *startup, p prudp.Peer, pid uint32, protocol byt
 }
 func reloadStats(t *testing.T, s *startup, path string) {
 	t.Helper()
-	stats, err := openStats(path, func(pid uint32) bool { _, ok := s.accounts.LookupPID(pid); return ok })
+	stats, err := openStats(storage.File(path), func(pid uint32) bool { _, ok := s.accounts.LookupPID(pid); return ok })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,14 +257,14 @@ func TestNewRoundAndRestartDoNotCollideWithOldGatheringIDs(t *testing.T) {
 func TestReportWriteFailureDoesNotAcknowledgeOrAward(t *testing.T) {
 	s, peers, rid, path := reportFixture(t)
 	args := summaryArgs(rid, reportRows())
-	s.stats.path = filepath.Join(filepath.Dir(path), "missing", "stats.json")
+	s.stats.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "stats.json"))
 	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 21, Method: 31, Args: args}); err == nil || len(s.stats.totals()) != 0 || s.sessions.reporting[identity(peers[0], 1000)] != nil {
 		t.Fatal("failed summary commit published state")
 	}
-	s.stats.path = path
+	s.stats.doc = storage.File(path)
 	reportCall(t, s, peers[0], 1000, 21, 31, args)
 	before, _ := os.ReadFile(path)
-	s.stats.path = filepath.Join(filepath.Dir(path), "missing", "stats.json")
+	s.stats.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "stats.json"))
 	if _, err := s.handle(peers[0], 1000, rmc.Request{Protocol: 101, Method: 4, Args: personalArgs(fullPersonal())}); err == nil || len(s.stats.totals()[1000].Counters) != 0 {
 		t.Fatal("failed personal commit published state")
 	}
@@ -270,7 +272,7 @@ func TestReportWriteFailureDoesNotAcknowledgeOrAward(t *testing.T) {
 	if !bytes.Equal(before, after) {
 		t.Fatal("failed write changed disk")
 	}
-	s.stats.path = path
+	s.stats.doc = storage.File(path)
 	reportCall(t, s, peers[0], 1000, 101, 4, personalArgs(fullPersonal()))
 }
 
@@ -357,13 +359,13 @@ func TestStatsStateRejectsCorruptDataAndPublicPermissions(t *testing.T) {
 		if err := os.WriteFile(path, bad, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := openStats(path, func(pid uint32) bool { _, ok := s.accounts.LookupPID(pid); return ok }); err == nil {
+		if _, err := openStats(storage.File(path), func(pid uint32) bool { _, ok := s.accounts.LookupPID(pid); return ok }); err == nil {
 			t.Fatal("corrupt state accepted")
 		}
 	}
 	os.WriteFile(path, good, 0600)
 	os.Chmod(path, 0644)
-	if _, err := openStats(path, func(uint32) bool { return true }); err == nil {
+	if _, err := openStats(storage.File(path), func(uint32) bool { return true }); err == nil {
 		t.Fatal("public stats state accepted")
 	}
 }
@@ -416,7 +418,7 @@ func TestLeaderboardsActualSocialFiltersRankAndSearch(t *testing.T) {
 	if len(menuRows(t, s, 1000, 1, "", 1)) != 1 || len(menuRows(t, s, 1000, 2, "", 15)) != 0 || len(menuRows(t, s, 1000, 3, "", 15)) != 0 {
 		t.Fatal("limits or social isolation")
 	}
-	friends, err := openFriends(filepath.Join(t.TempDir(), "friends.json"), s.accounts)
+	friends, err := openFriends(storage.File(filepath.Join(t.TempDir(), "friends.json")), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -475,7 +477,7 @@ func TestSearchWindowCentersTargetAndStableTies(t *testing.T) {
 		t.Fatal("top 15")
 	}
 	// Ensure the on-disk representation contains receipts, not separately mutable totals.
-	b, _ := os.ReadFile(s.stats.path)
+	b, _ := os.ReadFile(string(s.stats.doc.(storage.FilePath)))
 	var state statsDisk
 	if err := json.Unmarshal(b, &state); err != nil || len(state.Rounds) != 20 {
 		t.Fatal("missing persistent receipts", err)

@@ -15,6 +15,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // statRecord builds a reported record with eight floats and an empty second
@@ -73,7 +75,7 @@ func newStatsRig(t *testing.T, dir string) statsRig {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	names := map[uint32]string{1000: "Sneed", 1002: "Tris", 1003: "Third"}
 	g := newGames(log, func(pid uint32) string { return names[pid] })
-	s, err := openSocial(filepath.Join(dir, "friends.json"), g, func(name string) (uint32, bool) {
+	s, err := openSocial(storage.File(filepath.Join(dir, "friends.json")), g, func(name string) (uint32, bool) {
 		for pid, n := range names {
 			if n == name {
 				return pid, true
@@ -85,7 +87,7 @@ func newStatsRig(t *testing.T, dir string) statsRig {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "stats.json")
-	c, err := openCareers(path, g, s.friendsOf)
+	c, err := openCareers(storage.File(path), g, s.friendsOf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,14 +212,14 @@ func TestCareerStatsFromReports(t *testing.T) {
 	}
 
 	// Saved and reloaded.
-	reopened, err := openCareers(rig.path, rig.g, rig.s.friendsOf)
+	reopened, err := openCareers(storage.File(rig.path), rig.g, rig.s.friendsOf)
 	if err != nil || reopened.players[1002] != rig.c.players[1002] {
 		t.Fatalf("reopened %+v %v", reopened, err)
 	}
 	if err := os.WriteFile(rig.path, []byte(`{"x":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := openCareers(rig.path, rig.g, rig.s.friendsOf); err == nil {
+	if _, err := openCareers(storage.File(rig.path), rig.g, rig.s.friendsOf); err == nil {
 		t.Fatal("bad stats key accepted")
 	}
 }

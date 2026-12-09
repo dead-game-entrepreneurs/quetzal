@@ -34,7 +34,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if key == (kerberos.Key{}) {
 		return game.Definition{}, errors.New("Commandos principal key must not be zero")
 	}
-	store, err := title.Accounts(c.Accounts, c.StateDir, "commandos", accounts.NamePolicy{})
+	store, err := title.Accounts(c.Accounts, c.Tenant(), "commandos", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}

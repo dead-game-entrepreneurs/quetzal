@@ -11,6 +11,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func noticeArgs(text string) []byte {
@@ -64,7 +66,7 @@ func TestClanNoticePostPersistsAndMatchesNativeReply(t *testing.T) {
 	pid := players[0].PID
 	clanWantStatus(t, clanCall(t, s, pid, 3, clanCreateArgs("TAG", "Synthetic Clan")), 0)
 	// Existing version-1 files without notices must load without migration.
-	loaded, err := openClans(path, s.accounts)
+	loaded, err := openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +86,7 @@ func TestClanNoticePostPersistsAndMatchesNativeReply(t *testing.T) {
 	if err != nil || !bytes.Equal(clanCall(t, s, pid, 2, nil), want) {
 		t.Fatal("populated notice reply differs from native field codecs")
 	}
-	loaded, err = openClans(path, s.accounts)
+	loaded, err = openClans(storage.File(path), s.accounts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,11 +146,11 @@ func TestClanNoticeMalformedRequestAndFailedWriteLeaveBoardUnchanged(t *testing.
 		}
 	}
 	before, _ := os.ReadFile(path)
-	s.clans.path = filepath.Join(filepath.Dir(path), "missing", "clans.json")
+	s.clans.doc = storage.File(filepath.Join(filepath.Dir(path), "missing", "clans.json"))
 	if _, err := s.clans.handle(pid, rmc.Request{Protocol: 102, Method: 17, Args: args}); err == nil {
 		t.Fatal("acknowledged a failed notice commit")
 	}
-	s.clans.path = path
+	s.clans.doc = storage.File(path)
 	after, _ := os.ReadFile(path)
 	if !bytes.Equal(before, after) || len(readClanNotices(t, s, pid)) != 0 {
 		t.Fatal("failed notice write changed persisted or live board")

@@ -4,6 +4,7 @@ package tdu
 import (
 	"errors"
 	"fmt"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 	"net/netip"
 	"os"
@@ -19,8 +20,18 @@ type Config struct {
 	SessionPort, DensityPort, UserMapPort uint16
 	NetConfigPath, PrizePath              string
 	ActivityCatalogPath                   string
-	// Accounts is the shared account store; nil opens StateDir/accounts.json.
+	// Accounts is the shared account store; nil opens the title's own.
 	Accounts *accounts.Store
+	// Storage holds the title's documents and keys; nil keeps them in StateDir.
+	Storage storage.Tenant
+}
+
+// Tenant returns the title's storage: Storage, or the StateDir directory.
+func (c Config) Tenant() storage.Tenant {
+	if c.Storage != nil {
+		return c.Storage
+	}
+	return storage.Dir(c.StateDir)
 }
 
 func DefaultConfig() Config {
@@ -94,7 +105,7 @@ func (c Config) Validate() error {
 	if !c.PublicIP.Is4() || c.PublicIP.IsUnspecified() || c.PublicIP.IsMulticast() || c.PublicIP == netip.MustParseAddr("255.255.255.255") {
 		return errors.New("TDU public address must be a reachable IPv4 address")
 	}
-	if c.StateDir == "" {
+	if c.StateDir == "" && c.Storage == nil {
 		return errors.New("TDU state directory is required")
 	}
 	ports := map[uint16]string{}

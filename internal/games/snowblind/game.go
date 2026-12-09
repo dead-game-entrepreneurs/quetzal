@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"path/filepath"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
@@ -33,23 +32,24 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if key == (kerberos.Key{}) {
 		return game.Definition{}, errors.New("Snowblind principal key must not be zero")
 	}
-	store, err := title.Accounts(c.Accounts, c.StateDir, "snowblind", accounts.NamePolicy{})
+	st := c.Tenant()
+	store, err := title.Accounts(c.Accounts, st, "snowblind", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}
-	rankings, err := ranking.Open(filepath.Join(c.StateDir, "ranking.json"), rankingSpec)
+	rankings, err := ranking.Open(st.Doc("ranking"), rankingSpec)
 	if err != nil {
 		return game.Definition{}, err
 	}
-	clans, err := openClans(filepath.Join(c.StateDir, "clans.json"), store)
+	clans, err := openClans(st.Doc("clans"), store)
 	if err != nil {
 		return game.Definition{}, err
 	}
-	friends, err := openFriends(filepath.Join(c.StateDir, "friends.json"), store)
+	friends, err := openFriends(st.Doc("friends"), store)
 	if err != nil {
 		return game.Definition{}, err
 	}
-	stats, err := openStats(filepath.Join(c.StateDir, "stats.json"), func(pid uint32) bool { _, ok := store.LookupPID(pid); return ok })
+	stats, err := openStats(st.Doc("stats"), func(pid uint32) bool { _, ok := store.LookupPID(pid); return ok })
 	if err != nil {
 		return game.Definition{}, err
 	}

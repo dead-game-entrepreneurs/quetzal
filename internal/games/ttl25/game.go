@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
@@ -17,6 +16,7 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/title"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service/rendezvous"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
@@ -26,22 +26,23 @@ var Ports = []int{30120, 30121, 10100, 10105, 10110}
 // ChecksumSeed is the backend transport checksum seed.
 const ChecksumSeed = 0xff
 
-// A nil store opens stateDir/accounts.json.
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store, connectivity ...RelayConfig) (game.Definition, error) {
-	return DefinitionOn(log, publicIP, stateDir, key, shared, Ports, connectivity...)
+// st holds the title's documents; a nil shared store opens the title's own
+// accounts (standalone use and tests).
+func Definition(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key kerberos.Key, shared *accounts.Store, connectivity ...RelayConfig) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, st, key, shared, Ports, connectivity...)
 }
 
 // DefinitionOn is Definition on other ports, in Ports order (0 binds an
 // ephemeral port, as tests do).
-func DefinitionOn(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store, ports []int, connectivity ...RelayConfig) (game.Definition, error) {
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key kerberos.Key, shared *accounts.Store, ports []int, connectivity ...RelayConfig) (game.Definition, error) {
 	if len(ports) != len(Ports) {
 		return game.Definition{}, fmt.Errorf("25 to Life needs %d ports", len(Ports))
 	}
-	store, err := title.Accounts(shared, stateDir, "25tolife", accounts.NamePolicy{})
+	store, err := title.Accounts(shared, st, "25tolife", accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}
-	ranking, err := openRanking(filepath.Join(stateDir, "ranking.json"))
+	ranking, err := openRanking(st.Doc("ranking"))
 	if err != nil {
 		return game.Definition{}, err
 	}
@@ -66,7 +67,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, stateDir string, key ke
 			auxiliary = append(auxiliary, relay)
 		}
 	}
-	community, err := openCommunity(filepath.Join(stateDir, "community.json"), store, sessions)
+	community, err := openCommunity(st.Doc("community"), store, sessions)
 	if err != nil {
 		return game.Definition{}, err
 	}

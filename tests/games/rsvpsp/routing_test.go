@@ -6,6 +6,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/rsvpsp"
 	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // TestRouting pins which service answers each RMC protocol/method for an
@@ -15,7 +17,7 @@ func TestRouting(t *testing.T) {
 	dir := t.TempDir()
 	quazaltest.Accounts(t, dir, "alpha", "bravo")
 	transport := quazaltest.Transport{Seed: rsvpsp.ChecksumSeed, Payload: "plain"}
-	def, err := rsvpsp.DefinitionOn(logs.Logger(), quazaltest.Loopback, 0, 0, dir, quazaltest.Key(), nil)
+	def, err := rsvpsp.DefinitionOn(logs.Logger(), quazaltest.Loopback, 0, 0, storage.Dir(dir), quazaltest.Key(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

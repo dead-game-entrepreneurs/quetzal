@@ -23,6 +23,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // client speaks the retail byte shapes over real loopback UDP: checksum seed
@@ -275,7 +277,7 @@ func startWithLog(t *testing.T, log *slog.Logger) adapter {
 		t.Fatal(err)
 	}
 	state := t.TempDir()
-	def, err := DefinitionOn(log, netip.MustParseAddr("127.0.0.1"), authPort, securePort, state, key, nil)
+	def, err := DefinitionOn(log, netip.MustParseAddr("127.0.0.1"), authPort, securePort, storage.Dir(state), key, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,8 @@ import (
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/rmc"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 func testRoundArgs() []byte {
@@ -234,7 +236,7 @@ func TestEmptyPersonalReportAcknowledgedWithoutChangingStatistics(t *testing.T) 
 	}
 	wantBool(t, b, true)
 	empty := ddl.AppendU32(nil, 0)
-	before, err := os.ReadFile(c.path)
+	before, err := os.ReadFile(string(c.doc.(storage.FilePath)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,19 +245,19 @@ func TestEmptyPersonalReportAcknowledgedWithoutChangingStatistics(t *testing.T) 
 			t.Fatal("empty personal report has unexpected output fields")
 		}
 	}
-	after, err := os.ReadFile(c.path)
+	after, err := os.ReadFile(string(c.doc.(storage.FilePath)))
 	if err != nil || !bytes.Equal(before, after) || len(c.state.Stats) != 0 || len(c.state.Reports) != 0 {
 		t.Fatal("empty personal report created persistent statistics", err)
 	}
 	values := make([]float32, 87)
 	values[0], values[86] = 7, 3
 	communityCall(t, c, f.pb, f.b.PID, 9, append(ddl.AppendU32(nil, 87), floatBytes(values)...))
-	before, err = os.ReadFile(c.path)
+	before, err = os.ReadFile(string(c.doc.(storage.FilePath)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	communityCall(t, c, f.pb, f.b.PID, 9, empty)
-	after, err = os.ReadFile(c.path)
+	after, err = os.ReadFile(string(c.doc.(storage.FilePath)))
 	if err != nil || !bytes.Equal(before, after) || c.state.Stats[f.b.PID].Values[15] != 7 || c.state.Stats[f.b.PID].Values[101] != 3 || len(c.state.Reports) != 1 {
 		t.Fatal("empty report cleared stored values or replay receipts", err)
 	}

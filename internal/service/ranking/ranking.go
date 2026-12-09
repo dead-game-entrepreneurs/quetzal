@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"sync"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
@@ -18,7 +17,7 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 
-	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/jsonfile"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // Spec identifies title-owned bootstrap metadata. Empty column lists are
@@ -29,7 +28,7 @@ type Spec struct{ Description, Name string }
 // creating it when absent. This is metadata, not a playable game session.
 type Store struct {
 	mu     sync.Mutex
-	path   string
+	doc    storage.Doc
 	spec   Spec
 	record *ddl.AnyData
 }
@@ -39,17 +38,17 @@ type rankingDisk struct {
 	Record  ddl.AnyData `json:"record"`
 }
 
-func Open(path string, spec Spec) (*Store, error) {
+func Open(doc storage.Doc, spec Spec) (*Store, error) {
 	if spec.Description == "" || spec.Name == "" {
 		return nil, errors.New("ranking metadata is required")
 	}
-	s := &Store{path: path, spec: spec}
+	s := &Store{doc: doc, spec: spec}
 	var disk rankingDisk
-	found, err := jsonfile.Load(path, 4096, &disk)
+	found, err := storage.Load(doc, 4096, &disk)
 	switch {
-	case errors.Is(err, jsonfile.ErrUnsafe):
+	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid ranking state file")
-	case errors.Is(err, jsonfile.ErrTrailing):
+	case errors.Is(err, storage.ErrTrailing):
 		return nil, errors.New("invalid ranking state")
 	case err != nil:
 		return nil, err
@@ -142,7 +141,7 @@ func (s *Store) save(data ddl.AnyData) error {
 	if err != nil {
 		return err
 	}
-	return jsonfile.Replace(s.path, append(b, '\n'))
+	return s.doc.Replace(append(b, '\n'))
 }
 
 // Contains reports whether bootstrap registration has assigned this ID.
@@ -154,9 +153,9 @@ func (s *Store) Contains(id uint32) bool {
 
 // Remap re-keys a pre-global ranking file (src): the record's creator PID
 // (payload bytes 8..11) becomes the shared PID. A missing src writes nothing.
-func Remap(src, dst string, spec Spec, m accounts.Remap) error {
-	if _, err := os.Lstat(src); errors.Is(err, os.ErrNotExist) {
-		return nil
+func Remap(src, dst storage.Doc, spec Spec, m accounts.Remap) error {
+	if _, found, err := src.Read(4096); err != nil || !found {
+		return err
 	}
 	old, err := Open(src, spec)
 	if err != nil {
@@ -173,5 +172,5 @@ func Remap(src, dst string, spec Spec, m accounts.Remap) error {
 		}
 		binary.LittleEndian.PutUint32(record.Payload[8:], shared)
 	}
-	return (&Store{path: dst, spec: spec}).save(record)
+	return (&Store{doc: dst, spec: spec}).save(record)
 }

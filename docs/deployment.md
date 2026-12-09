@@ -7,44 +7,84 @@ mounted writable. Its owner must match `QUETZAL_UID` and `QUETZAL_GID`.
 
 ## State and upgrades
 
-Stop the service before backing up `data/state/`. Preserve every file together,
-including every tenant's keys. The shared `accounts.json` (every title's
-players) and 25 to Life's `principal.key`, ranking and community records live
-at the state root. Other titles keep their own `principal.key` and data under
-`tenants/<key>/`; TDU also has `p2p.key` and `title-data.json`. Never start
-two instances against one state directory. Exclusive locks on the state root
-and on each tenant directory enforce that.
+PostgreSQL holds all persistent state: the shared accounts (every title's
+players), each title's state documents (25 to Life's community and ranking,
+Snowblind's clans, friends, stats and ranking, Rainbow Six Vegas friends and
+stats, TDU title data) and each title's private keys (`principal`, TDU's
+`p2p`). Compose runs `postgres:18` beside Quetzal, listening only on
+`127.0.0.1:${QUETZAL_PG_PORT}` (default 55441; Tubisoft uses 55440 on the same
+host). Set `POSTGRES_PASSWORD` (the superuser, used only to bootstrap) and
+`QUETZAL_DB_PASSWORD` in `.env`. The first start creates the `quetzal` role
+and a `quetzal` database it owns (`deploy/postgres/`); Quetzal connects as
+that role through `QUETZAL_DATABASE_URL` with the password in `PGPASSWORD`,
+so its login has no authority outside its own database. The database
+counts as healthy only once that login works. If a first start was
+interrupted and the login fails, repair it without touching the volume:
+`docker compose exec postgres /docker-entrypoint-initdb.d/10-quetzal-role.sh`
+creates whatever is missing and resets the role's password from `.env`.
+Schema migrations apply on startup. Quetzal refuses to start without a database unless
+`QUETZAL_STORAGE=files` keeps state in `QUETZAL_STATE_DIR` (development only;
+it wins over a set `QUETZAL_DATABASE_URL`).
 
-### Upgrading to shared accounts
+Each title and the account store hold a PostgreSQL advisory lock while
+Quetzal runs, so a second instance against the same database refuses to
+start. Every write goes through the database session holding those locks. If
+that session ends (a database restart, say), Quetzal stops with
+`the session holding Quetzal's state locks was lost`, since another instance
+may own them now; start it again once the database is back. `data/` still holds optional packet captures and the pre-import state.
 
-The first start of a release with shared accounts merges every title's
-`tenants/<key>/accounts.json` into the root `accounts.json` and re-keys that
-title's saved data to the shared PIDs; see
-[accounts](services/accounts.md#merging-title-accounts). Before upgrading:
+Back up with `pg_dump`, as Tubisoft does (for example from a daily cron).
+Dumps hold password hashes, private profiles and every title's keys, so keep
+them private, inside `data/`:
+
+```sh
+umask 077
+mkdir -p data/backups
+docker compose exec -T postgres pg_dump -U quetzal -d quetzal --format=custom > data/backups/quetzal-$(date -u +%Y%m%dT%H%M%SZ).dump
+```
+
+Restore into a fresh database with `pg_restore` while Quetzal is stopped.
+
+### Moving an existing state directory into PostgreSQL
+
+The first PostgreSQL release starts from an empty database. Import the
+existing `data/state/` once, while the old release is stopped:
 
 1. Stop Quetzal and back up the whole `data/state/` directory.
-2. Start the new release and read the log: `tenant accounts merged into shared
-   store` per title, and `account merged under another title's password` for
-   each player who must now sign in with another title's password.
+2. Build the new image and start only the database:
+   `docker compose build quetzal && docker compose up -d postgres`.
+   (An older image has no `-import-state`.)
+3. Run the import: `docker compose run --rm quetzal -import-state`.
+   It merges any title's own `accounts.json` into the shared accounts first
+   (see [Merging title accounts](services/accounts.md#merging-title-accounts)),
+   then copies the accounts, every title's documents and keys into the
+   database in one transaction. It refuses a database that already holds
+   state, before the merge changes anything, and says how many accounts,
+   documents and keys it holds. The log line `state imported into
+   PostgreSQL` gives the counts. If the command was interrupted before that
+   line, compare the counts in the refusal with the state directory to see
+   whether the import committed.
    Each merged title's `tenants/<key>/account-merge.json` lists every moved
-   account (old and new name and PID, and `"other_password": true` where the
-   password changed) for telling players.
-3. If startup stops with `account merge`, read the error:
+   player; those marked `"other_password": true` must now sign in to that
+   title with the password they use in 25 to Life (or the earliest title
+   they played).
+   If it stops with `account merge`, read the error:
    - Before `tenants/<key>/pre-global-accounts/` exists (for example, the
      disk filled while copying it), nothing was changed: the originals are
-     still the live files. Fix the cause, such as freeing disk space, and
-     start again.
+     still the live files. Fix the cause, such as freeing disk space, and run
+     the import again.
    - Once it exists, the title's live files may already be partly re-keyed
      (Snowblind, for example, writes its ranking before its clans), and the
-     shared store may hold some of its accounts. Every retry reads only the
-     backup and reaches the same accounts and PIDs. Fix the reported data in
-     that backup copy, not in the live file, and start again.
+     shared accounts may hold some of its players. Every retry reads only
+     the backup and reaches the same accounts and PIDs. Fix the reported data
+     in that backup copy, not in the live file, and run the import again.
+4. Start Quetzal: `docker compose up -d`.
 
-The account file is written in format version 3. Older releases refuse it, so
-rolling back means restoring the stopped-state backup, not just the image.
-Keep `pre-global-accounts/` until the merged state is confirmed.
-Restoring an older binary against newer state formats has not been validated;
-keep a matching image and stopped-state backup for rollback.
+Principal keys move with the state, but issued tickets live only in the
+running process, so players sign in again after the restart, as after any
+restart. Keep `data/state/` as the rollback point: an older release
+reads only the state directory and does not see anything written to
+PostgreSQL after the import.
 
 Transient rooms are not persisted. Players must sign in again and create fresh
 rooms after a restart. The stock game can cache an expired room ID, so leave

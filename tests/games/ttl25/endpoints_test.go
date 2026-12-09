@@ -7,6 +7,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/ttl25"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
 // definition builds 25 to Life on ephemeral ports, without a deployment's
@@ -18,7 +20,7 @@ func definition(t *testing.T, logs *quazaltest.Logs, dir string) []netip.AddrPor
 	if logs != nil {
 		log = logs.Logger()
 	}
-	def, err := ttl25.DefinitionOn(log, quazaltest.Loopback, dir, quazaltest.Key(), nil, make([]int, len(ttl25.Ports)))
+	def, err := ttl25.DefinitionOn(log, quazaltest.Loopback, storage.Dir(dir), quazaltest.Key(), nil, make([]int, len(ttl25.Ports)))
 	if err != nil {
 		t.Fatal(err)
 	}

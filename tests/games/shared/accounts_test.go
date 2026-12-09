@@ -12,6 +12,7 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/wcc"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 	"github.com/dead-game-entrepreneurs/quetzal/tests/support/quazaltest"
 )
@@ -86,7 +87,7 @@ func TestPasswordChangeRetiresOtherTitlesRegistrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wcDef, err := wcc.DefinitionOn(quazaltest.Discard(), quazaltest.Loopback, 0, 0, filepath.Join(root, "tenants", "wcc"), quazaltest.Key(), store)
+	wcDef, err := wcc.DefinitionOn(quazaltest.Discard(), quazaltest.Loopback, 0, 0, storage.Dir(filepath.Join(root, "tenants", "wcc")), quazaltest.Key(), store)
 	if err != nil {
 		t.Fatal(err)
 	}
