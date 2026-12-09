@@ -82,7 +82,7 @@ func (db *DB) write(ctx context.Context, fn func(querier) error) error {
 	}
 	err := fn(db.lock)
 	if err != nil {
-		db.checkLocked(ctx)
+		db.checkLocked()
 		if db.lost != nil {
 			return db.lost
 		}
@@ -90,11 +90,15 @@ func (db *DB) write(ctx context.Context, fn func(querier) error) error {
 	return err
 }
 
-// checkLocked marks the locks lost if their session no longer answers.
-func (db *DB) checkLocked(ctx context.Context) {
+// checkLocked marks the locks lost if their session no longer answers. Its
+// own deadline starts here, after any wait for the lock mutex or a slow
+// write, so a busy database is not mistaken for a lost session.
+func (db *DB) checkLocked() {
 	if db.lock == nil || db.lost != nil {
 		return
 	}
+	ctx, cancel := op()
+	defer cancel()
 	if err := db.lock.Ping(ctx); err == nil {
 		return
 	}
@@ -115,12 +119,10 @@ func (db *DB) watch(stop chan struct{}) {
 		case <-stop:
 			return
 		case <-ticker.C:
-			ctx, cancel := op()
 			db.lockMu.Lock()
-			db.checkLocked(ctx)
+			db.checkLocked()
 			lost := db.lost != nil
 			db.lockMu.Unlock()
-			cancel()
 			if lost {
 				return
 			}

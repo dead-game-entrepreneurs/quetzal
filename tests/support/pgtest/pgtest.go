@@ -1,10 +1,16 @@
 // Package pgtest gives tests a clean PostgreSQL database. Tests that use it
 // skip unless QUETZAL_TEST_DATABASE_URL is set; scripts/test-postgres starts
 // a disposable server and runs packages one at a time (they share it).
+//
+// Each test gets a database it creates and drops itself, so a misdirected URL
+// never touches existing data: the URL's role only needs CREATEDB.
 package pgtest
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"net/url"
 	"os"
 	"testing"
 
@@ -13,23 +19,44 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/postgres"
 )
 
-// URL returns the test database URL after emptying the database.
+// URL returns the URL of a new, empty database dropped after the test.
 func URL(t testing.TB) string {
 	t.Helper()
-	url := os.Getenv("QUETZAL_TEST_DATABASE_URL")
-	if url == "" {
+	server := os.Getenv("QUETZAL_TEST_DATABASE_URL")
+	if server == "" {
 		t.Skip("QUETZAL_TEST_DATABASE_URL is not set (run scripts/test-postgres)")
 	}
+	target, err := url.Parse(server)
+	if err != nil || (target.Scheme != "postgres" && target.Scheme != "postgresql") {
+		t.Fatal("QUETZAL_TEST_DATABASE_URL must be a postgres:// URL")
+	}
+	suffix := make([]byte, 8)
+	if _, err := rand.Read(suffix); err != nil {
+		t.Fatal(err)
+	}
+	name := "quetzal_test_" + hex.EncodeToString(suffix)
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, url)
+	conn, err := pgx.Connect(ctx, server)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close(ctx)
-	if _, err := conn.Exec(ctx, `DROP SCHEMA public CASCADE; CREATE SCHEMA public`); err != nil {
+	if _, err := conn.Exec(ctx, "CREATE DATABASE "+name); err != nil {
 		t.Fatal(err)
 	}
-	return url
+	t.Cleanup(func() {
+		conn, err := pgx.Connect(ctx, server)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close(ctx)
+		if _, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+			t.Error(err)
+		}
+	})
+	target.Path = "/" + name
+	return target.String()
 }
 
 // Open returns a migrated, empty database closed at the end of the test.

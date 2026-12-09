@@ -371,7 +371,8 @@ func (s *Store) Create(name string, initial kerberos.Key) (Account, error) {
 }
 
 func (s *Store) UpdateContact(pid uint32, contact string) error {
-	if len(contact) > 255 || strings.IndexByte(contact, 0) >= 0 {
+	contact, ok := validContact(contact)
+	if !ok {
 		return errors.New("quazal: invalid contact")
 	}
 	s.mu.Lock()
@@ -409,8 +410,17 @@ func (s *Store) CreateWithData(title, name string, initial kerberos.Key, contact
 	return s.create(name, initial, contact, map[string]Records{title: {Public: public, Private: private}})
 }
 
+// validContact is the contact as stored: invalid UTF-8 becomes U+FFFD (the
+// JSON file and PostgreSQL both store text), checked against the 255-byte
+// limit the loaders enforce after that conversion. NUL is refused.
+func validContact(contact string) (string, bool) {
+	contact = strings.ToValidUTF8(contact, "\uFFFD")
+	return contact, len(contact) <= 255 && strings.IndexByte(contact, 0) < 0
+}
+
 func (s *Store) create(name string, initial kerberos.Key, contact string, data map[string]Records) (Account, error) {
-	if len(contact) > 255 || strings.IndexByte(contact, 0) >= 0 {
+	contact, ok := validContact(contact)
+	if !ok {
 		return Account{}, errors.New("quazal: invalid contact")
 	}
 	canonical, err := s.Canonical(name)

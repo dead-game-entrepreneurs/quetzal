@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
@@ -209,5 +210,33 @@ func TestPersistRefusesAnUnloadableFile(t *testing.T) {
 	}
 	if _, err := Open(path); err != nil {
 		t.Fatalf("file no longer loads: %v", err)
+	}
+}
+
+// Contacts are stored as text: invalid UTF-8 becomes U+FFFD before the
+// 255-byte limit is checked, so memory, the stored copy and the next load
+// agree, and a contact that grows past the limit is refused.
+func TestContactsAreCheckedAsStored(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "accounts.json")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ace, err := store.Create("Ace", kerberos.InitialKey([]byte("ace")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	grows := strings.Repeat("\xe9a", 100) // 200 bytes, 400 once converted
+	if err := store.UpdateContact(ace.PID, grows); err == nil {
+		t.Fatal("accepted a contact that is too long once stored")
+	}
+	if err := store.UpdateContact(ace.PID, "\xe9@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.LookupPID(ace.PID); got.Contact != "�@example.test" {
+		t.Fatalf("contact in memory %q", got.Contact)
+	}
+	if _, err := Open(path); err != nil {
+		t.Fatalf("store no longer loads: %v", err)
 	}
 }
