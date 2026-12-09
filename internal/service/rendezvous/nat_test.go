@@ -178,3 +178,40 @@ func TestGameServerCallsReachOnlyRegisteredNamedPeers(t *testing.T) {
 		t.Fatal("auth service sent title calls")
 	}
 }
+
+// A probe queued for a host before a password change revoked the host's
+// credentials (in this or another title) never reaches it with the
+// caller's StationURL; only the transport retirement goes out.
+func TestQueuedProbeSkipsAHostWhosePasswordChanged(t *testing.T) {
+	f := newFixture(t)
+	initial := map[string]kerberos.Key{}
+	for i, name := range []string{"Prober", "Hoster"} {
+		initial[name] = kerberos.InitialKey([]byte(name))
+		a, err := f.store.Create(name, initial[name])
+		if err != nil {
+			t.Fatal(err)
+		}
+		pid, ticket := startAuth(t, f, authPeer(uint64(i+1)), name, kerberos.ExtendInitial(initial[name], a.PID))
+		startSecure(t, f, securePeer(uint64(i+11)), pid, ticket, uint32(i+1))
+		registerPeer(t, f, securePeer(uint64(i+11)))
+	}
+	caller, host := securePeer(11), securePeer(12)
+	f.secure.options.GameProbe = func(prudp.Peer, uint32, []string) ([]prudp.Peer, error) { return []prudp.Peer{host}, nil }
+	if got := rpc(t, f.secure, caller, 3, 1, 40, arguments(func(w *ddl.Writer) { w.U32(1); w.String("published-host") })); !got.Success {
+		t.Fatal("probe initiation failed")
+	}
+	// Another title's password change: the book is revoked, and this
+	// service has not retired the host yet.
+	book := f.secure.options.Tickets
+	book.mu.Lock()
+	book.revokeLocked(1001)
+	book.mu.Unlock()
+	if got := f.secure.DrainOutbound(); len(got) != 0 {
+		t.Fatalf("revoked host was sent %+v", got)
+	}
+	// Once retired, only the transport retirement goes out.
+	f.secure.retire(1001)
+	if got := f.secure.DrainOutbound(); len(got) != 1 || !got[0].Retire || got[0].Peer != host {
+		t.Fatalf("outbound after retirement %+v", got)
+	}
+}
