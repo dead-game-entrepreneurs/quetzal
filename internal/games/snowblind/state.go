@@ -14,7 +14,8 @@ func saveState(doc storage.Doc, value any, limit int) error {
 	if err != nil {
 		return err
 	}
-	// The stored file includes the trailing newline the loader counts.
+	// New files stay within limit, newline included. Loaders allow one more
+	// byte: earlier releases checked the limit before adding the newline.
 	if len(b)+1 > limit {
 		return errors.New("Snowblind state capacity exceeded")
 	}

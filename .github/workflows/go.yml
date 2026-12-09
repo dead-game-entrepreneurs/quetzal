@@ -35,7 +35,7 @@ jobs:
         run: go test -count=1 -p 1 ./...
       - run: go vet ./...
       - run: go build ./cmd/quetzal
-      - run: POSTGRES_PASSWORD=ci-check docker compose --env-file .env.example config --quiet
+      - run: POSTGRES_PASSWORD=ci-check QUETZAL_DB_PASSWORD=ci-check docker compose --env-file .env.example config --quiet
       # The example leaves the password empty, so Compose must refuse it.
       - run: "! docker compose --env-file .env.example config --quiet"
       - name: Publication audit

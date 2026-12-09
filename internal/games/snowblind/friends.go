@@ -56,7 +56,7 @@ func openFriends(doc storage.Doc, accounts *accounts.Store) (*friendStore, error
 	}
 	s := &friendStore{doc: doc, accounts: accounts, state: friendDisk{Version: 1, Edges: []friendEdge{}, Blocks: []friendBlock{}}}
 	var disk friendDisk
-	found, err := storage.Load(doc, maxFriendStateBytes, &disk)
+	found, err := storage.Load(doc, maxFriendStateBytes+1, &disk)
 	switch {
 	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid Snowblind friend state file")

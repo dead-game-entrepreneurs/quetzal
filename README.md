@@ -270,8 +270,9 @@ chmod 700 data
 
 Edit `.env`: set `QUETZAL_PUBLIC_IP` to the address players reach this server on
 (your LAN address for a home test, public IPv4 for an Internet deployment), and
-set `POSTGRES_PASSWORD` to a strong random value (`openssl rand -hex 24`) before
-the first start, which creates the database with it.
+set `POSTGRES_PASSWORD` and `QUETZAL_DB_PASSWORD` to strong random values
+(`openssl rand -hex 24`) before the first start, which creates the database
+with them.
 Set `QUETZAL_UID` and `QUETZAL_GID` to the owner of `data/` if different from
 1000. Then:
 
@@ -357,7 +358,8 @@ Rainbow Six Vegas (PSP) requires:
 | UDP 30381 | Rainbow Six Vegas ticket-authenticated services |
 
 Compose uses host networking to preserve observed peer addresses and runs
-PostgreSQL beside Quetzal (set `POSTGRES_PASSWORD` in `.env`). One account
+PostgreSQL beside Quetzal (set `POSTGRES_PASSWORD` and `QUETZAL_DB_PASSWORD`
+in `.env`). One account
 works in every game; accounts, profiles, friends, clans, statistics and keys
 live in the database, while rooms are transient. An existing `data/state/`
 directory moves into the database once with `docker compose run --rm quetzal

@@ -256,20 +256,26 @@ func (b accountBackend) Commit(_ map[string]accounts.Account, a accounts.Account
 var ErrPIDTaken = errors.New("postgres: the PID already belongs to another account")
 
 // storedText is what a text column can hold of a client string: invalid
-// UTF-8 bytes and NUL become U+FFFD (accounts.StoredText), as the JSON
-// account file stored them.
+// UTF-8 bytes become U+FFFD (accounts.StoredText), as the JSON account file
+// stored them, and NUL, which only an old account file can carry, is
+// dropped, so the stored text never grows past what was validated.
 func storedText(s string) string {
-	return strings.ReplaceAll(accounts.StoredText(s), "\x00", "\uFFFD")
+	return strings.ReplaceAll(accounts.StoredText(s), "\x00", "")
 }
 
 func saveAccount(ctx context.Context, tx pgx.Tx, a accounts.Account) error {
+	contact := storedText(a.Contact)
+	if len(contact) > 255 {
+		// Refused before commit: the account loader would reject it.
+		return fmt.Errorf("postgres: account %d's contact is %d bytes once stored, over 255", a.PID, len(contact))
+	}
 	// An existing row is updated only if it is the same player (same name):
 	// a PID is never handed to someone else.
 	tag, err := tx.Exec(ctx, `INSERT INTO accounts (pid, name, name_key, initial_hash, contact) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (pid) DO UPDATE SET name = excluded.name, name_key = excluded.name_key,
 		initial_hash = excluded.initial_hash, contact = excluded.contact, updated_at = now()
 		WHERE accounts.name_key = excluded.name_key`,
-		int64(a.PID), a.Name, strings.ToLower(a.Name), a.InitialKey[:], storedText(a.Contact))
+		int64(a.PID), a.Name, strings.ToLower(a.Name), a.InitialKey[:], contact)
 	if err != nil {
 		return err
 	}

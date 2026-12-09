@@ -60,7 +60,7 @@ type careers struct {
 
 func openCareers(doc storage.Doc, g *games, friends func(uint32) []uint32) (*careers, error) {
 	c := &careers{doc: doc, games: g, friends: friends, players: map[uint32]career{}}
-	b, found, err := doc.Read(maxStatsBytes)
+	b, found, err := doc.Read(maxStatsBytes + 1)
 	if err != nil {
 		return nil, err
 	}

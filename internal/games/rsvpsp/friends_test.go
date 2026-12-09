@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
@@ -189,5 +190,26 @@ func TestFriendsCrossRequestsAndStoredState(t *testing.T) {
 	}
 	if _, err := openSocial(storage.File(path), g, lookup); err == nil {
 		t.Fatal("unordered friendship key accepted")
+	}
+}
+
+// Earlier releases checked the limit before appending the newline, so a
+// friends file can be one byte over it; it still loads. New writes stay
+// within the limit, newline included.
+func TestFriendsFileFromAnEarlierReleaseLoads(t *testing.T) {
+	g := newGames(slog.New(slog.NewTextHandler(io.Discard, nil)), func(uint32) string { return "" })
+	none := func(string) (uint32, bool) { return 0, false }
+	body := `{"friends":{},"requests":{}}`
+	body += strings.Repeat(" ", maxFriendsStorage-len(body))
+	path := filepath.Join(t.TempDir(), "friends.json")
+	if err := os.WriteFile(path, []byte(body+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := openSocial(storage.File(path), g, none); err != nil {
+		t.Fatalf("file at the old writer's limit: %v", err)
+	}
+	exact := strings.Repeat("a", maxFriendsStorage-2) // marshals to exactly the limit
+	if err := writeJSON(storage.File(path), exact, maxFriendsStorage); err == nil {
+		t.Fatal("wrote a file past the limit")
 	}
 }

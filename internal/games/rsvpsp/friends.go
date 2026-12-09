@@ -61,7 +61,7 @@ type social struct {
 func openSocial(doc storage.Doc, g *games, lookup func(string) (uint32, bool)) (*social, error) {
 	s := &social{doc: doc, games: g, lookup: lookup,
 		state: friendState{Friends: map[string]bool{}, Requests: map[string]bool{}}}
-	b, found, err := doc.Read(maxFriendsStorage)
+	b, found, err := doc.Read(maxFriendsStorage + 1)
 	if err != nil {
 		return nil, err
 	}
@@ -334,7 +334,8 @@ func writeJSON(doc storage.Doc, v any, limit int) error {
 	if err != nil {
 		return err
 	}
-	// The stored file includes the trailing newline the loader counts.
+	// New files stay within limit, newline included. Loaders allow one more
+	// byte: earlier releases checked the limit before adding the newline.
 	if len(b)+1 > limit {
 		return errors.New("rsvpsp: state capacity exceeded")
 	}

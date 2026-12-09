@@ -51,7 +51,7 @@ func openStats(doc storage.Doc, validPID func(uint32) bool) (*statsStore, error)
 	}
 	s := &statsStore{doc: doc, state: statsDisk{Version: 1, Rounds: map[string]statRound{}}}
 	disk := s.state // absent fields keep their defaults, as before
-	found, err := storage.Load(doc, maxStatsStateBytes, &disk)
+	found, err := storage.Load(doc, maxStatsStateBytes+1, &disk)
 	switch {
 	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid Snowblind stats file")

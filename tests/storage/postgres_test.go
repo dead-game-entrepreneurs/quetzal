@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -298,6 +299,25 @@ func TestContactsWithInvalidUTF8AreStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, _ := again.LookupPID(ace.PID); got.Contact != "\uFFFD\uFFFD@example.test" {
+		t.Fatalf("contact %q", got.Contact)
+	}
+}
+
+// An old account file can hold a contact with NUL, which text cannot store:
+// the import drops the NUL, so the imported database still loads.
+func TestImportedContactWithNULStillLoads(t *testing.T) {
+	db := pgtest.Open(t)
+	ctx := context.Background()
+	contact := strings.Repeat("a", 254) + "\x00"
+	ace := accounts.Account{Name: "Ace", PID: 1000, InitialKey: kerberos.InitialKey([]byte("ace")), Contact: contact}
+	if err := db.Import(ctx, []accounts.Account{ace}, 1001, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	store, err := accounts.OpenBackend(db.Accounts(), accounts.Global)
+	if err != nil {
+		t.Fatalf("imported database does not load: %v", err)
+	}
+	if got, _ := store.LookupPID(1000); got.Contact != strings.Repeat("a", 254) {
 		t.Fatalf("contact %q", got.Contact)
 	}
 }

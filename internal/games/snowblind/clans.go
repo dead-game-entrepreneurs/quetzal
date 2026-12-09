@@ -66,7 +66,7 @@ func openClans(doc storage.Doc, accounts *accounts.Store) (*clanStore, error) {
 	}
 	s := &clanStore{doc: doc, accounts: accounts, records: []clanRecord{}}
 	var disk clanDisk
-	found, err := storage.Load(doc, maxClanStateBytes, &disk)
+	found, err := storage.Load(doc, maxClanStateBytes+1, &disk)
 	switch {
 	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid Snowblind clan state file")

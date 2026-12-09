@@ -75,7 +75,7 @@ func initialCommunity() communityState {
 func openCommunity(doc storage.Doc, accounts *accounts.Store, sessions *sessionRegistry) (*community, error) {
 	c := &community{doc: doc, accounts: accounts, sessions: sessions, now: time.Now, state: initialCommunity(), online: make(map[sessionOwner]string)}
 	var loaded communityState
-	found, err := storage.Load(doc, 16<<20, &loaded)
+	found, err := storage.Load(doc, 16<<20+1, &loaded)
 	switch {
 	case errors.Is(err, storage.ErrUnsafe):
 		return nil, errors.New("invalid community state file")
@@ -140,7 +140,8 @@ func (c *community) persist(s communityState) error {
 	if err != nil {
 		return err
 	}
-	// The stored file includes the trailing newline the loader counts.
+	// New files stay within limit, newline included. Loaders allow one more
+	// byte: earlier releases checked the limit before adding the newline.
 	if len(b)+1 > 16<<20 {
 		return errors.New("community state capacity exceeded")
 	}

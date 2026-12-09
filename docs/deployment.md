@@ -13,8 +13,11 @@ Snowblind's clans, friends, stats and ranking, Rainbow Six Vegas friends and
 stats, TDU title data) and each title's private keys (`principal`, TDU's
 `p2p`). Compose runs `postgres:18` beside Quetzal, listening only on
 `127.0.0.1:${QUETZAL_PG_PORT}` (default 55441; Tubisoft uses 55440 on the same
-host). Set `POSTGRES_PASSWORD` in `.env`; Quetzal connects through
-`QUETZAL_DATABASE_URL` with the password in `PGPASSWORD`. Schema migrations
+host). Set `POSTGRES_PASSWORD` (the superuser, used only to bootstrap) and
+`QUETZAL_DB_PASSWORD` in `.env`. The first start creates the `quetzal` role
+and a `quetzal` database it owns (`deploy/postgres/`); Quetzal connects as
+that role through `QUETZAL_DATABASE_URL` with the password in `PGPASSWORD`,
+so its login has no authority outside its own database. Schema migrations
 apply on startup. Quetzal refuses to start without a database unless
 `QUETZAL_STORAGE=files` keeps state in `QUETZAL_STATE_DIR` (development only;
 it wins over a set `QUETZAL_DATABASE_URL`).
