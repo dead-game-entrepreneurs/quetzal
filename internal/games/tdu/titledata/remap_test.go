@@ -7,7 +7,7 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
-func TestRemapRekeysStatsAndChallengeOwners(t *testing.T) {
+func TestRemapRekeysStatsNamesAndChallengeOwners(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "title-data.json")
 	dst := filepath.Join(t.TempDir(), "title-data.json")
 	before := diskState{Version: diskVersion, NextFile: 2,
@@ -25,10 +25,10 @@ func TestRemapRekeysStatsAndChallengeOwners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := after.data.Games[1042]; !ok || len(after.data.Games) != 1 {
+	if g, ok := after.data.Games[1042]; !ok || g.Name != "Ace_tdu" || g.Counter != 3 || len(after.data.Games) != 1 {
 		t.Fatalf("games %v", after.data.Games)
 	}
-	if e, ok := after.data.Events[eventKey(1042, 7)]; !ok || e.Values != [4]uint32{1, 2, 3, 4} || len(after.data.Events) != 1 {
+	if e, ok := after.data.Events[eventKey(1042, 7)]; !ok || e.Name != "Ace_tdu" || e.Values != [4]uint32{1, 2, 3, 4} || len(after.data.Events) != 1 {
 		t.Fatalf("events %v", after.data.Events)
 	}
 	if f := after.data.Files[1]; f.Owner != 1042 || f.Stats.Creator != "Ace_tdu" || string(f.Data) != "\x01\x02" {

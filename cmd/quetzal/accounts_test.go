@@ -140,3 +140,41 @@ func TestMergeRefusesDataForUnknownPIDs(t *testing.T) {
 		t.Fatal("failed merge removed the title's account file", err)
 	}
 }
+
+// A player whose name 25 to Life already gives someone else, and who uses
+// the same second password in Commandos and Snowblind, gets one renamed
+// account, not one per title.
+func TestSecondPasswordSharedAcrossTitlesMergesOnce(t *testing.T) {
+	root := t.TempDir()
+	commandos := filepath.Join(root, "tenants", "commandos")
+	snowblind := filepath.Join(root, "tenants", "snowblind")
+	createAccounts(t, root, row{"Ace", "ace secret"})
+	createAccounts(t, commandos, row{"Ace", "second secret"})
+	createAccounts(t, snowblind, row{"Ace", "second secret"}, row{"Ace_csf", "squatter"})
+	shared, err := openAccounts(root, testLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]uint32{}
+	for _, a := range shared.Accounts() {
+		names[a.Name] = a.PID
+	}
+	// Snowblind's own Ace_csf was merged after Commandos created that name
+	// for its Ace, so it is the one renamed.
+	if len(names) != 3 || names["Ace"] != 1000 || names["Ace_csf"] != 1001 || names["Ace_csf_psb"] != 1002 {
+		t.Fatalf("accounts %v", names)
+	}
+	if a, _ := shared.Lookup("Ace_csf"); a.InitialKey != kerberos.InitialKey([]byte("second secret")) {
+		t.Fatal("Ace_csf is not the second-password account")
+	}
+	var report []mergedAccount
+	readJSON(t, filepath.Join(root, mergeReport), &report)
+	want := []mergedAccount{
+		{Title: "commandos", Name: "Ace", PID: 1000, NewName: "Ace_csf", NewPID: 1001},
+		{Title: "snowblind", Name: "Ace", PID: 1000, NewName: "Ace_csf", NewPID: 1001},
+		{Title: "snowblind", Name: "Ace_csf", PID: 1001, NewName: "Ace_csf_psb", NewPID: 1002},
+	}
+	if !reflect.DeepEqual(report, want) {
+		t.Fatalf("report %+v", report)
+	}
+}

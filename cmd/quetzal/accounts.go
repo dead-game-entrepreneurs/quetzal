@@ -41,10 +41,13 @@ func openAccounts(root string, log *slog.Logger) (*accounts.Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("shared accounts: %w", err)
 	}
+	var earlier []string
 	for _, t := range titles {
 		if t.key == accounts.LegacyTitle {
 			continue
 		}
+		suffixes := earlier
+		earlier = append(earlier, t.suffix)
 		dir := tenantStateDir(root, t.key)
 		live := filepath.Join(dir, "accounts.json")
 		if _, err := os.Lstat(live); errors.Is(err, os.ErrNotExist) {
@@ -56,7 +59,7 @@ func openAccounts(root string, log *slog.Logger) (*accounts.Store, error) {
 		if err != nil {
 			return nil, fmt.Errorf("tenant %s state: %w", t.key, err)
 		}
-		merged, err := mergeTitle(shared, t.key, t.suffix, dir, t.remap)
+		merged, err := mergeTitle(shared, t.key, t.suffix, suffixes, dir, t.remap)
 		_ = lock.Close()
 		if err != nil {
 			return nil, fmt.Errorf("tenant %s account merge (state left untouched in %s): %w", t.key, filepath.Join(dir, backupDir), err)
@@ -76,10 +79,11 @@ func openAccounts(root string, log *slog.Logger) (*accounts.Store, error) {
 	return shared, nil
 }
 
-// mergeTitle merges one title's accounts and re-keys its saved data. It
+// mergeTitle merges one title's accounts and re-keys its saved data
+// (earlier: the suffixes of the titles merged before it, in order). It
 // reads only the backup, writes the shared store and the title's live data
 // files, and removes the live accounts.json last, which marks it done.
-func mergeTitle(shared *accounts.Store, title, suffix, dir string, remap func(dir, backup string, old *accounts.Store, m accounts.Remap) error) ([]mergedAccount, error) {
+func mergeTitle(shared *accounts.Store, title, suffix string, earlier []string, dir string, remap func(dir, backup string, old *accounts.Store, m accounts.Remap) error) ([]mergedAccount, error) {
 	backup := filepath.Join(dir, backupDir)
 	if err := ensureBackup(dir, backup); err != nil {
 		return nil, err
@@ -91,7 +95,7 @@ func mergeTitle(shared *accounts.Store, title, suffix, dir string, remap func(di
 	m := accounts.Remap{PIDs: map[uint32]uint32{}, Names: map[string]string{}}
 	var merged []mergedAccount
 	for _, a := range old.Accounts() {
-		into, err := shared.Merge(title, suffix, a)
+		into, err := shared.Merge(title, suffix, a, earlier...)
 		if err != nil {
 			return nil, fmt.Errorf("account %q: %w", a.Name, err)
 		}

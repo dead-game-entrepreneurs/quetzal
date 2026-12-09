@@ -37,10 +37,16 @@ Six Vegas):
    - same name, different password: someone else owns the name (25 to Life
      first, then earlier titles). The account is renamed to fit
      `<name>_<suffix>` within 15 characters, with digits if needed, and gets a
-     new PID. Suffixes: `tdu`, `wcc`, `csf`, `psb`, `rsv`;
+     new PID. Suffixes: `tdu`, `wcc`, `csf`, `psb`, `rsv`. Names in the
+     store are case-insensitive, so `Besouro` with BESOURO's password is
+     BESOURO. Before renaming, the merge checks the names earlier titles
+     renamed to: a player who uses the same second password in Commandos and
+     Snowblind joins Commandos' `<name>_csf` instead of getting a second
+     account;
    - new name: a new account with a new PID.
 3. The title re-keys its saved data from the backup into its live files:
-   TDU title data (stats, event keys, challenge owners and creator names);
+   TDU title data (game and event stats with their player names, event keys,
+   challenge owners and creator names);
    Snowblind's ranking record, clans (founders, members, officers, unread
    notices, invitations, declines, notice authors), friends, blocks and stat
    receipts; Rainbow Six Vegas friendships, requests and career statistics.
