@@ -36,6 +36,37 @@ func TestReplaceFailureKeepsOldFile(t *testing.T) {
 	}
 }
 
+// A directory that cannot be synced refuses the write and puts the previous
+// file (or no file) back, so callers keep their old state in memory.
+func TestReplaceRestoresPreviousFileWhenDirectorySyncFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := Replace(path, []byte("old")); err != nil {
+		t.Fatal(err)
+	}
+	fresh := filepath.Join(filepath.Dir(path), "fresh.json")
+	saved := syncDir
+	t.Cleanup(func() { syncDir = saved })
+	failed := errors.New("synthetic sync failure")
+	syncDir = func(string) error { return failed }
+	if err := Replace(path, []byte("new")); !errors.Is(err, failed) {
+		t.Fatalf("error %v", err)
+	}
+	if err := Replace(fresh, []byte("new")); !errors.Is(err, failed) {
+		t.Fatalf("error %v", err)
+	}
+	syncDir = saved
+	if got, err := os.ReadFile(path); err != nil || string(got) != "old" {
+		t.Fatalf("contents %q %v", got, err)
+	}
+	if _, err := os.Lstat(fresh); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("refused first write left a file: %v", err)
+	}
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	if len(entries) != 1 {
+		t.Fatalf("files left behind: %v", entries)
+	}
+}
+
 func TestLoadIsStrict(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")

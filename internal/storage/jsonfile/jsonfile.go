@@ -6,18 +6,24 @@ package jsonfile
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 )
 
 // Replace writes data to a synced 0600 temporary file in path's directory,
-// renames it over path and then syncs the directory. A directory sync
-// failure is returned: the new file is in place but might not survive a
-// crash, so callers must not report the change as saved (a clan demotion
-// that rolls back on restart would hand an officer's rights back).
+// renames it over path and syncs the directory. It either installs the new
+// file or returns an error with the previous file back in place, so a store
+// that publishes its next state in memory only after Replace succeeds always
+// matches what it will load: a refused password change keeps the old
+// password and tickets, a refused clan demotion keeps the officer, both on
+// disk and in memory. A directory that cannot be synced counts as refused,
+// since the rename might not survive a crash. Only if restoring the previous
+// file also fails can disk and memory differ (the error says so).
 func Replace(path string, data []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
+	dir := filepath.Dir(path)
+	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
 	}
@@ -35,15 +41,44 @@ func Replace(path string, data []byte) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
+	// A hard link keeps the previous file for restoring.
+	previous := f.Name() + ".previous"
+	hadPrevious := true
+	if err := os.Link(path, previous); errors.Is(err, os.ErrNotExist) {
+		hadPrevious = false
+	} else if err != nil {
+		return err
+	} else {
+		defer os.Remove(previous)
+	}
 	if err := os.Rename(f.Name(), path); err != nil {
 		return err
 	}
-	dir, err := os.Open(filepath.Dir(path))
+	syncErr := syncDir(dir)
+	if syncErr == nil {
+		return nil
+	}
+	var restoreErr error
+	if hadPrevious {
+		restoreErr = os.Rename(previous, path)
+	} else {
+		restoreErr = os.Remove(path)
+	}
+	if restoreErr != nil {
+		return fmt.Errorf("sync %s: %w; restoring the previous file also failed, so it may not match memory: %v", dir, syncErr, restoreErr)
+	}
+	_ = syncDir(dir)
+	return fmt.Errorf("sync %s: %w (previous file restored)", dir, syncErr)
+}
+
+// syncDir makes a rename in dir durable. Tests replace it.
+var syncDir = func(dir string) error {
+	d, err := os.Open(dir)
 	if err != nil {
 		return err
 	}
-	err = dir.Sync()
-	if closeErr := dir.Close(); err == nil {
+	err = d.Sync()
+	if closeErr := d.Close(); err == nil {
 		err = closeErr
 	}
 	return err
