@@ -12,8 +12,10 @@ import (
 )
 
 // Replace writes data to a synced 0600 temporary file in path's directory,
-// renames it over path and then syncs the directory (best effort: the file
-// is already committed once the rename succeeds).
+// renames it over path and then syncs the directory. A directory sync
+// failure is returned: the new file is in place but might not survive a
+// crash, so callers must not report the change as saved (a clan demotion
+// that rolls back on restart would hand an officer's rights back).
 func Replace(path string, data []byte) error {
 	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
@@ -36,11 +38,15 @@ func Replace(path string, data []byte) error {
 	if err := os.Rename(f.Name(), path); err != nil {
 		return err
 	}
-	if dir, err := os.Open(filepath.Dir(path)); err == nil {
-		_ = dir.Sync()
-		_ = dir.Close()
+	dir, err := os.Open(filepath.Dir(path))
+	if err != nil {
+		return err
 	}
-	return nil
+	err = dir.Sync()
+	if closeErr := dir.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
 
 // ErrUnsafe rejects a state file that is not a private (0600-style) regular
