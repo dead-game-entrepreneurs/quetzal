@@ -105,6 +105,10 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--git", action="store_true")
     args = parser.parse_args()
+    if not args.root.is_dir():
+        # An empty scan of a missing tree must not pass as a clean audit.
+        print(f"Audit root {args.root} is not a directory.")
+        return 2
     paths = candidate_files(args.root, git=args.git)
     failures = 0
     for path in paths:
