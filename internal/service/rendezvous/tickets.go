@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 // Tickets is the Kerberos state one tenant's auth and secure roles share:
@@ -28,4 +29,15 @@ func (t *Tickets) revokeLocked(pid uint32) {
 			delete(t.issued, key)
 		}
 	}
+}
+
+var books sync.Map // *accounts.Store -> *Tickets
+
+// TicketsFor returns the ticket book shared by every title that uses store,
+// so a password change in one title revokes the account's tickets and proofs
+// in all of them. Each ticket is still sealed with its own title's principal
+// key, so no title accepts another's tickets.
+func TicketsFor(store *accounts.Store) *Tickets {
+	book, _ := books.LoadOrStore(store, NewTickets())
+	return book.(*Tickets)
 }

@@ -14,7 +14,7 @@ import (
 func TestAlternateAuthEndpointsShareTickets(t *testing.T) {
 	dir := t.TempDir()
 	quazaltest.Accounts(t, dir, "alpha")
-	def, err := ttl25.Definition(quazaltest.Discard(), quazaltest.Loopback, dir, quazaltest.Key())
+	def, err := ttl25.Definition(quazaltest.Discard(), quazaltest.Loopback, dir, quazaltest.Key(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -42,6 +42,12 @@ type Options struct {
 	ServerPID    uint32
 	PrincipalKey kerberos.Key
 	Store        *accounts.Store
+	// Title keys this title's profile records in the shared store; empty
+	// means accounts.LegacyTitle.
+	Title string
+	// Names is the title's account-name rule, checked at login and signup.
+	// The shared store accepts the union of every title's rule.
+	Names accounts.NamePolicy
 	// Tickets is shared by the tenant's auth and secure roles (NewTickets).
 	Tickets             *Tickets
 	Log                 *slog.Logger
@@ -181,6 +187,9 @@ func New(options Options) (*Service, error) {
 	}
 	if options.Tickets == nil {
 		return nil, errors.New("quazal: shared ticket book required")
+	}
+	if options.Title == "" {
+		options.Title = accounts.LegacyTitle
 	}
 	if err := options.Store.ReservePID(options.ServerPID); err != nil {
 		return nil, err
@@ -396,7 +405,7 @@ func (s *Service) login(state *peerState, args []byte) ([]byte, error) {
 		return nil, ddl.ErrMalformed
 	}
 	guest := strings.EqualFold(name, s.options.Signup.Name)
-	_, err := s.options.Store.Canonical(name)
+	_, err := s.options.Names.Canonical(name)
 	if !guest && err != nil {
 		return nil, accounts.ErrAccountName
 	}
@@ -588,6 +597,9 @@ func (s *Service) signupFields(r *ddl.Reader) (string, kerberos.Key, string, err
 	raw, err := hex.DecodeString(text)
 	if err != nil || len(raw) != 16 {
 		return "", initial, "", errors.New("invalid initial hash")
+	}
+	if _, err := s.options.Names.Canonical(name); err != nil {
+		return "", initial, "", accounts.ErrAccountName
 	}
 	copy(initial[:], raw)
 	return name, initial, contact, nil

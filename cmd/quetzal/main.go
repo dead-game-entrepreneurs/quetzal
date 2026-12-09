@@ -20,9 +20,12 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/rsvpsp"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/snowblind"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/games/tdu/titledata"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/ttl25"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/wcc"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/state"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 )
 
 func main() {
@@ -77,43 +80,53 @@ func runServer(ctx context.Context, cfg app.Config, log *slog.Logger) error {
 }
 
 // titles registers every adapter. Only enabled ones load their settings.
+// Each title also names the suffix its accounts take when another player
+// already owns the name in the shared store, and how its saved data is
+// re-keyed to shared PIDs (see openAccounts).
 var titles = []struct {
-	key   string
-	build func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error)
+	key    string
+	suffix string
+	remap  func(dir, backup string, old *accounts.Store, m accounts.Remap) error
+	build  func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error)
 }{
-	{"25tolife", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+	{"25tolife", "ttl", nil, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		relay, err := ttl25.LoadRelayConfig(cfg.Bind, cfg.PublicIP)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("relay: %w", err)
 		}
-		return ttl25.Definition(log, cfg.PublicIP, dir, key, relay)
+		return ttl25.Definition(log, cfg.PublicIP, dir, key, store, relay)
 	}},
-	{"tdu", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+	{"tdu", "tdu", func(dir, backup string, _ *accounts.Store, m accounts.Remap) error {
+		return titledata.Remap(filepath.Join(backup, "title-data.json"), filepath.Join(dir, "title-data.json"), m)
+	}, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := tdu.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
 		}
+		config.Accounts = store
 		return tdu.Definition(log, config, key)
 	}},
-	{"wcc", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
-		return wcc.Definition(log, cfg.PublicIP, dir, key)
+	{"wcc", "wcc", nil, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+		return wcc.Definition(log, cfg.PublicIP, dir, key, store)
 	}},
-	{"commandos", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+	{"commandos", "csf", nil, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := commandos.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
 		}
+		config.Accounts = store
 		return commandos.Definition(log, config, key)
 	}},
-	{"snowblind", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+	{"snowblind", "psb", snowblind.Remap, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := snowblind.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
 		}
+		config.Accounts = store
 		return snowblind.Definition(log, config, key)
 	}},
-	{"rsvpsp", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
-		return rsvpsp.Definition(log, cfg.PublicIP, dir, key)
+	{"rsvpsp", "rsv", rsvpsp.Remap, func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+		return rsvpsp.Definition(log, cfg.PublicIP, dir, key, store)
 	}},
 }
 
@@ -165,15 +178,35 @@ func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cle
 		}
 		seen[key] = true
 	}
+	// The state root holds the shared account store (and 25 to Life's own
+	// state); it is locked whether or not 25 to Life is enabled.
+	rootLock, err := state.Lock(cfg.StateDir)
+	if err != nil {
+		return defs, cleanup, fmt.Errorf("state root: %w", err)
+	}
+	locks = append(locks, rootLock)
+	store, err := openAccounts(cfg.StateDir, log)
+	if err != nil {
+		return defs, cleanup, err
+	}
 	for _, key := range keys {
 		dir := tenantStateDir(cfg.StateDir, key)
-		lock, principal, openErr := app.OpenState(dir)
+		var principal kerberos.Key
+		var openErr error
+		if dir == cfg.StateDir {
+			principal, openErr = state.PrincipalKey(dir)
+		} else {
+			var lock *os.File
+			lock, principal, openErr = app.OpenState(dir)
+			if openErr == nil {
+				locks = append(locks, lock)
+			}
+		}
 		if openErr != nil {
 			return defs, cleanup, fmt.Errorf("tenant %s state: %w", key, openErr)
 		}
-		locks = append(locks, lock)
 		tenantLog := log.With("tenant", key, "game", key)
-		def, err := titles[titleIndex(key)].build(cfg, dir, tenantLog, principal)
+		def, err := titles[titleIndex(key)].build(cfg, dir, tenantLog, principal, store)
 		if err != nil {
 			return defs, cleanup, fmt.Errorf("tenant %s: %w", key, err)
 		}

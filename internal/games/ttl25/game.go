@@ -26,8 +26,9 @@ var Ports = []int{30120, 30121, 10100, 10105, 10110}
 // ChecksumSeed is the backend transport checksum seed.
 const ChecksumSeed = 0xff
 
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, connectivity ...RelayConfig) (game.Definition, error) {
-	store, err := accounts.Open(filepath.Join(stateDir, "accounts.json"))
+// A nil store opens stateDir/accounts.json.
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store, connectivity ...RelayConfig) (game.Definition, error) {
+	store, err := title.Accounts(shared, stateDir, accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}

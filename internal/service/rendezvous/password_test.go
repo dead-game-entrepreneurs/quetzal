@@ -163,3 +163,53 @@ func TestFailedPasswordPersistencePreservesOldProof(t *testing.T) {
 		t.Fatal("failed write revoked proof")
 	}
 }
+
+// Titles sharing an account store share its ticket book: a password change
+// in one title revokes tickets another title issued, and no title accepts a
+// ticket sealed with another title's principal key.
+func TestPasswordChangeRevokesTicketsAcrossTitles(t *testing.T) {
+	a := newFixture(t)
+	a.secure.options.EnablePasswordChange = true
+	b := &fixture{store: a.store, now: a.now, path: a.path}
+	for i := range b.serverKey {
+		b.serverKey[i] = byte(i + 99)
+	}
+	opts := a.auth.options
+	opts.PrincipalKey = b.serverKey
+	var err error
+	if b.auth, err = New(opts); err != nil {
+		t.Fatal(err)
+	}
+	opts.Role, opts.SecurePort = Secure, 0
+	if b.secure, err = New(opts); err != nil {
+		t.Fatal(err)
+	}
+	initial := kerberos.InitialKey([]byte("synthetic password"))
+	account, err := a.store.Create("shared", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := kerberos.ExtendInitial(initial, account.PID)
+	connect := func(f *fixture, peer prudp.Peer, pid uint32, ticket kerberos.ServiceTicketEnvelope, nonce uint32) error {
+		payload, err := kerberos.BuildConnect(ticket.Ticket, ticket.SessionKey, kerberos.Challenge{PrincipalID: pid, Nonce: nonce})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = f.secure.Connect(context.Background(), peer, payload)
+		return err
+	}
+	pidB, ticketB := startAuth(t, b, authPeer(20), account.Name, key)
+	pidA, ticketA := startAuth(t, a, authPeer(21), account.Name, key)
+	if connect(b, securePeer(22), pidA, ticketA, 1) == nil {
+		t.Fatal("title B accepted title A's ticket")
+	}
+	startSecure(t, a, securePeer(23), pidA, ticketA, 2)
+	registerPeer(t, a, securePeer(23))
+	next := kerberos.InitialKey([]byte("another synthetic password"))
+	if !rpc(t, a.secure, securePeer(23), 25, 4, 30, arguments(func(w *ddl.Writer) { w.String(hex.EncodeToString(next[:])) })).Success {
+		t.Fatal("password change failed")
+	}
+	if connect(b, securePeer(24), pidB, ticketB, 3) == nil {
+		t.Fatal("title B accepted a ticket issued before the password change")
+	}
+}

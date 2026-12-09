@@ -38,12 +38,13 @@ const (
 )
 
 // Definition returns the retail-port tenant.
-func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key) (game.Definition, error) {
-	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key)
+// A nil store opens stateDir/accounts.json.
+func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key, shared)
 }
 
-func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key) (game.Definition, error) {
-	store, err := accounts.Open(filepath.Join(stateDir, "accounts.json"))
+func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+	store, err := title.Accounts(shared, stateDir, accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}

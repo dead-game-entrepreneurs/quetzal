@@ -1,9 +1,11 @@
 # Rendez-Vous core
 
 `internal/service/rendezvous` is the part of the Quazal SDK's server that
-every title shares. Each tenant runs it as two roles that share one account
-store and one ticket book (`Tickets`). `NewEndpoints` and `title.Endpoints`
-build them.
+every title shares. Each tenant runs it as two roles, built by
+`NewEndpoints` and `title.Endpoints`. All titles share one account store and
+its ticket book (`TicketsFor`), so a password change in any title revokes the
+account's tickets and proofs in every title. Each title seals tickets with its
+own principal key, so no title accepts another's.
 
 ## Authentication server (role `Auth`)
 

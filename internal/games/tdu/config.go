@@ -4,6 +4,7 @@ package tdu
 import (
 	"errors"
 	"fmt"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/accounts"
 	"net/netip"
 	"os"
 	"strconv"
@@ -18,6 +19,8 @@ type Config struct {
 	SessionPort, DensityPort, UserMapPort uint16
 	NetConfigPath, PrizePath              string
 	ActivityCatalogPath                   string
+	// Accounts is the shared account store; nil opens StateDir/accounts.json.
+	Accounts *accounts.Store
 }
 
 func DefaultConfig() Config {

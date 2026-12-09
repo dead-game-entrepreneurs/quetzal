@@ -35,22 +35,49 @@ var (
 	ErrAccountName   = errors.New("quazal: invalid or reserved account name")
 )
 
-// Account stores an initial signup hash, never the raw password.
+// Account stores an initial signup hash, never the raw password. One account
+// (name, PID, password) serves every title; each title keeps its own profile
+// records in Data, keyed by title key.
 type Account struct {
-	Name                    string
-	PID                     uint32
-	InitialKey              kerberos.Key
-	PublicData, PrivateData *ddl.AnyData
-	Contact                 string
+	Name       string
+	PID        uint32
+	InitialKey kerberos.Key
+	Contact    string
+	Data       map[string]Records
+}
+
+// Records is one title's public and private account data.
+type Records struct {
+	Public  ddl.AnyData `json:"public"`
+	Private ddl.AnyData `json:"private"`
+}
+
+// Records returns a title's profile records, if the account has them.
+func (a Account) Records(title string) (Records, bool) {
+	r, ok := a.Data[title]
+	return r, ok
+}
+
+func cloneRecords(data map[string]Records) map[string]Records {
+	if len(data) == 0 {
+		return nil
+	}
+	out := make(map[string]Records, len(data))
+	for title, r := range data {
+		out[title] = Records{Public: *cloneData(&r.Public), Private: *cloneData(&r.Private)}
+	}
+	return out
 }
 
 type diskAccount struct {
-	Name        string       `json:"name"`
-	PID         uint32       `json:"pid"`
-	InitialHash string       `json:"initial_hash"`
-	PublicData  *ddl.AnyData `json:"public_data,omitempty"`
-	PrivateData *ddl.AnyData `json:"private_data,omitempty"`
-	Contact     string       `json:"contact,omitempty"`
+	Name        string `json:"name"`
+	PID         uint32 `json:"pid"`
+	InitialHash string `json:"initial_hash"`
+	// Version 1 and 2 files kept one title's records here (see legacy).
+	PublicData  *ddl.AnyData       `json:"public_data,omitempty"`
+	PrivateData *ddl.AnyData       `json:"private_data,omitempty"`
+	Contact     string             `json:"contact,omitempty"`
+	Data        map[string]Records `json:"data,omitempty"`
 }
 type diskStore struct {
 	Version  int           `json:"version"`
@@ -67,7 +94,13 @@ type Store struct {
 	accounts map[string]Account
 	reserved map[uint32]bool
 	names    NamePolicy
+	// legacy is the title whose records version 1 and 2 files hold.
+	legacy string
 }
+
+// LegacyTitle is the title whose records the state root's version 1 and 2
+// account file holds: it was 25 to Life's before accounts became global.
+const LegacyTitle = "25tolife"
 
 // NamePolicy is a title's account-name rule. The zero value is the original
 // rule: 3-15 printable ASCII characters without spaces.
@@ -96,6 +129,9 @@ func (p NamePolicy) canonical(name string) (string, error) {
 	return strings.ToLower(name), nil
 }
 
+// Canonical applies the rule and returns the lookup key.
+func (p NamePolicy) Canonical(name string) (string, error) { return p.canonical(name) }
+
 // Canonical applies this store's title name policy and returns the lookup key.
 func (s *Store) Canonical(name string) (string, error) { return s.names.canonical(name) }
 
@@ -103,13 +139,27 @@ func (s *Store) Canonical(name string) (string, error) { return s.names.canonica
 // using the default account-name rule.
 func Open(path string) (*Store, error) { return OpenWithNames(path, NamePolicy{}) }
 
-// OpenWithNames is Open with a title-specific account-name rule.
-// The rule also validates names already stored in the file.
+// OpenWithNames is Open with an account-name rule, which also validates names
+// already stored in the file. Version 1 and 2 records belong to LegacyTitle.
 func OpenWithNames(path string, names NamePolicy) (*Store, error) {
+	return OpenTitleFile(path, names, LegacyTitle)
+}
+
+// OpenGlobal opens the one account store every title shares. Its name rule
+// is the union of the titles' rules (inner spaces allowed); each title checks
+// its own rule at login and signup.
+func OpenGlobal(path string) (*Store, error) { return OpenWithNames(path, Global) }
+
+// Global is the shared store's name rule.
+var Global = NamePolicy{InnerSpaces: true}
+
+// OpenTitleFile opens an account file whose version 1 and 2 records belong
+// to the given title (a title's pre-global accounts.json).
+func OpenTitleFile(path string, names NamePolicy, legacy string) (*Store, error) {
 	if path == "" {
 		return nil, errors.New("quazal: account store path is required")
 	}
-	s := &Store{path: path, nextPID: 1000, accounts: make(map[string]Account), reserved: map[uint32]bool{0: true, GuestPID: true}, names: names}
+	s := &Store{path: path, nextPID: 1000, accounts: make(map[string]Account), reserved: map[uint32]bool{0: true, GuestPID: true}, names: names, legacy: legacy}
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -144,7 +194,7 @@ func OpenWithNames(path string, names NamePolicy) (*Store, error) {
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return nil, errors.New("quazal: trailing account store data")
 	}
-	if (disk.Version != 1 && disk.Version != 2) || disk.NextPID < 1000 {
+	if disk.Version < 1 || disk.Version > 3 || disk.NextPID < 1000 {
 		return nil, errors.New("quazal: invalid account store version or PID counter")
 	}
 	used := map[uint32]bool{0: true, GuestPID: true}
@@ -162,15 +212,22 @@ func OpenWithNames(path string, names NamePolicy) (*Store, error) {
 		}
 		var initial kerberos.Key
 		copy(initial[:], key)
+		data := row.Data
 		if row.PublicData != nil || row.PrivateData != nil {
-			if !ValidData(row.PublicData) || !ValidData(row.PrivateData) {
+			if !ValidData(row.PublicData) || !ValidData(row.PrivateData) || disk.Version > 2 {
+				return nil, errors.New("quazal: invalid stored account data")
+			}
+			data = map[string]Records{s.legacy: {Public: *row.PublicData, Private: *row.PrivateData}}
+		}
+		for title, r := range data {
+			if title == "" || len(title) > 64 || !ValidData(&r.Public) || !ValidData(&r.Private) {
 				return nil, errors.New("quazal: invalid stored account data")
 			}
 		}
 		if len(row.Contact) > 255 {
 			return nil, errors.New("quazal: invalid stored contact")
 		}
-		s.accounts[name] = Account{Name: row.Name, PID: row.PID, InitialKey: initial, PublicData: cloneData(row.PublicData), PrivateData: cloneData(row.PrivateData), Contact: row.Contact}
+		s.accounts[name] = Account{Name: row.Name, PID: row.PID, InitialKey: initial, Contact: row.Contact, Data: cloneRecords(data)}
 		used[row.PID] = true
 	}
 	s.nextPID = disk.NextPID
@@ -178,9 +235,9 @@ func OpenWithNames(path string, names NamePolicy) (*Store, error) {
 }
 
 func (s *Store) persist(accounts map[string]Account, next uint32) error {
-	disk := diskStore{Version: 2, NextPID: next, Accounts: make([]diskAccount, 0, len(accounts))}
+	disk := diskStore{Version: 3, NextPID: next, Accounts: make([]diskAccount, 0, len(accounts))}
 	for _, a := range accounts {
-		disk.Accounts = append(disk.Accounts, diskAccount{Name: a.Name, PID: a.PID, InitialHash: hex.EncodeToString(a.InitialKey[:]), PublicData: a.PublicData, PrivateData: a.PrivateData, Contact: a.Contact})
+		disk.Accounts = append(disk.Accounts, diskAccount{Name: a.Name, PID: a.PID, InitialHash: hex.EncodeToString(a.InitialKey[:]), Contact: a.Contact, Data: a.Data})
 	}
 	sort.Slice(disk.Accounts, func(i, j int) bool { return disk.Accounts[i].PID < disk.Accounts[j].PID })
 	data, err := json.MarshalIndent(disk, "", "  ")
@@ -215,8 +272,7 @@ func (s *Store) Lookup(name string) (Account, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a, ok := s.accounts[canonical]
-	a.PublicData = cloneData(a.PublicData)
-	a.PrivateData = cloneData(a.PrivateData)
+	a.Data = cloneRecords(a.Data)
 	return a, ok
 }
 
@@ -226,15 +282,15 @@ func (s *Store) LookupPID(pid uint32) (Account, bool) {
 	defer s.mu.Unlock()
 	for _, account := range s.accounts {
 		if account.PID == pid {
-			account.PublicData = cloneData(account.PublicData)
-			account.PrivateData = cloneData(account.PrivateData)
+			account.Data = cloneRecords(account.Data)
 			return account, true
 		}
 	}
 	return Account{}, false
 }
 
-func (s *Store) UpdateData(pid uint32, public, private ddl.AnyData) error {
+// UpdateData replaces one title's profile records.
+func (s *Store) UpdateData(title string, pid uint32, public, private ddl.AnyData) error {
 	if !ValidData(&public) || !ValidData(&private) {
 		return errors.New("quazal: invalid account data")
 	}
@@ -244,8 +300,11 @@ func (s *Store) UpdateData(pid uint32, public, private ddl.AnyData) error {
 	found := false
 	for name, account := range s.accounts {
 		if account.PID == pid {
-			account.PublicData = cloneData(&public)
-			account.PrivateData = cloneData(&private)
+			account.Data = cloneRecords(account.Data)
+			if account.Data == nil {
+				account.Data = map[string]Records{}
+			}
+			account.Data[title] = Records{Public: *cloneData(&public), Private: *cloneData(&private)}
 			found = true
 		}
 		updated[name] = account
@@ -289,19 +348,19 @@ func (s *Store) UpdateContact(pid uint32, contact string) error {
 	return nil
 }
 func (s *Store) CreateWithContact(name string, initial kerberos.Key, contact string) (Account, error) {
-	return s.create(name, initial, contact, nil, nil)
+	return s.create(name, initial, contact, nil)
 }
 
 // CreateWithData creates an account and its public/private records in one
 // write, for titles whose signup carries the profile (AccountManagement 25/21).
-func (s *Store) CreateWithData(name string, initial kerberos.Key, contact string, public, private ddl.AnyData) (Account, error) {
+func (s *Store) CreateWithData(title, name string, initial kerberos.Key, contact string, public, private ddl.AnyData) (Account, error) {
 	if !ValidData(&public) || !ValidData(&private) {
 		return Account{}, errors.New("quazal: invalid account data")
 	}
-	return s.create(name, initial, contact, &public, &private)
+	return s.create(name, initial, contact, map[string]Records{title: {Public: public, Private: private}})
 }
 
-func (s *Store) create(name string, initial kerberos.Key, contact string, public, private *ddl.AnyData) (Account, error) {
+func (s *Store) create(name string, initial kerberos.Key, contact string, data map[string]Records) (Account, error) {
 	if len(contact) > 255 || strings.IndexByte(contact, 0) >= 0 {
 		return Account{}, errors.New("quazal: invalid contact")
 	}
@@ -327,7 +386,7 @@ func (s *Store) create(name string, initial kerberos.Key, contact string, public
 	if pid == ^uint32(0) {
 		return Account{}, errors.New("quazal: PID space exhausted")
 	}
-	a := Account{Name: name, PID: pid, InitialKey: initial, Contact: contact, PublicData: cloneData(public), PrivateData: cloneData(private)}
+	a := Account{Name: name, PID: pid, InitialKey: initial, Contact: contact, Data: cloneRecords(data)}
 	updated := make(map[string]Account, len(s.accounts)+1)
 	for k, v := range s.accounts {
 		updated[k] = v

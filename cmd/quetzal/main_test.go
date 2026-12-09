@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"log/slog"
 	"net/netip"
@@ -37,7 +38,7 @@ func testTenantsConfig(t *testing.T) app.Config {
 	return app.Config{Bind: "127.0.0.1", PublicIP: netip.MustParseAddr("192.0.2.10"), StateDir: t.TempDir(), Games: []string{"25tolife", "tdu"}}
 }
 func testLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
-func TestBothAdaptersKeepLegacyAccountsAndIsolateTenantKeys(t *testing.T) {
+func TestBothAdaptersShareLegacyAccountsAndIsolateTenantKeys(t *testing.T) {
 	cfg := testTenantsConfig(t)
 	legacyKey := bytes.Repeat([]byte{0x42}, 16)
 	if err := os.WriteFile(filepath.Join(cfg.StateDir, "principal.key"), legacyKey, 0600); err != nil {
@@ -73,26 +74,17 @@ func TestBothAdaptersKeepLegacyAccountsAndIsolateTenantKeys(t *testing.T) {
 	if err != nil || bytes.Equal(peerKey, tduKey) {
 		t.Fatal("public peer key reused private key", err)
 	}
-	tduStore, err := accounts.Open(filepath.Join(tduDir, "accounts.json"))
-	if err != nil {
-		t.Fatal(err)
+	// Accounts are shared: TDU has no account file of its own, and the
+	// state root's accounts (25 to Life's before) keep their PIDs.
+	if _, err := os.Lstat(filepath.Join(tduDir, "accounts.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("TDU created its own account file", err)
 	}
-	if _, ok := tduStore.Lookup("same_name"); ok {
-		t.Fatal("legacy account leaked into TDU")
-	}
-	created, err := tduStore.Create("same_name", kerberos.InitialKey([]byte("different password")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if created.PID != old.PID || created.InitialKey == old.InitialKey {
-		t.Fatal("tenant account namespaces are not independent")
-	}
-	again, err := accounts.Open(filepath.Join(cfg.StateDir, "accounts.json"))
+	again, err := accounts.OpenGlobal(filepath.Join(cfg.StateDir, "accounts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	kept, ok := again.Lookup("same_name")
-	if !ok || kept != old {
+	if !ok || kept.PID != old.PID || kept.InitialKey != old.InitialKey || kept.Name != old.Name {
 		t.Fatal("legacy account was changed")
 	}
 	for _, dir := range []string{cfg.StateDir, tduDir} {

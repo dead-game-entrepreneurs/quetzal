@@ -55,9 +55,9 @@ gameplay protocols interchangeable.
 `QUETZAL_GAMES` selects any combination of `25tolife`, `tdu`, `wcc`, `commandos`,
 `snowblind` and `rsvpsp`;
 the default stays `25tolife`.
-Unknown and duplicate keys fail before tenant state is created. Only enabled
-adapters load their settings, stores and keys. Each tenant owns a separate state
-lock and principal key.
+Unknown and duplicate keys fail before tenant state is created. The shared
+account store always loads; only enabled adapters load their settings, other
+stores and keys. Each tenant owns a separate state lock and principal key.
 
 `app.RunTenants` validates every static UDP listener and lazy `ReservedUDP` range
 before binding. It binds all tenant sockets and shared HTTP before invoking
@@ -95,19 +95,30 @@ executed against a database. Unknown methods fail explicitly.
 
 ## Persistence
 
-25 to Life keeps its existing versioned JSON files directly under
-`QUETZAL_STATE_DIR` (`data/state/` by default). TDU uses
-`QUETZAL_STATE_DIR/tenants/tdu/`, and Commandos uses `tenants/commandos/`, even
-when either is the only enabled game. Each
-location has its own `principal.key`, accounts and lock; TDU additionally persists
-`p2p.key` for its peer-wrapper resource and atomic `title-data.json` for reported
-statistics and challenge files. Enabling TDU does not move or merge
-25 to Life's working state.
-WCC likewise uses `QUETZAL_STATE_DIR/tenants/wcc/` for its own key and
-accounts; its gatherings are in memory only. Its store accepts spaces inside
-account names (`accounts.NamePolicy`), which the other titles reject.
-Rainbow Six Vegas (PSP) uses `QUETZAL_STATE_DIR/tenants/rsvpsp/`; its accounts
-keep the Spark profile records sent at signup.
+**Accounts are shared.** One account store, `QUETZAL_STATE_DIR/accounts.json`
+(`data/state/` by default), serves every title: a player has one name, one
+password and one PID in all of them. It is the file 25 to Life used before
+accounts became global, so 25 to Life's PIDs did not change. Each title keeps
+its own profile records inside the account (`data.<title>`: the Eidos records
+for 25 to Life and Snowblind, the Spark records for Rainbow Six Vegas) and
+applies its own name rule at login and signup. The store itself accepts the
+union of the rules, so WCC names with inner spaces exist but other titles
+refuse them. See [accounts](services/accounts.md).
+
+Everything else stays per title. 25 to Life keeps its other files directly
+under the state root; every other title uses `QUETZAL_STATE_DIR/tenants/<key>/`,
+even when it is the only enabled game. Each location has its own
+`principal.key` and lock; the state root's lock also guards the shared
+account store whether or not 25 to Life is enabled. TDU additionally persists
+`p2p.key` for its peer-wrapper resource and `title-data.json` for reported
+statistics and challenge files. WCC's gatherings are in memory only. Rainbow
+Six Vegas keeps friendships and career statistics in `friends.json` and
+`stats.json`; Snowblind keeps clans, friends, BO3Stats metadata and stat
+receipts.
+
+Titles that had their own `accounts.json` before accounts became global merge
+into the shared store once at startup (see
+[accounts](services/accounts.md#merging-title-accounts)).
 
 25 to Life account names, password-derived initial hashes, profiles and contact
 fields are private.

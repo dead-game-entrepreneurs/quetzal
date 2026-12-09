@@ -72,7 +72,8 @@ func TestStoreRejectsCorruptionAndLinks(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "accounts.json")
 	for _, data := range []string{
-		`{"version":3,"next_pid":1000,"accounts":[]}`,
+		`{"version":4,"next_pid":1000,"accounts":[]}`,
+		`{"version":3,"next_pid":1001,"accounts":[{"name":"Player","pid":1000,"initial_hash":"00000000000000000000000000000000","public_data":{"type":"P","payload":"AQ=="},"private_data":{"type":"Q","payload":"AQ=="}}]}`,
 		`{"version":1,"next_pid":1000,"accounts":[],"unknown":true}`,
 		`{"version":1,"next_pid":1000,"accounts":[]} {}`,
 		`{"version":1,"next_pid":1001,"accounts":[{"name":"Player","pid":1000,"initial_hash":"bad"}]}`,
@@ -161,7 +162,7 @@ func TestLegacyAccountMigrationPreservesCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = store.UpdateData(1000, ddl.AnyData{Type: "Public", Payload: []byte{1}}, ddl.AnyData{Type: "Private", Payload: []byte{2}})
+	err = store.UpdateData(LegacyTitle, 1000, ddl.AnyData{Type: "Public", Payload: []byte{1}}, ddl.AnyData{Type: "Private", Payload: []byte{2}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +178,7 @@ func TestLegacyAccountMigrationPreservesCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(b, &disk); err != nil || disk.Version != 2 {
-		t.Fatal("migration did not write version 2")
+	if err := json.Unmarshal(b, &disk); err != nil || disk.Version != 3 || len(disk.Accounts) != 1 || disk.Accounts[0].Data[LegacyTitle].Public.Type != "Public" || disk.Accounts[0].PublicData != nil {
+		t.Fatal("migration did not write version 3 with the legacy records under LegacyTitle")
 	}
 }

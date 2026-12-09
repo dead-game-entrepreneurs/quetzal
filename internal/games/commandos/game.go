@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"path/filepath"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
@@ -35,7 +34,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	if key == (kerberos.Key{}) {
 		return game.Definition{}, errors.New("Commandos principal key must not be zero")
 	}
-	store, err := accounts.Open(filepath.Join(c.StateDir, "accounts.json"))
+	store, err := title.Accounts(c.Accounts, c.StateDir, accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
 	}
