@@ -41,7 +41,7 @@ func startAdapter(t *testing.T, c Config) Addresses {
 		lock.Close()
 		t.Fatal(err)
 	}
-	if def.Key != "tdu" || def.Game != "tdu" || len(def.UDPPorts) != 4 || def.NewServices == nil || def.NewUDP != nil || len(def.ReservedUDP) != 0 {
+	if def.Key != "tdu" || def.Game != "tdu" || len(def.UDPPorts) != 4 || def.NewServices == nil || len(def.ReservedUDP) != 0 {
 		lock.Close()
 		t.Fatal("invalid adapter composition")
 	}

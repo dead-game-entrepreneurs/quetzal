@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/games/tdu"
 	"github.com/princebyyourlogic/quetzal/internal/games/ttl25"
 	"github.com/princebyyourlogic/quetzal/internal/games/wcc"
+	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
 )
 
 func main() {
@@ -74,6 +76,56 @@ func runServer(ctx context.Context, cfg app.Config, log *slog.Logger) error {
 	return app.RunTenants(ctx, cfg, defs, log)
 }
 
+// titles registers every adapter. Only enabled ones load their settings.
+var titles = []struct {
+	key   string
+	build func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error)
+}{
+	{"25tolife", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+		relay, err := ttl25.LoadRelayConfig(cfg.Bind, cfg.PublicIP)
+		if err != nil {
+			return game.Definition{}, fmt.Errorf("relay: %w", err)
+		}
+		return ttl25.Definition(log, cfg.PublicIP, dir, key, relay)
+	}},
+	{"tdu", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+		config, err := tdu.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
+		if err != nil {
+			return game.Definition{}, fmt.Errorf("config: %w", err)
+		}
+		return tdu.Definition(log, config, key)
+	}},
+	{"wcc", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+		return wcc.Definition(log, cfg.PublicIP, dir, key)
+	}},
+	{"commandos", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+		config, err := commandos.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
+		if err != nil {
+			return game.Definition{}, fmt.Errorf("config: %w", err)
+		}
+		return commandos.Definition(log, config, key)
+	}},
+	{"snowblind", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+		config, err := snowblind.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
+		if err != nil {
+			return game.Definition{}, fmt.Errorf("config: %w", err)
+		}
+		return snowblind.Definition(log, config, key)
+	}},
+	{"rsvpsp", func(cfg app.Config, dir string, log *slog.Logger, key kerberos.Key) (game.Definition, error) {
+		return rsvpsp.Definition(log, cfg.PublicIP, dir, key)
+	}},
+}
+
+func titleIndex(key string) int {
+	for i, t := range titles {
+		if t.key == key {
+			return i
+		}
+	}
+	return -1
+}
+
 func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cleanup func(), err error) {
 	var locks []*os.File
 	cleanup = func() {
@@ -101,8 +153,12 @@ func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cle
 	// Reject unknown adapters before creating any state.
 	seen := map[string]bool{}
 	for _, key := range keys {
-		if key != "25tolife" && key != "tdu" && key != "wcc" && key != "commandos" && key != "snowblind" && key != "rsvpsp" {
-			return nil, cleanup, fmt.Errorf("unknown game %q; available: 25tolife,tdu,wcc,commandos,snowblind,rsvpsp", key)
+		if titleIndex(key) < 0 {
+			names := make([]string, len(titles))
+			for i, t := range titles {
+				names[i] = t.key
+			}
+			return nil, cleanup, fmt.Errorf("unknown game %q; available: %s", key, strings.Join(names, ","))
 		}
 		if seen[key] {
 			return nil, cleanup, fmt.Errorf("duplicate game %q", key)
@@ -117,37 +173,7 @@ func buildTenants(cfg app.Config, log *slog.Logger) (defs []game.Definition, cle
 		}
 		locks = append(locks, lock)
 		tenantLog := log.With("tenant", key, "game", key)
-		var def game.Definition
-		switch key {
-		case "snowblind":
-			config, loadErr := snowblind.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
-			if loadErr != nil {
-				return defs, cleanup, fmt.Errorf("tenant %s config: %w", key, loadErr)
-			}
-			def, err = snowblind.Definition(tenantLog, config, principal)
-		case "commandos":
-			config, loadErr := commandos.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
-			if loadErr != nil {
-				return defs, cleanup, fmt.Errorf("tenant %s config: %w", key, loadErr)
-			}
-			def, err = commandos.Definition(tenantLog, config, principal)
-		case "25tolife":
-			relay, loadErr := ttl25.LoadRelayConfig(cfg.Bind, cfg.PublicIP)
-			if loadErr != nil {
-				return defs, cleanup, fmt.Errorf("tenant %s relay: %w", key, loadErr)
-			}
-			def, err = ttl25.Definition(tenantLog, cfg.PublicIP, dir, principal, relay)
-		case "tdu":
-			config, loadErr := tdu.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
-			if loadErr != nil {
-				return defs, cleanup, fmt.Errorf("tenant %s config: %w", key, loadErr)
-			}
-			def, err = tdu.Definition(tenantLog, config, principal)
-		case "wcc":
-			def, err = wcc.Definition(tenantLog, cfg.PublicIP, dir, principal)
-		case "rsvpsp":
-			def, err = rsvpsp.Definition(tenantLog, cfg.PublicIP, dir, principal)
-		}
+		def, err := titles[titleIndex(key)].build(cfg, dir, tenantLog, principal)
 		if err != nil {
 			return defs, cleanup, fmt.Errorf("tenant %s: %w", key, err)
 		}

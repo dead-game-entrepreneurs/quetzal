@@ -11,9 +11,9 @@ import (
 // Competition 26/2 registers a round with its ranking. The retail round-create
 // path calls writer 0x534d78 with Ranking 1 and the new TTLRound's gathering ID.
 func (s *sessionRegistry) registerCompetitionRound(peer prudp.Peer, pid uint32, args []byte) ([]byte, error) {
-	r := rankingReader{b: args}
-	competition, gid := r.u32(), r.u32()
-	if !r.done() {
+	r := ddl.NewReader(args)
+	competition, gid := r.U32(), r.U32()
+	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()

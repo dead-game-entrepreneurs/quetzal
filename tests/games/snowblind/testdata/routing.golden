@@ -1430,486 +1430,486 @@ guest 115/45 err 0x80010002 game RPC requires registered account proof
 guest 115/46 err 0x80010002 game RPC requires registered account proof
 guest 115/47 err 0x80010002 game RPC requires registered account proof
 guest 115/48 err 0x80010002 game RPC requires registered account proof
-named 1/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 1/48 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 1/1 err 0x80010002 snowblind protocol 1 method 1: unsupported protocol or method
+named 1/2 err 0x80010002 snowblind protocol 1 method 2: unsupported protocol or method
+named 1/3 err 0x80010002 snowblind protocol 1 method 3: unsupported protocol or method
+named 1/4 err 0x80010002 snowblind protocol 1 method 4: unsupported protocol or method
+named 1/5 err 0x80010002 snowblind protocol 1 method 5: unsupported protocol or method
+named 1/6 err 0x80010002 snowblind protocol 1 method 6: unsupported protocol or method
+named 1/7 err 0x80010002 snowblind protocol 1 method 7: unsupported protocol or method
+named 1/8 err 0x80010002 snowblind protocol 1 method 8: unsupported protocol or method
+named 1/9 err 0x80010002 snowblind protocol 1 method 9: unsupported protocol or method
+named 1/10 err 0x80010002 snowblind protocol 1 method 10: unsupported protocol or method
+named 1/11 err 0x80010002 snowblind protocol 1 method 11: unsupported protocol or method
+named 1/12 err 0x80010002 snowblind protocol 1 method 12: unsupported protocol or method
+named 1/13 err 0x80010002 snowblind protocol 1 method 13: unsupported protocol or method
+named 1/14 err 0x80010002 snowblind protocol 1 method 14: unsupported protocol or method
+named 1/15 err 0x80010002 snowblind protocol 1 method 15: unsupported protocol or method
+named 1/16 err 0x80010002 snowblind protocol 1 method 16: unsupported protocol or method
+named 1/17 err 0x80010002 snowblind protocol 1 method 17: unsupported protocol or method
+named 1/18 err 0x80010002 snowblind protocol 1 method 18: unsupported protocol or method
+named 1/19 err 0x80010002 snowblind protocol 1 method 19: unsupported protocol or method
+named 1/20 err 0x80010002 snowblind protocol 1 method 20: unsupported protocol or method
+named 1/21 err 0x80010002 snowblind protocol 1 method 21: unsupported protocol or method
+named 1/22 err 0x80010002 snowblind protocol 1 method 22: unsupported protocol or method
+named 1/23 err 0x80010002 snowblind protocol 1 method 23: unsupported protocol or method
+named 1/24 err 0x80010002 snowblind protocol 1 method 24: unsupported protocol or method
+named 1/25 err 0x80010002 snowblind protocol 1 method 25: unsupported protocol or method
+named 1/26 err 0x80010002 snowblind protocol 1 method 26: unsupported protocol or method
+named 1/27 err 0x80010002 snowblind protocol 1 method 27: unsupported protocol or method
+named 1/28 err 0x80010002 snowblind protocol 1 method 28: unsupported protocol or method
+named 1/29 err 0x80010002 snowblind protocol 1 method 29: unsupported protocol or method
+named 1/30 err 0x80010002 snowblind protocol 1 method 30: unsupported protocol or method
+named 1/31 err 0x80010002 snowblind protocol 1 method 31: unsupported protocol or method
+named 1/32 err 0x80010002 snowblind protocol 1 method 32: unsupported protocol or method
+named 1/33 err 0x80010002 snowblind protocol 1 method 33: unsupported protocol or method
+named 1/34 err 0x80010002 snowblind protocol 1 method 34: unsupported protocol or method
+named 1/35 err 0x80010002 snowblind protocol 1 method 35: unsupported protocol or method
+named 1/36 err 0x80010002 snowblind protocol 1 method 36: unsupported protocol or method
+named 1/37 err 0x80010002 snowblind protocol 1 method 37: unsupported protocol or method
+named 1/38 err 0x80010002 snowblind protocol 1 method 38: unsupported protocol or method
+named 1/39 err 0x80010002 snowblind protocol 1 method 39: unsupported protocol or method
+named 1/40 err 0x80010002 snowblind protocol 1 method 40: unsupported protocol or method
+named 1/41 err 0x80010002 snowblind protocol 1 method 41: unsupported protocol or method
+named 1/42 err 0x80010002 snowblind protocol 1 method 42: unsupported protocol or method
+named 1/43 err 0x80010002 snowblind protocol 1 method 43: unsupported protocol or method
+named 1/44 err 0x80010002 snowblind protocol 1 method 44: unsupported protocol or method
+named 1/45 err 0x80010002 snowblind protocol 1 method 45: unsupported protocol or method
+named 1/46 err 0x80010002 snowblind protocol 1 method 46: unsupported protocol or method
+named 1/47 err 0x80010002 snowblind protocol 1 method 47: unsupported protocol or method
+named 1/48 err 0x80010002 snowblind protocol 1 method 48: unsupported protocol or method
 named 3/1 err 0x80010002 quazal: malformed RPC message
-named 3/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 3/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 10/48 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 3/2 err 0x80010002 snowblind protocol 3 method 2: unsupported protocol or method
+named 3/3 err 0x80010002 snowblind protocol 3 method 3: unsupported protocol or method
+named 3/4 err 0x80010002 snowblind protocol 3 method 4: unsupported protocol or method
+named 3/5 err 0x80010002 snowblind protocol 3 method 5: unsupported protocol or method
+named 3/6 err 0x80010002 snowblind protocol 3 method 6: unsupported protocol or method
+named 3/7 err 0x80010002 snowblind protocol 3 method 7: unsupported protocol or method
+named 3/8 err 0x80010002 snowblind protocol 3 method 8: unsupported protocol or method
+named 3/9 err 0x80010002 snowblind protocol 3 method 9: unsupported protocol or method
+named 3/10 err 0x80010002 snowblind protocol 3 method 10: unsupported protocol or method
+named 3/11 err 0x80010002 snowblind protocol 3 method 11: unsupported protocol or method
+named 3/12 err 0x80010002 snowblind protocol 3 method 12: unsupported protocol or method
+named 3/13 err 0x80010002 snowblind protocol 3 method 13: unsupported protocol or method
+named 3/14 err 0x80010002 snowblind protocol 3 method 14: unsupported protocol or method
+named 3/15 err 0x80010002 snowblind protocol 3 method 15: unsupported protocol or method
+named 3/16 err 0x80010002 snowblind protocol 3 method 16: unsupported protocol or method
+named 3/17 err 0x80010002 snowblind protocol 3 method 17: unsupported protocol or method
+named 3/18 err 0x80010002 snowblind protocol 3 method 18: unsupported protocol or method
+named 3/19 err 0x80010002 snowblind protocol 3 method 19: unsupported protocol or method
+named 3/20 err 0x80010002 snowblind protocol 3 method 20: unsupported protocol or method
+named 3/21 err 0x80010002 snowblind protocol 3 method 21: unsupported protocol or method
+named 3/22 err 0x80010002 snowblind protocol 3 method 22: unsupported protocol or method
+named 3/23 err 0x80010002 snowblind protocol 3 method 23: unsupported protocol or method
+named 3/24 err 0x80010002 snowblind protocol 3 method 24: unsupported protocol or method
+named 3/25 err 0x80010002 snowblind protocol 3 method 25: unsupported protocol or method
+named 3/26 err 0x80010002 snowblind protocol 3 method 26: unsupported protocol or method
+named 3/27 err 0x80010002 snowblind protocol 3 method 27: unsupported protocol or method
+named 3/28 err 0x80010002 snowblind protocol 3 method 28: unsupported protocol or method
+named 3/29 err 0x80010002 snowblind protocol 3 method 29: unsupported protocol or method
+named 3/30 err 0x80010002 snowblind protocol 3 method 30: unsupported protocol or method
+named 3/31 err 0x80010002 snowblind protocol 3 method 31: unsupported protocol or method
+named 3/32 err 0x80010002 snowblind protocol 3 method 32: unsupported protocol or method
+named 3/33 err 0x80010002 snowblind protocol 3 method 33: unsupported protocol or method
+named 3/34 err 0x80010002 snowblind protocol 3 method 34: unsupported protocol or method
+named 3/35 err 0x80010002 snowblind protocol 3 method 35: unsupported protocol or method
+named 3/36 err 0x80010002 snowblind protocol 3 method 36: unsupported protocol or method
+named 3/37 err 0x80010002 snowblind protocol 3 method 37: unsupported protocol or method
+named 3/38 err 0x80010002 snowblind protocol 3 method 38: unsupported protocol or method
+named 3/39 err 0x80010002 snowblind protocol 3 method 39: unsupported protocol or method
+named 3/40 err 0x80010002 snowblind protocol 3 method 40: unsupported protocol or method
+named 3/41 err 0x80010002 snowblind protocol 3 method 41: unsupported protocol or method
+named 3/42 err 0x80010002 snowblind protocol 3 method 42: unsupported protocol or method
+named 3/43 err 0x80010002 snowblind protocol 3 method 43: unsupported protocol or method
+named 3/44 err 0x80010002 snowblind protocol 3 method 44: unsupported protocol or method
+named 3/45 err 0x80010002 snowblind protocol 3 method 45: unsupported protocol or method
+named 3/46 err 0x80010002 snowblind protocol 3 method 46: unsupported protocol or method
+named 3/47 err 0x80010002 snowblind protocol 3 method 47: unsupported protocol or method
+named 3/48 err 0x80010002 snowblind protocol 3 method 48: unsupported protocol or method
+named 10/1 err 0x80010002 snowblind protocol 10 method 1: unsupported protocol or method
+named 10/2 err 0x80010002 snowblind protocol 10 method 2: unsupported protocol or method
+named 10/3 err 0x80010002 snowblind protocol 10 method 3: unsupported protocol or method
+named 10/4 err 0x80010002 snowblind protocol 10 method 4: unsupported protocol or method
+named 10/5 err 0x80010002 snowblind protocol 10 method 5: unsupported protocol or method
+named 10/6 err 0x80010002 snowblind protocol 10 method 6: unsupported protocol or method
+named 10/7 err 0x80010002 snowblind protocol 10 method 7: unsupported protocol or method
+named 10/8 err 0x80010002 snowblind protocol 10 method 8: unsupported protocol or method
+named 10/9 err 0x80010002 snowblind protocol 10 method 9: unsupported protocol or method
+named 10/10 err 0x80010002 snowblind protocol 10 method 10: unsupported protocol or method
+named 10/11 err 0x80010002 snowblind protocol 10 method 11: unsupported protocol or method
+named 10/12 err 0x80010002 snowblind protocol 10 method 12: unsupported protocol or method
+named 10/13 err 0x80010002 snowblind protocol 10 method 13: unsupported protocol or method
+named 10/14 err 0x80010002 snowblind protocol 10 method 14: unsupported protocol or method
+named 10/15 err 0x80010002 snowblind protocol 10 method 15: unsupported protocol or method
+named 10/16 err 0x80010002 snowblind protocol 10 method 16: unsupported protocol or method
+named 10/17 err 0x80010002 snowblind protocol 10 method 17: unsupported protocol or method
+named 10/18 err 0x80010002 snowblind protocol 10 method 18: unsupported protocol or method
+named 10/19 err 0x80010002 snowblind protocol 10 method 19: unsupported protocol or method
+named 10/20 err 0x80010002 snowblind protocol 10 method 20: unsupported protocol or method
+named 10/21 err 0x80010002 snowblind protocol 10 method 21: unsupported protocol or method
+named 10/22 err 0x80010002 snowblind protocol 10 method 22: unsupported protocol or method
+named 10/23 err 0x80010002 snowblind protocol 10 method 23: unsupported protocol or method
+named 10/24 err 0x80010002 snowblind protocol 10 method 24: unsupported protocol or method
+named 10/25 err 0x80010002 snowblind protocol 10 method 25: unsupported protocol or method
+named 10/26 err 0x80010002 snowblind protocol 10 method 26: unsupported protocol or method
+named 10/27 err 0x80010002 snowblind protocol 10 method 27: unsupported protocol or method
+named 10/28 err 0x80010002 snowblind protocol 10 method 28: unsupported protocol or method
+named 10/29 err 0x80010002 snowblind protocol 10 method 29: unsupported protocol or method
+named 10/30 err 0x80010002 snowblind protocol 10 method 30: unsupported protocol or method
+named 10/31 err 0x80010002 snowblind protocol 10 method 31: unsupported protocol or method
+named 10/32 err 0x80010002 snowblind protocol 10 method 32: unsupported protocol or method
+named 10/33 err 0x80010002 snowblind protocol 10 method 33: unsupported protocol or method
+named 10/34 err 0x80010002 snowblind protocol 10 method 34: unsupported protocol or method
+named 10/35 err 0x80010002 snowblind protocol 10 method 35: unsupported protocol or method
+named 10/36 err 0x80010002 snowblind protocol 10 method 36: unsupported protocol or method
+named 10/37 err 0x80010002 snowblind protocol 10 method 37: unsupported protocol or method
+named 10/38 err 0x80010002 snowblind protocol 10 method 38: unsupported protocol or method
+named 10/39 err 0x80010002 snowblind protocol 10 method 39: unsupported protocol or method
+named 10/40 err 0x80010002 snowblind protocol 10 method 40: unsupported protocol or method
+named 10/41 err 0x80010002 snowblind protocol 10 method 41: unsupported protocol or method
+named 10/42 err 0x80010002 snowblind protocol 10 method 42: unsupported protocol or method
+named 10/43 err 0x80010002 snowblind protocol 10 method 43: unsupported protocol or method
+named 10/44 err 0x80010002 snowblind protocol 10 method 44: unsupported protocol or method
+named 10/45 err 0x80010002 snowblind protocol 10 method 45: unsupported protocol or method
+named 10/46 err 0x80010002 snowblind protocol 10 method 46: unsupported protocol or method
+named 10/47 err 0x80010002 snowblind protocol 10 method 47: unsupported protocol or method
+named 10/48 err 0x80010002 snowblind protocol 10 method 48: unsupported protocol or method
 named 11/1 err 0x80010002 quazal: malformed RPC message
-named 11/2 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 11/2 err 0x80010002 snowblind protocol 11 method 2: unsupported protocol or method
 named 11/3 err 0x80010002 quazal: malformed RPC message
-named 11/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 11/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 12/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 14/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 15/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 18/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 19/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 20/48 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 11/4 err 0x80010002 snowblind protocol 11 method 4: unsupported protocol or method
+named 11/5 err 0x80010002 snowblind protocol 11 method 5: unsupported protocol or method
+named 11/6 err 0x80010002 snowblind protocol 11 method 6: unsupported protocol or method
+named 11/7 err 0x80010002 snowblind protocol 11 method 7: unsupported protocol or method
+named 11/8 err 0x80010002 snowblind protocol 11 method 8: unsupported protocol or method
+named 11/9 err 0x80010002 snowblind protocol 11 method 9: unsupported protocol or method
+named 11/10 err 0x80010002 snowblind protocol 11 method 10: unsupported protocol or method
+named 11/11 err 0x80010002 snowblind protocol 11 method 11: unsupported protocol or method
+named 11/12 err 0x80010002 snowblind protocol 11 method 12: unsupported protocol or method
+named 11/13 err 0x80010002 snowblind protocol 11 method 13: unsupported protocol or method
+named 11/14 err 0x80010002 snowblind protocol 11 method 14: unsupported protocol or method
+named 11/15 err 0x80010002 snowblind protocol 11 method 15: unsupported protocol or method
+named 11/16 err 0x80010002 snowblind protocol 11 method 16: unsupported protocol or method
+named 11/17 err 0x80010002 snowblind protocol 11 method 17: unsupported protocol or method
+named 11/18 err 0x80010002 snowblind protocol 11 method 18: unsupported protocol or method
+named 11/19 err 0x80010002 snowblind protocol 11 method 19: unsupported protocol or method
+named 11/20 err 0x80010002 snowblind protocol 11 method 20: unsupported protocol or method
+named 11/21 err 0x80010002 snowblind protocol 11 method 21: unsupported protocol or method
+named 11/22 err 0x80010002 snowblind protocol 11 method 22: unsupported protocol or method
+named 11/23 err 0x80010002 snowblind protocol 11 method 23: unsupported protocol or method
+named 11/24 err 0x80010002 snowblind protocol 11 method 24: unsupported protocol or method
+named 11/25 err 0x80010002 snowblind protocol 11 method 25: unsupported protocol or method
+named 11/26 err 0x80010002 snowblind protocol 11 method 26: unsupported protocol or method
+named 11/27 err 0x80010002 snowblind protocol 11 method 27: unsupported protocol or method
+named 11/28 err 0x80010002 snowblind protocol 11 method 28: unsupported protocol or method
+named 11/29 err 0x80010002 snowblind protocol 11 method 29: unsupported protocol or method
+named 11/30 err 0x80010002 snowblind protocol 11 method 30: unsupported protocol or method
+named 11/31 err 0x80010002 snowblind protocol 11 method 31: unsupported protocol or method
+named 11/32 err 0x80010002 snowblind protocol 11 method 32: unsupported protocol or method
+named 11/33 err 0x80010002 snowblind protocol 11 method 33: unsupported protocol or method
+named 11/34 err 0x80010002 snowblind protocol 11 method 34: unsupported protocol or method
+named 11/35 err 0x80010002 snowblind protocol 11 method 35: unsupported protocol or method
+named 11/36 err 0x80010002 snowblind protocol 11 method 36: unsupported protocol or method
+named 11/37 err 0x80010002 snowblind protocol 11 method 37: unsupported protocol or method
+named 11/38 err 0x80010002 snowblind protocol 11 method 38: unsupported protocol or method
+named 11/39 err 0x80010002 snowblind protocol 11 method 39: unsupported protocol or method
+named 11/40 err 0x80010002 snowblind protocol 11 method 40: unsupported protocol or method
+named 11/41 err 0x80010002 snowblind protocol 11 method 41: unsupported protocol or method
+named 11/42 err 0x80010002 snowblind protocol 11 method 42: unsupported protocol or method
+named 11/43 err 0x80010002 snowblind protocol 11 method 43: unsupported protocol or method
+named 11/44 err 0x80010002 snowblind protocol 11 method 44: unsupported protocol or method
+named 11/45 err 0x80010002 snowblind protocol 11 method 45: unsupported protocol or method
+named 11/46 err 0x80010002 snowblind protocol 11 method 46: unsupported protocol or method
+named 11/47 err 0x80010002 snowblind protocol 11 method 47: unsupported protocol or method
+named 11/48 err 0x80010002 snowblind protocol 11 method 48: unsupported protocol or method
+named 12/1 err 0x80010002 snowblind protocol 12 method 1: unsupported protocol or method
+named 12/2 err 0x80010002 snowblind protocol 12 method 2: unsupported protocol or method
+named 12/3 err 0x80010002 snowblind protocol 12 method 3: unsupported protocol or method
+named 12/4 err 0x80010002 snowblind protocol 12 method 4: unsupported protocol or method
+named 12/5 err 0x80010002 snowblind protocol 12 method 5: unsupported protocol or method
+named 12/6 err 0x80010002 snowblind protocol 12 method 6: unsupported protocol or method
+named 12/7 err 0x80010002 snowblind protocol 12 method 7: unsupported protocol or method
+named 12/8 err 0x80010002 snowblind protocol 12 method 8: unsupported protocol or method
+named 12/9 err 0x80010002 snowblind protocol 12 method 9: unsupported protocol or method
+named 12/10 err 0x80010002 snowblind protocol 12 method 10: unsupported protocol or method
+named 12/11 err 0x80010002 snowblind protocol 12 method 11: unsupported protocol or method
+named 12/12 err 0x80010002 snowblind protocol 12 method 12: unsupported protocol or method
+named 12/13 err 0x80010002 snowblind protocol 12 method 13: unsupported protocol or method
+named 12/14 err 0x80010002 snowblind protocol 12 method 14: unsupported protocol or method
+named 12/15 err 0x80010002 snowblind protocol 12 method 15: unsupported protocol or method
+named 12/16 err 0x80010002 snowblind protocol 12 method 16: unsupported protocol or method
+named 12/17 err 0x80010002 snowblind protocol 12 method 17: unsupported protocol or method
+named 12/18 err 0x80010002 snowblind protocol 12 method 18: unsupported protocol or method
+named 12/19 err 0x80010002 snowblind protocol 12 method 19: unsupported protocol or method
+named 12/20 err 0x80010002 snowblind protocol 12 method 20: unsupported protocol or method
+named 12/21 err 0x80010002 snowblind protocol 12 method 21: unsupported protocol or method
+named 12/22 err 0x80010002 snowblind protocol 12 method 22: unsupported protocol or method
+named 12/23 err 0x80010002 snowblind protocol 12 method 23: unsupported protocol or method
+named 12/24 err 0x80010002 snowblind protocol 12 method 24: unsupported protocol or method
+named 12/25 err 0x80010002 snowblind protocol 12 method 25: unsupported protocol or method
+named 12/26 err 0x80010002 snowblind protocol 12 method 26: unsupported protocol or method
+named 12/27 err 0x80010002 snowblind protocol 12 method 27: unsupported protocol or method
+named 12/28 err 0x80010002 snowblind protocol 12 method 28: unsupported protocol or method
+named 12/29 err 0x80010002 snowblind protocol 12 method 29: unsupported protocol or method
+named 12/30 err 0x80010002 snowblind protocol 12 method 30: unsupported protocol or method
+named 12/31 err 0x80010002 snowblind protocol 12 method 31: unsupported protocol or method
+named 12/32 err 0x80010002 snowblind protocol 12 method 32: unsupported protocol or method
+named 12/33 err 0x80010002 snowblind protocol 12 method 33: unsupported protocol or method
+named 12/34 err 0x80010002 snowblind protocol 12 method 34: unsupported protocol or method
+named 12/35 err 0x80010002 snowblind protocol 12 method 35: unsupported protocol or method
+named 12/36 err 0x80010002 snowblind protocol 12 method 36: unsupported protocol or method
+named 12/37 err 0x80010002 snowblind protocol 12 method 37: unsupported protocol or method
+named 12/38 err 0x80010002 snowblind protocol 12 method 38: unsupported protocol or method
+named 12/39 err 0x80010002 snowblind protocol 12 method 39: unsupported protocol or method
+named 12/40 err 0x80010002 snowblind protocol 12 method 40: unsupported protocol or method
+named 12/41 err 0x80010002 snowblind protocol 12 method 41: unsupported protocol or method
+named 12/42 err 0x80010002 snowblind protocol 12 method 42: unsupported protocol or method
+named 12/43 err 0x80010002 snowblind protocol 12 method 43: unsupported protocol or method
+named 12/44 err 0x80010002 snowblind protocol 12 method 44: unsupported protocol or method
+named 12/45 err 0x80010002 snowblind protocol 12 method 45: unsupported protocol or method
+named 12/46 err 0x80010002 snowblind protocol 12 method 46: unsupported protocol or method
+named 12/47 err 0x80010002 snowblind protocol 12 method 47: unsupported protocol or method
+named 12/48 err 0x80010002 snowblind protocol 12 method 48: unsupported protocol or method
+named 14/1 err 0x80010002 snowblind protocol 14 method 1: unsupported protocol or method
+named 14/2 err 0x80010002 snowblind protocol 14 method 2: unsupported protocol or method
+named 14/3 err 0x80010002 snowblind protocol 14 method 3: unsupported protocol or method
+named 14/4 err 0x80010002 snowblind protocol 14 method 4: unsupported protocol or method
+named 14/5 err 0x80010002 snowblind protocol 14 method 5: unsupported protocol or method
+named 14/6 err 0x80010002 snowblind protocol 14 method 6: unsupported protocol or method
+named 14/7 err 0x80010002 snowblind protocol 14 method 7: unsupported protocol or method
+named 14/8 err 0x80010002 snowblind protocol 14 method 8: unsupported protocol or method
+named 14/9 err 0x80010002 snowblind protocol 14 method 9: unsupported protocol or method
+named 14/10 err 0x80010002 snowblind protocol 14 method 10: unsupported protocol or method
+named 14/11 err 0x80010002 snowblind protocol 14 method 11: unsupported protocol or method
+named 14/12 err 0x80010002 snowblind protocol 14 method 12: unsupported protocol or method
+named 14/13 err 0x80010002 snowblind protocol 14 method 13: unsupported protocol or method
+named 14/14 err 0x80010002 snowblind protocol 14 method 14: unsupported protocol or method
+named 14/15 err 0x80010002 snowblind protocol 14 method 15: unsupported protocol or method
+named 14/16 err 0x80010002 snowblind protocol 14 method 16: unsupported protocol or method
+named 14/17 err 0x80010002 snowblind protocol 14 method 17: unsupported protocol or method
+named 14/18 err 0x80010002 snowblind protocol 14 method 18: unsupported protocol or method
+named 14/19 err 0x80010002 snowblind protocol 14 method 19: unsupported protocol or method
+named 14/20 err 0x80010002 snowblind protocol 14 method 20: unsupported protocol or method
+named 14/21 err 0x80010002 snowblind protocol 14 method 21: unsupported protocol or method
+named 14/22 err 0x80010002 snowblind protocol 14 method 22: unsupported protocol or method
+named 14/23 err 0x80010002 snowblind protocol 14 method 23: unsupported protocol or method
+named 14/24 err 0x80010002 snowblind protocol 14 method 24: unsupported protocol or method
+named 14/25 err 0x80010002 snowblind protocol 14 method 25: unsupported protocol or method
+named 14/26 err 0x80010002 snowblind protocol 14 method 26: unsupported protocol or method
+named 14/27 err 0x80010002 snowblind protocol 14 method 27: unsupported protocol or method
+named 14/28 err 0x80010002 snowblind protocol 14 method 28: unsupported protocol or method
+named 14/29 err 0x80010002 snowblind protocol 14 method 29: unsupported protocol or method
+named 14/30 err 0x80010002 snowblind protocol 14 method 30: unsupported protocol or method
+named 14/31 err 0x80010002 snowblind protocol 14 method 31: unsupported protocol or method
+named 14/32 err 0x80010002 snowblind protocol 14 method 32: unsupported protocol or method
+named 14/33 err 0x80010002 snowblind protocol 14 method 33: unsupported protocol or method
+named 14/34 err 0x80010002 snowblind protocol 14 method 34: unsupported protocol or method
+named 14/35 err 0x80010002 snowblind protocol 14 method 35: unsupported protocol or method
+named 14/36 err 0x80010002 snowblind protocol 14 method 36: unsupported protocol or method
+named 14/37 err 0x80010002 snowblind protocol 14 method 37: unsupported protocol or method
+named 14/38 err 0x80010002 snowblind protocol 14 method 38: unsupported protocol or method
+named 14/39 err 0x80010002 snowblind protocol 14 method 39: unsupported protocol or method
+named 14/40 err 0x80010002 snowblind protocol 14 method 40: unsupported protocol or method
+named 14/41 err 0x80010002 snowblind protocol 14 method 41: unsupported protocol or method
+named 14/42 err 0x80010002 snowblind protocol 14 method 42: unsupported protocol or method
+named 14/43 err 0x80010002 snowblind protocol 14 method 43: unsupported protocol or method
+named 14/44 err 0x80010002 snowblind protocol 14 method 44: unsupported protocol or method
+named 14/45 err 0x80010002 snowblind protocol 14 method 45: unsupported protocol or method
+named 14/46 err 0x80010002 snowblind protocol 14 method 46: unsupported protocol or method
+named 14/47 err 0x80010002 snowblind protocol 14 method 47: unsupported protocol or method
+named 14/48 err 0x80010002 snowblind protocol 14 method 48: unsupported protocol or method
+named 15/1 err 0x80010002 snowblind protocol 15 method 1: unsupported protocol or method
+named 15/2 err 0x80010002 snowblind protocol 15 method 2: unsupported protocol or method
+named 15/3 err 0x80010002 snowblind protocol 15 method 3: unsupported protocol or method
+named 15/4 err 0x80010002 snowblind protocol 15 method 4: unsupported protocol or method
+named 15/5 err 0x80010002 snowblind protocol 15 method 5: unsupported protocol or method
+named 15/6 err 0x80010002 snowblind protocol 15 method 6: unsupported protocol or method
+named 15/7 err 0x80010002 snowblind protocol 15 method 7: unsupported protocol or method
+named 15/8 err 0x80010002 snowblind protocol 15 method 8: unsupported protocol or method
+named 15/9 err 0x80010002 snowblind protocol 15 method 9: unsupported protocol or method
+named 15/10 err 0x80010002 snowblind protocol 15 method 10: unsupported protocol or method
+named 15/11 err 0x80010002 snowblind protocol 15 method 11: unsupported protocol or method
+named 15/12 err 0x80010002 snowblind protocol 15 method 12: unsupported protocol or method
+named 15/13 err 0x80010002 snowblind protocol 15 method 13: unsupported protocol or method
+named 15/14 err 0x80010002 snowblind protocol 15 method 14: unsupported protocol or method
+named 15/15 err 0x80010002 snowblind protocol 15 method 15: unsupported protocol or method
+named 15/16 err 0x80010002 snowblind protocol 15 method 16: unsupported protocol or method
+named 15/17 err 0x80010002 snowblind protocol 15 method 17: unsupported protocol or method
+named 15/18 err 0x80010002 snowblind protocol 15 method 18: unsupported protocol or method
+named 15/19 err 0x80010002 snowblind protocol 15 method 19: unsupported protocol or method
+named 15/20 err 0x80010002 snowblind protocol 15 method 20: unsupported protocol or method
+named 15/21 err 0x80010002 snowblind protocol 15 method 21: unsupported protocol or method
+named 15/22 err 0x80010002 snowblind protocol 15 method 22: unsupported protocol or method
+named 15/23 err 0x80010002 snowblind protocol 15 method 23: unsupported protocol or method
+named 15/24 err 0x80010002 snowblind protocol 15 method 24: unsupported protocol or method
+named 15/25 err 0x80010002 snowblind protocol 15 method 25: unsupported protocol or method
+named 15/26 err 0x80010002 snowblind protocol 15 method 26: unsupported protocol or method
+named 15/27 err 0x80010002 snowblind protocol 15 method 27: unsupported protocol or method
+named 15/28 err 0x80010002 snowblind protocol 15 method 28: unsupported protocol or method
+named 15/29 err 0x80010002 snowblind protocol 15 method 29: unsupported protocol or method
+named 15/30 err 0x80010002 snowblind protocol 15 method 30: unsupported protocol or method
+named 15/31 err 0x80010002 snowblind protocol 15 method 31: unsupported protocol or method
+named 15/32 err 0x80010002 snowblind protocol 15 method 32: unsupported protocol or method
+named 15/33 err 0x80010002 snowblind protocol 15 method 33: unsupported protocol or method
+named 15/34 err 0x80010002 snowblind protocol 15 method 34: unsupported protocol or method
+named 15/35 err 0x80010002 snowblind protocol 15 method 35: unsupported protocol or method
+named 15/36 err 0x80010002 snowblind protocol 15 method 36: unsupported protocol or method
+named 15/37 err 0x80010002 snowblind protocol 15 method 37: unsupported protocol or method
+named 15/38 err 0x80010002 snowblind protocol 15 method 38: unsupported protocol or method
+named 15/39 err 0x80010002 snowblind protocol 15 method 39: unsupported protocol or method
+named 15/40 err 0x80010002 snowblind protocol 15 method 40: unsupported protocol or method
+named 15/41 err 0x80010002 snowblind protocol 15 method 41: unsupported protocol or method
+named 15/42 err 0x80010002 snowblind protocol 15 method 42: unsupported protocol or method
+named 15/43 err 0x80010002 snowblind protocol 15 method 43: unsupported protocol or method
+named 15/44 err 0x80010002 snowblind protocol 15 method 44: unsupported protocol or method
+named 15/45 err 0x80010002 snowblind protocol 15 method 45: unsupported protocol or method
+named 15/46 err 0x80010002 snowblind protocol 15 method 46: unsupported protocol or method
+named 15/47 err 0x80010002 snowblind protocol 15 method 47: unsupported protocol or method
+named 15/48 err 0x80010002 snowblind protocol 15 method 48: unsupported protocol or method
+named 18/1 err 0x80010002 snowblind protocol 18 method 1: unsupported protocol or method
+named 18/2 err 0x80010002 snowblind protocol 18 method 2: unsupported protocol or method
+named 18/3 err 0x80010002 snowblind protocol 18 method 3: unsupported protocol or method
+named 18/4 err 0x80010002 snowblind protocol 18 method 4: unsupported protocol or method
+named 18/5 err 0x80010002 snowblind protocol 18 method 5: unsupported protocol or method
+named 18/6 err 0x80010002 snowblind protocol 18 method 6: unsupported protocol or method
+named 18/7 err 0x80010002 snowblind protocol 18 method 7: unsupported protocol or method
+named 18/8 err 0x80010002 snowblind protocol 18 method 8: unsupported protocol or method
+named 18/9 err 0x80010002 snowblind protocol 18 method 9: unsupported protocol or method
+named 18/10 err 0x80010002 snowblind protocol 18 method 10: unsupported protocol or method
+named 18/11 err 0x80010002 snowblind protocol 18 method 11: unsupported protocol or method
+named 18/12 err 0x80010002 snowblind protocol 18 method 12: unsupported protocol or method
+named 18/13 err 0x80010002 snowblind protocol 18 method 13: unsupported protocol or method
+named 18/14 err 0x80010002 snowblind protocol 18 method 14: unsupported protocol or method
+named 18/15 err 0x80010002 snowblind protocol 18 method 15: unsupported protocol or method
+named 18/16 err 0x80010002 snowblind protocol 18 method 16: unsupported protocol or method
+named 18/17 err 0x80010002 snowblind protocol 18 method 17: unsupported protocol or method
+named 18/18 err 0x80010002 snowblind protocol 18 method 18: unsupported protocol or method
+named 18/19 err 0x80010002 snowblind protocol 18 method 19: unsupported protocol or method
+named 18/20 err 0x80010002 snowblind protocol 18 method 20: unsupported protocol or method
+named 18/21 err 0x80010002 snowblind protocol 18 method 21: unsupported protocol or method
+named 18/22 err 0x80010002 snowblind protocol 18 method 22: unsupported protocol or method
+named 18/23 err 0x80010002 snowblind protocol 18 method 23: unsupported protocol or method
+named 18/24 err 0x80010002 snowblind protocol 18 method 24: unsupported protocol or method
+named 18/25 err 0x80010002 snowblind protocol 18 method 25: unsupported protocol or method
+named 18/26 err 0x80010002 snowblind protocol 18 method 26: unsupported protocol or method
+named 18/27 err 0x80010002 snowblind protocol 18 method 27: unsupported protocol or method
+named 18/28 err 0x80010002 snowblind protocol 18 method 28: unsupported protocol or method
+named 18/29 err 0x80010002 snowblind protocol 18 method 29: unsupported protocol or method
+named 18/30 err 0x80010002 snowblind protocol 18 method 30: unsupported protocol or method
+named 18/31 err 0x80010002 snowblind protocol 18 method 31: unsupported protocol or method
+named 18/32 err 0x80010002 snowblind protocol 18 method 32: unsupported protocol or method
+named 18/33 err 0x80010002 snowblind protocol 18 method 33: unsupported protocol or method
+named 18/34 err 0x80010002 snowblind protocol 18 method 34: unsupported protocol or method
+named 18/35 err 0x80010002 snowblind protocol 18 method 35: unsupported protocol or method
+named 18/36 err 0x80010002 snowblind protocol 18 method 36: unsupported protocol or method
+named 18/37 err 0x80010002 snowblind protocol 18 method 37: unsupported protocol or method
+named 18/38 err 0x80010002 snowblind protocol 18 method 38: unsupported protocol or method
+named 18/39 err 0x80010002 snowblind protocol 18 method 39: unsupported protocol or method
+named 18/40 err 0x80010002 snowblind protocol 18 method 40: unsupported protocol or method
+named 18/41 err 0x80010002 snowblind protocol 18 method 41: unsupported protocol or method
+named 18/42 err 0x80010002 snowblind protocol 18 method 42: unsupported protocol or method
+named 18/43 err 0x80010002 snowblind protocol 18 method 43: unsupported protocol or method
+named 18/44 err 0x80010002 snowblind protocol 18 method 44: unsupported protocol or method
+named 18/45 err 0x80010002 snowblind protocol 18 method 45: unsupported protocol or method
+named 18/46 err 0x80010002 snowblind protocol 18 method 46: unsupported protocol or method
+named 18/47 err 0x80010002 snowblind protocol 18 method 47: unsupported protocol or method
+named 18/48 err 0x80010002 snowblind protocol 18 method 48: unsupported protocol or method
+named 19/1 err 0x80010002 snowblind protocol 19 method 1: unsupported protocol or method
+named 19/2 err 0x80010002 snowblind protocol 19 method 2: unsupported protocol or method
+named 19/3 err 0x80010002 snowblind protocol 19 method 3: unsupported protocol or method
+named 19/4 err 0x80010002 snowblind protocol 19 method 4: unsupported protocol or method
+named 19/5 err 0x80010002 snowblind protocol 19 method 5: unsupported protocol or method
+named 19/6 err 0x80010002 snowblind protocol 19 method 6: unsupported protocol or method
+named 19/7 err 0x80010002 snowblind protocol 19 method 7: unsupported protocol or method
+named 19/8 err 0x80010002 snowblind protocol 19 method 8: unsupported protocol or method
+named 19/9 err 0x80010002 snowblind protocol 19 method 9: unsupported protocol or method
+named 19/10 err 0x80010002 snowblind protocol 19 method 10: unsupported protocol or method
+named 19/11 err 0x80010002 snowblind protocol 19 method 11: unsupported protocol or method
+named 19/12 err 0x80010002 snowblind protocol 19 method 12: unsupported protocol or method
+named 19/13 err 0x80010002 snowblind protocol 19 method 13: unsupported protocol or method
+named 19/14 err 0x80010002 snowblind protocol 19 method 14: unsupported protocol or method
+named 19/15 err 0x80010002 snowblind protocol 19 method 15: unsupported protocol or method
+named 19/16 err 0x80010002 snowblind protocol 19 method 16: unsupported protocol or method
+named 19/17 err 0x80010002 snowblind protocol 19 method 17: unsupported protocol or method
+named 19/18 err 0x80010002 snowblind protocol 19 method 18: unsupported protocol or method
+named 19/19 err 0x80010002 snowblind protocol 19 method 19: unsupported protocol or method
+named 19/20 err 0x80010002 snowblind protocol 19 method 20: unsupported protocol or method
+named 19/21 err 0x80010002 snowblind protocol 19 method 21: unsupported protocol or method
+named 19/22 err 0x80010002 snowblind protocol 19 method 22: unsupported protocol or method
+named 19/23 err 0x80010002 snowblind protocol 19 method 23: unsupported protocol or method
+named 19/24 err 0x80010002 snowblind protocol 19 method 24: unsupported protocol or method
+named 19/25 err 0x80010002 snowblind protocol 19 method 25: unsupported protocol or method
+named 19/26 err 0x80010002 snowblind protocol 19 method 26: unsupported protocol or method
+named 19/27 err 0x80010002 snowblind protocol 19 method 27: unsupported protocol or method
+named 19/28 err 0x80010002 snowblind protocol 19 method 28: unsupported protocol or method
+named 19/29 err 0x80010002 snowblind protocol 19 method 29: unsupported protocol or method
+named 19/30 err 0x80010002 snowblind protocol 19 method 30: unsupported protocol or method
+named 19/31 err 0x80010002 snowblind protocol 19 method 31: unsupported protocol or method
+named 19/32 err 0x80010002 snowblind protocol 19 method 32: unsupported protocol or method
+named 19/33 err 0x80010002 snowblind protocol 19 method 33: unsupported protocol or method
+named 19/34 err 0x80010002 snowblind protocol 19 method 34: unsupported protocol or method
+named 19/35 err 0x80010002 snowblind protocol 19 method 35: unsupported protocol or method
+named 19/36 err 0x80010002 snowblind protocol 19 method 36: unsupported protocol or method
+named 19/37 err 0x80010002 snowblind protocol 19 method 37: unsupported protocol or method
+named 19/38 err 0x80010002 snowblind protocol 19 method 38: unsupported protocol or method
+named 19/39 err 0x80010002 snowblind protocol 19 method 39: unsupported protocol or method
+named 19/40 err 0x80010002 snowblind protocol 19 method 40: unsupported protocol or method
+named 19/41 err 0x80010002 snowblind protocol 19 method 41: unsupported protocol or method
+named 19/42 err 0x80010002 snowblind protocol 19 method 42: unsupported protocol or method
+named 19/43 err 0x80010002 snowblind protocol 19 method 43: unsupported protocol or method
+named 19/44 err 0x80010002 snowblind protocol 19 method 44: unsupported protocol or method
+named 19/45 err 0x80010002 snowblind protocol 19 method 45: unsupported protocol or method
+named 19/46 err 0x80010002 snowblind protocol 19 method 46: unsupported protocol or method
+named 19/47 err 0x80010002 snowblind protocol 19 method 47: unsupported protocol or method
+named 19/48 err 0x80010002 snowblind protocol 19 method 48: unsupported protocol or method
+named 20/1 err 0x80010002 snowblind protocol 20 method 1: unsupported protocol or method
+named 20/2 err 0x80010002 snowblind protocol 20 method 2: unsupported protocol or method
+named 20/3 err 0x80010002 snowblind protocol 20 method 3: unsupported protocol or method
+named 20/4 err 0x80010002 snowblind protocol 20 method 4: unsupported protocol or method
+named 20/5 err 0x80010002 snowblind protocol 20 method 5: unsupported protocol or method
+named 20/6 err 0x80010002 snowblind protocol 20 method 6: unsupported protocol or method
+named 20/7 err 0x80010002 snowblind protocol 20 method 7: unsupported protocol or method
+named 20/8 err 0x80010002 snowblind protocol 20 method 8: unsupported protocol or method
+named 20/9 err 0x80010002 snowblind protocol 20 method 9: unsupported protocol or method
+named 20/10 err 0x80010002 snowblind protocol 20 method 10: unsupported protocol or method
+named 20/11 err 0x80010002 snowblind protocol 20 method 11: unsupported protocol or method
+named 20/12 err 0x80010002 snowblind protocol 20 method 12: unsupported protocol or method
+named 20/13 err 0x80010002 snowblind protocol 20 method 13: unsupported protocol or method
+named 20/14 err 0x80010002 snowblind protocol 20 method 14: unsupported protocol or method
+named 20/15 err 0x80010002 snowblind protocol 20 method 15: unsupported protocol or method
+named 20/16 err 0x80010002 snowblind protocol 20 method 16: unsupported protocol or method
+named 20/17 err 0x80010002 snowblind protocol 20 method 17: unsupported protocol or method
+named 20/18 err 0x80010002 snowblind protocol 20 method 18: unsupported protocol or method
+named 20/19 err 0x80010002 snowblind protocol 20 method 19: unsupported protocol or method
+named 20/20 err 0x80010002 snowblind protocol 20 method 20: unsupported protocol or method
+named 20/21 err 0x80010002 snowblind protocol 20 method 21: unsupported protocol or method
+named 20/22 err 0x80010002 snowblind protocol 20 method 22: unsupported protocol or method
+named 20/23 err 0x80010002 snowblind protocol 20 method 23: unsupported protocol or method
+named 20/24 err 0x80010002 snowblind protocol 20 method 24: unsupported protocol or method
+named 20/25 err 0x80010002 snowblind protocol 20 method 25: unsupported protocol or method
+named 20/26 err 0x80010002 snowblind protocol 20 method 26: unsupported protocol or method
+named 20/27 err 0x80010002 snowblind protocol 20 method 27: unsupported protocol or method
+named 20/28 err 0x80010002 snowblind protocol 20 method 28: unsupported protocol or method
+named 20/29 err 0x80010002 snowblind protocol 20 method 29: unsupported protocol or method
+named 20/30 err 0x80010002 snowblind protocol 20 method 30: unsupported protocol or method
+named 20/31 err 0x80010002 snowblind protocol 20 method 31: unsupported protocol or method
+named 20/32 err 0x80010002 snowblind protocol 20 method 32: unsupported protocol or method
+named 20/33 err 0x80010002 snowblind protocol 20 method 33: unsupported protocol or method
+named 20/34 err 0x80010002 snowblind protocol 20 method 34: unsupported protocol or method
+named 20/35 err 0x80010002 snowblind protocol 20 method 35: unsupported protocol or method
+named 20/36 err 0x80010002 snowblind protocol 20 method 36: unsupported protocol or method
+named 20/37 err 0x80010002 snowblind protocol 20 method 37: unsupported protocol or method
+named 20/38 err 0x80010002 snowblind protocol 20 method 38: unsupported protocol or method
+named 20/39 err 0x80010002 snowblind protocol 20 method 39: unsupported protocol or method
+named 20/40 err 0x80010002 snowblind protocol 20 method 40: unsupported protocol or method
+named 20/41 err 0x80010002 snowblind protocol 20 method 41: unsupported protocol or method
+named 20/42 err 0x80010002 snowblind protocol 20 method 42: unsupported protocol or method
+named 20/43 err 0x80010002 snowblind protocol 20 method 43: unsupported protocol or method
+named 20/44 err 0x80010002 snowblind protocol 20 method 44: unsupported protocol or method
+named 20/45 err 0x80010002 snowblind protocol 20 method 45: unsupported protocol or method
+named 20/46 err 0x80010002 snowblind protocol 20 method 46: unsupported protocol or method
+named 20/47 err 0x80010002 snowblind protocol 20 method 47: unsupported protocol or method
+named 20/48 err 0x80010002 snowblind protocol 20 method 48: unsupported protocol or method
 named 21/1 err 0x80010002 quazal: malformed RPC message
 named 21/2 err 0x80010002 quazal: malformed RPC message
 named 21/3 err 0x80010002 unsupported Snowblind matchmaking method
@@ -1958,150 +1958,150 @@ named 21/45 err 0x80010002 unsupported Snowblind matchmaking method
 named 21/46 err 0x80010002 unsupported Snowblind matchmaking method
 named 21/47 err 0x80010002 unsupported Snowblind matchmaking method
 named 21/48 err 0x80010002 unsupported Snowblind matchmaking method
-named 23/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 23/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 24/48 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 23/1 err 0x80010002 snowblind protocol 23 method 1: unsupported protocol or method
+named 23/2 err 0x80010002 snowblind protocol 23 method 2: unsupported protocol or method
+named 23/3 err 0x80010002 snowblind protocol 23 method 3: unsupported protocol or method
+named 23/4 err 0x80010002 snowblind protocol 23 method 4: unsupported protocol or method
+named 23/5 err 0x80010002 snowblind protocol 23 method 5: unsupported protocol or method
+named 23/6 err 0x80010002 snowblind protocol 23 method 6: unsupported protocol or method
+named 23/7 err 0x80010002 snowblind protocol 23 method 7: unsupported protocol or method
+named 23/8 err 0x80010002 snowblind protocol 23 method 8: unsupported protocol or method
+named 23/9 err 0x80010002 snowblind protocol 23 method 9: unsupported protocol or method
+named 23/10 err 0x80010002 snowblind protocol 23 method 10: unsupported protocol or method
+named 23/11 err 0x80010002 snowblind protocol 23 method 11: unsupported protocol or method
+named 23/12 err 0x80010002 snowblind protocol 23 method 12: unsupported protocol or method
+named 23/13 err 0x80010002 snowblind protocol 23 method 13: unsupported protocol or method
+named 23/14 err 0x80010002 snowblind protocol 23 method 14: unsupported protocol or method
+named 23/15 err 0x80010002 snowblind protocol 23 method 15: unsupported protocol or method
+named 23/16 err 0x80010002 snowblind protocol 23 method 16: unsupported protocol or method
+named 23/17 err 0x80010002 snowblind protocol 23 method 17: unsupported protocol or method
+named 23/18 err 0x80010002 snowblind protocol 23 method 18: unsupported protocol or method
+named 23/19 err 0x80010002 snowblind protocol 23 method 19: unsupported protocol or method
+named 23/20 err 0x80010002 snowblind protocol 23 method 20: unsupported protocol or method
+named 23/21 err 0x80010002 snowblind protocol 23 method 21: unsupported protocol or method
+named 23/22 err 0x80010002 snowblind protocol 23 method 22: unsupported protocol or method
+named 23/23 err 0x80010002 snowblind protocol 23 method 23: unsupported protocol or method
+named 23/24 err 0x80010002 snowblind protocol 23 method 24: unsupported protocol or method
+named 23/25 err 0x80010002 snowblind protocol 23 method 25: unsupported protocol or method
+named 23/26 err 0x80010002 snowblind protocol 23 method 26: unsupported protocol or method
+named 23/27 err 0x80010002 snowblind protocol 23 method 27: unsupported protocol or method
+named 23/28 err 0x80010002 snowblind protocol 23 method 28: unsupported protocol or method
+named 23/29 err 0x80010002 snowblind protocol 23 method 29: unsupported protocol or method
+named 23/30 err 0x80010002 snowblind protocol 23 method 30: unsupported protocol or method
+named 23/31 err 0x80010002 snowblind protocol 23 method 31: unsupported protocol or method
+named 23/32 err 0x80010002 snowblind protocol 23 method 32: unsupported protocol or method
+named 23/33 err 0x80010002 snowblind protocol 23 method 33: unsupported protocol or method
+named 23/34 err 0x80010002 snowblind protocol 23 method 34: unsupported protocol or method
+named 23/35 err 0x80010002 snowblind protocol 23 method 35: unsupported protocol or method
+named 23/36 err 0x80010002 snowblind protocol 23 method 36: unsupported protocol or method
+named 23/37 err 0x80010002 snowblind protocol 23 method 37: unsupported protocol or method
+named 23/38 err 0x80010002 snowblind protocol 23 method 38: unsupported protocol or method
+named 23/39 err 0x80010002 snowblind protocol 23 method 39: unsupported protocol or method
+named 23/40 err 0x80010002 snowblind protocol 23 method 40: unsupported protocol or method
+named 23/41 err 0x80010002 snowblind protocol 23 method 41: unsupported protocol or method
+named 23/42 err 0x80010002 snowblind protocol 23 method 42: unsupported protocol or method
+named 23/43 err 0x80010002 snowblind protocol 23 method 43: unsupported protocol or method
+named 23/44 err 0x80010002 snowblind protocol 23 method 44: unsupported protocol or method
+named 23/45 err 0x80010002 snowblind protocol 23 method 45: unsupported protocol or method
+named 23/46 err 0x80010002 snowblind protocol 23 method 46: unsupported protocol or method
+named 23/47 err 0x80010002 snowblind protocol 23 method 47: unsupported protocol or method
+named 23/48 err 0x80010002 snowblind protocol 23 method 48: unsupported protocol or method
+named 24/1 err 0x80010002 snowblind protocol 24 method 1: unsupported protocol or method
+named 24/2 err 0x80010002 snowblind protocol 24 method 2: unsupported protocol or method
+named 24/3 err 0x80010002 snowblind protocol 24 method 3: unsupported protocol or method
+named 24/4 err 0x80010002 snowblind protocol 24 method 4: unsupported protocol or method
+named 24/5 err 0x80010002 snowblind protocol 24 method 5: unsupported protocol or method
+named 24/6 err 0x80010002 snowblind protocol 24 method 6: unsupported protocol or method
+named 24/7 err 0x80010002 snowblind protocol 24 method 7: unsupported protocol or method
+named 24/8 err 0x80010002 snowblind protocol 24 method 8: unsupported protocol or method
+named 24/9 err 0x80010002 snowblind protocol 24 method 9: unsupported protocol or method
+named 24/10 err 0x80010002 snowblind protocol 24 method 10: unsupported protocol or method
+named 24/11 err 0x80010002 snowblind protocol 24 method 11: unsupported protocol or method
+named 24/12 err 0x80010002 snowblind protocol 24 method 12: unsupported protocol or method
+named 24/13 err 0x80010002 snowblind protocol 24 method 13: unsupported protocol or method
+named 24/14 err 0x80010002 snowblind protocol 24 method 14: unsupported protocol or method
+named 24/15 err 0x80010002 snowblind protocol 24 method 15: unsupported protocol or method
+named 24/16 err 0x80010002 snowblind protocol 24 method 16: unsupported protocol or method
+named 24/17 err 0x80010002 snowblind protocol 24 method 17: unsupported protocol or method
+named 24/18 err 0x80010002 snowblind protocol 24 method 18: unsupported protocol or method
+named 24/19 err 0x80010002 snowblind protocol 24 method 19: unsupported protocol or method
+named 24/20 err 0x80010002 snowblind protocol 24 method 20: unsupported protocol or method
+named 24/21 err 0x80010002 snowblind protocol 24 method 21: unsupported protocol or method
+named 24/22 err 0x80010002 snowblind protocol 24 method 22: unsupported protocol or method
+named 24/23 err 0x80010002 snowblind protocol 24 method 23: unsupported protocol or method
+named 24/24 err 0x80010002 snowblind protocol 24 method 24: unsupported protocol or method
+named 24/25 err 0x80010002 snowblind protocol 24 method 25: unsupported protocol or method
+named 24/26 err 0x80010002 snowblind protocol 24 method 26: unsupported protocol or method
+named 24/27 err 0x80010002 snowblind protocol 24 method 27: unsupported protocol or method
+named 24/28 err 0x80010002 snowblind protocol 24 method 28: unsupported protocol or method
+named 24/29 err 0x80010002 snowblind protocol 24 method 29: unsupported protocol or method
+named 24/30 err 0x80010002 snowblind protocol 24 method 30: unsupported protocol or method
+named 24/31 err 0x80010002 snowblind protocol 24 method 31: unsupported protocol or method
+named 24/32 err 0x80010002 snowblind protocol 24 method 32: unsupported protocol or method
+named 24/33 err 0x80010002 snowblind protocol 24 method 33: unsupported protocol or method
+named 24/34 err 0x80010002 snowblind protocol 24 method 34: unsupported protocol or method
+named 24/35 err 0x80010002 snowblind protocol 24 method 35: unsupported protocol or method
+named 24/36 err 0x80010002 snowblind protocol 24 method 36: unsupported protocol or method
+named 24/37 err 0x80010002 snowblind protocol 24 method 37: unsupported protocol or method
+named 24/38 err 0x80010002 snowblind protocol 24 method 38: unsupported protocol or method
+named 24/39 err 0x80010002 snowblind protocol 24 method 39: unsupported protocol or method
+named 24/40 err 0x80010002 snowblind protocol 24 method 40: unsupported protocol or method
+named 24/41 err 0x80010002 snowblind protocol 24 method 41: unsupported protocol or method
+named 24/42 err 0x80010002 snowblind protocol 24 method 42: unsupported protocol or method
+named 24/43 err 0x80010002 snowblind protocol 24 method 43: unsupported protocol or method
+named 24/44 err 0x80010002 snowblind protocol 24 method 44: unsupported protocol or method
+named 24/45 err 0x80010002 snowblind protocol 24 method 45: unsupported protocol or method
+named 24/46 err 0x80010002 snowblind protocol 24 method 46: unsupported protocol or method
+named 24/47 err 0x80010002 snowblind protocol 24 method 47: unsupported protocol or method
+named 24/48 err 0x80010002 snowblind protocol 24 method 48: unsupported protocol or method
 named 25/1 err 0x80010002 signup requires a registered guest connection
-named 25/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/11 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 25/2 err 0x80010002 snowblind protocol 25 method 2: unsupported protocol or method
+named 25/3 err 0x80010002 snowblind protocol 25 method 3: unsupported protocol or method
+named 25/4 err 0x80010002 snowblind protocol 25 method 4: unsupported protocol or method
+named 25/5 err 0x80010002 snowblind protocol 25 method 5: unsupported protocol or method
+named 25/6 err 0x80010002 snowblind protocol 25 method 6: unsupported protocol or method
+named 25/7 err 0x80010002 snowblind protocol 25 method 7: unsupported protocol or method
+named 25/8 err 0x80010002 snowblind protocol 25 method 8: unsupported protocol or method
+named 25/9 err 0x80010002 snowblind protocol 25 method 9: unsupported protocol or method
+named 25/10 err 0x80010002 snowblind protocol 25 method 10: unsupported protocol or method
+named 25/11 err 0x80010002 snowblind protocol 25 method 11: unsupported protocol or method
 named 25/12 err 0x80010002 quazal: malformed RPC message
 named 25/13 err 0x80010002 quazal: malformed RPC message
-named 25/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/16 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 25/14 err 0x80010002 snowblind protocol 25 method 14: unsupported protocol or method
+named 25/15 err 0x80010002 snowblind protocol 25 method 15: unsupported protocol or method
+named 25/16 err 0x80010002 snowblind protocol 25 method 16: unsupported protocol or method
 named 25/17 err 0x80010002 quazal: malformed RPC message
-named 25/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/20 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 25/18 err 0x80010002 snowblind protocol 25 method 18: unsupported protocol or method
+named 25/19 err 0x80010002 snowblind protocol 25 method 19: unsupported protocol or method
+named 25/20 err 0x80010002 snowblind protocol 25 method 20: unsupported protocol or method
 named 25/21 err 0x80010002 signup requires a registered guest connection
-named 25/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 25/48 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 25/22 err 0x80010002 snowblind protocol 25 method 22: unsupported protocol or method
+named 25/23 err 0x80010002 snowblind protocol 25 method 23: unsupported protocol or method
+named 25/24 err 0x80010002 snowblind protocol 25 method 24: unsupported protocol or method
+named 25/25 err 0x80010002 snowblind protocol 25 method 25: unsupported protocol or method
+named 25/26 err 0x80010002 snowblind protocol 25 method 26: unsupported protocol or method
+named 25/27 err 0x80010002 snowblind protocol 25 method 27: unsupported protocol or method
+named 25/28 err 0x80010002 snowblind protocol 25 method 28: unsupported protocol or method
+named 25/29 err 0x80010002 snowblind protocol 25 method 29: unsupported protocol or method
+named 25/30 err 0x80010002 snowblind protocol 25 method 30: unsupported protocol or method
+named 25/31 err 0x80010002 snowblind protocol 25 method 31: unsupported protocol or method
+named 25/32 err 0x80010002 snowblind protocol 25 method 32: unsupported protocol or method
+named 25/33 err 0x80010002 snowblind protocol 25 method 33: unsupported protocol or method
+named 25/34 err 0x80010002 snowblind protocol 25 method 34: unsupported protocol or method
+named 25/35 err 0x80010002 snowblind protocol 25 method 35: unsupported protocol or method
+named 25/36 err 0x80010002 snowblind protocol 25 method 36: unsupported protocol or method
+named 25/37 err 0x80010002 snowblind protocol 25 method 37: unsupported protocol or method
+named 25/38 err 0x80010002 snowblind protocol 25 method 38: unsupported protocol or method
+named 25/39 err 0x80010002 snowblind protocol 25 method 39: unsupported protocol or method
+named 25/40 err 0x80010002 snowblind protocol 25 method 40: unsupported protocol or method
+named 25/41 err 0x80010002 snowblind protocol 25 method 41: unsupported protocol or method
+named 25/42 err 0x80010002 snowblind protocol 25 method 42: unsupported protocol or method
+named 25/43 err 0x80010002 snowblind protocol 25 method 43: unsupported protocol or method
+named 25/44 err 0x80010002 snowblind protocol 25 method 44: unsupported protocol or method
+named 25/45 err 0x80010002 snowblind protocol 25 method 45: unsupported protocol or method
+named 25/46 err 0x80010002 snowblind protocol 25 method 46: unsupported protocol or method
+named 25/47 err 0x80010002 snowblind protocol 25 method 47: unsupported protocol or method
+named 25/48 err 0x80010002 snowblind protocol 25 method 48: unsupported protocol or method
 named 26/1 err 0x80010002 quazal: malformed RPC message
 named 26/2 err 0x80010002 quazal: malformed RPC message
 named 26/3 err 0x80010002 unsupported Snowblind matchmaking protocol
@@ -2150,102 +2150,102 @@ named 26/45 err 0x80010002 unsupported Snowblind matchmaking protocol
 named 26/46 err 0x80010002 unsupported Snowblind matchmaking protocol
 named 26/47 err 0x80010002 unsupported Snowblind matchmaking protocol
 named 26/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 27/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 30/48 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 27/1 err 0x80010002 snowblind protocol 27 method 1: unsupported protocol or method
+named 27/2 err 0x80010002 snowblind protocol 27 method 2: unsupported protocol or method
+named 27/3 err 0x80010002 snowblind protocol 27 method 3: unsupported protocol or method
+named 27/4 err 0x80010002 snowblind protocol 27 method 4: unsupported protocol or method
+named 27/5 err 0x80010002 snowblind protocol 27 method 5: unsupported protocol or method
+named 27/6 err 0x80010002 snowblind protocol 27 method 6: unsupported protocol or method
+named 27/7 err 0x80010002 snowblind protocol 27 method 7: unsupported protocol or method
+named 27/8 err 0x80010002 snowblind protocol 27 method 8: unsupported protocol or method
+named 27/9 err 0x80010002 snowblind protocol 27 method 9: unsupported protocol or method
+named 27/10 err 0x80010002 snowblind protocol 27 method 10: unsupported protocol or method
+named 27/11 err 0x80010002 snowblind protocol 27 method 11: unsupported protocol or method
+named 27/12 err 0x80010002 snowblind protocol 27 method 12: unsupported protocol or method
+named 27/13 err 0x80010002 snowblind protocol 27 method 13: unsupported protocol or method
+named 27/14 err 0x80010002 snowblind protocol 27 method 14: unsupported protocol or method
+named 27/15 err 0x80010002 snowblind protocol 27 method 15: unsupported protocol or method
+named 27/16 err 0x80010002 snowblind protocol 27 method 16: unsupported protocol or method
+named 27/17 err 0x80010002 snowblind protocol 27 method 17: unsupported protocol or method
+named 27/18 err 0x80010002 snowblind protocol 27 method 18: unsupported protocol or method
+named 27/19 err 0x80010002 snowblind protocol 27 method 19: unsupported protocol or method
+named 27/20 err 0x80010002 snowblind protocol 27 method 20: unsupported protocol or method
+named 27/21 err 0x80010002 snowblind protocol 27 method 21: unsupported protocol or method
+named 27/22 err 0x80010002 snowblind protocol 27 method 22: unsupported protocol or method
+named 27/23 err 0x80010002 snowblind protocol 27 method 23: unsupported protocol or method
+named 27/24 err 0x80010002 snowblind protocol 27 method 24: unsupported protocol or method
+named 27/25 err 0x80010002 snowblind protocol 27 method 25: unsupported protocol or method
+named 27/26 err 0x80010002 snowblind protocol 27 method 26: unsupported protocol or method
+named 27/27 err 0x80010002 snowblind protocol 27 method 27: unsupported protocol or method
+named 27/28 err 0x80010002 snowblind protocol 27 method 28: unsupported protocol or method
+named 27/29 err 0x80010002 snowblind protocol 27 method 29: unsupported protocol or method
+named 27/30 err 0x80010002 snowblind protocol 27 method 30: unsupported protocol or method
+named 27/31 err 0x80010002 snowblind protocol 27 method 31: unsupported protocol or method
+named 27/32 err 0x80010002 snowblind protocol 27 method 32: unsupported protocol or method
+named 27/33 err 0x80010002 snowblind protocol 27 method 33: unsupported protocol or method
+named 27/34 err 0x80010002 snowblind protocol 27 method 34: unsupported protocol or method
+named 27/35 err 0x80010002 snowblind protocol 27 method 35: unsupported protocol or method
+named 27/36 err 0x80010002 snowblind protocol 27 method 36: unsupported protocol or method
+named 27/37 err 0x80010002 snowblind protocol 27 method 37: unsupported protocol or method
+named 27/38 err 0x80010002 snowblind protocol 27 method 38: unsupported protocol or method
+named 27/39 err 0x80010002 snowblind protocol 27 method 39: unsupported protocol or method
+named 27/40 err 0x80010002 snowblind protocol 27 method 40: unsupported protocol or method
+named 27/41 err 0x80010002 snowblind protocol 27 method 41: unsupported protocol or method
+named 27/42 err 0x80010002 snowblind protocol 27 method 42: unsupported protocol or method
+named 27/43 err 0x80010002 snowblind protocol 27 method 43: unsupported protocol or method
+named 27/44 err 0x80010002 snowblind protocol 27 method 44: unsupported protocol or method
+named 27/45 err 0x80010002 snowblind protocol 27 method 45: unsupported protocol or method
+named 27/46 err 0x80010002 snowblind protocol 27 method 46: unsupported protocol or method
+named 27/47 err 0x80010002 snowblind protocol 27 method 47: unsupported protocol or method
+named 27/48 err 0x80010002 snowblind protocol 27 method 48: unsupported protocol or method
+named 30/1 err 0x80010002 snowblind protocol 30 method 1: unsupported protocol or method
+named 30/2 err 0x80010002 snowblind protocol 30 method 2: unsupported protocol or method
+named 30/3 err 0x80010002 snowblind protocol 30 method 3: unsupported protocol or method
+named 30/4 err 0x80010002 snowblind protocol 30 method 4: unsupported protocol or method
+named 30/5 err 0x80010002 snowblind protocol 30 method 5: unsupported protocol or method
+named 30/6 err 0x80010002 snowblind protocol 30 method 6: unsupported protocol or method
+named 30/7 err 0x80010002 snowblind protocol 30 method 7: unsupported protocol or method
+named 30/8 err 0x80010002 snowblind protocol 30 method 8: unsupported protocol or method
+named 30/9 err 0x80010002 snowblind protocol 30 method 9: unsupported protocol or method
+named 30/10 err 0x80010002 snowblind protocol 30 method 10: unsupported protocol or method
+named 30/11 err 0x80010002 snowblind protocol 30 method 11: unsupported protocol or method
+named 30/12 err 0x80010002 snowblind protocol 30 method 12: unsupported protocol or method
+named 30/13 err 0x80010002 snowblind protocol 30 method 13: unsupported protocol or method
+named 30/14 err 0x80010002 snowblind protocol 30 method 14: unsupported protocol or method
+named 30/15 err 0x80010002 snowblind protocol 30 method 15: unsupported protocol or method
+named 30/16 err 0x80010002 snowblind protocol 30 method 16: unsupported protocol or method
+named 30/17 err 0x80010002 snowblind protocol 30 method 17: unsupported protocol or method
+named 30/18 err 0x80010002 snowblind protocol 30 method 18: unsupported protocol or method
+named 30/19 err 0x80010002 snowblind protocol 30 method 19: unsupported protocol or method
+named 30/20 err 0x80010002 snowblind protocol 30 method 20: unsupported protocol or method
+named 30/21 err 0x80010002 snowblind protocol 30 method 21: unsupported protocol or method
+named 30/22 err 0x80010002 snowblind protocol 30 method 22: unsupported protocol or method
+named 30/23 err 0x80010002 snowblind protocol 30 method 23: unsupported protocol or method
+named 30/24 err 0x80010002 snowblind protocol 30 method 24: unsupported protocol or method
+named 30/25 err 0x80010002 snowblind protocol 30 method 25: unsupported protocol or method
+named 30/26 err 0x80010002 snowblind protocol 30 method 26: unsupported protocol or method
+named 30/27 err 0x80010002 snowblind protocol 30 method 27: unsupported protocol or method
+named 30/28 err 0x80010002 snowblind protocol 30 method 28: unsupported protocol or method
+named 30/29 err 0x80010002 snowblind protocol 30 method 29: unsupported protocol or method
+named 30/30 err 0x80010002 snowblind protocol 30 method 30: unsupported protocol or method
+named 30/31 err 0x80010002 snowblind protocol 30 method 31: unsupported protocol or method
+named 30/32 err 0x80010002 snowblind protocol 30 method 32: unsupported protocol or method
+named 30/33 err 0x80010002 snowblind protocol 30 method 33: unsupported protocol or method
+named 30/34 err 0x80010002 snowblind protocol 30 method 34: unsupported protocol or method
+named 30/35 err 0x80010002 snowblind protocol 30 method 35: unsupported protocol or method
+named 30/36 err 0x80010002 snowblind protocol 30 method 36: unsupported protocol or method
+named 30/37 err 0x80010002 snowblind protocol 30 method 37: unsupported protocol or method
+named 30/38 err 0x80010002 snowblind protocol 30 method 38: unsupported protocol or method
+named 30/39 err 0x80010002 snowblind protocol 30 method 39: unsupported protocol or method
+named 30/40 err 0x80010002 snowblind protocol 30 method 40: unsupported protocol or method
+named 30/41 err 0x80010002 snowblind protocol 30 method 41: unsupported protocol or method
+named 30/42 err 0x80010002 snowblind protocol 30 method 42: unsupported protocol or method
+named 30/43 err 0x80010002 snowblind protocol 30 method 43: unsupported protocol or method
+named 30/44 err 0x80010002 snowblind protocol 30 method 44: unsupported protocol or method
+named 30/45 err 0x80010002 snowblind protocol 30 method 45: unsupported protocol or method
+named 30/46 err 0x80010002 snowblind protocol 30 method 46: unsupported protocol or method
+named 30/47 err 0x80010002 snowblind protocol 30 method 47: unsupported protocol or method
+named 30/48 err 0x80010002 snowblind protocol 30 method 48: unsupported protocol or method
 named 50/1 err 0x80010002 quazal: malformed RPC message
 named 50/2 err 0x80010002 quazal: malformed RPC message
 named 50/3 err 0x80010002 quazal: malformed RPC message
@@ -2294,150 +2294,150 @@ named 50/45 err 0x80010002 unsupported Snowblind matchmaking extension
 named 50/46 err 0x80010002 unsupported Snowblind matchmaking extension
 named 50/47 err 0x80010002 unsupported Snowblind matchmaking extension
 named 50/48 err 0x80010002 unsupported Snowblind matchmaking extension
-named 51/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 51/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 55/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 60/48 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 51/1 err 0x80010002 snowblind protocol 51 method 1: unsupported protocol or method
+named 51/2 err 0x80010002 snowblind protocol 51 method 2: unsupported protocol or method
+named 51/3 err 0x80010002 snowblind protocol 51 method 3: unsupported protocol or method
+named 51/4 err 0x80010002 snowblind protocol 51 method 4: unsupported protocol or method
+named 51/5 err 0x80010002 snowblind protocol 51 method 5: unsupported protocol or method
+named 51/6 err 0x80010002 snowblind protocol 51 method 6: unsupported protocol or method
+named 51/7 err 0x80010002 snowblind protocol 51 method 7: unsupported protocol or method
+named 51/8 err 0x80010002 snowblind protocol 51 method 8: unsupported protocol or method
+named 51/9 err 0x80010002 snowblind protocol 51 method 9: unsupported protocol or method
+named 51/10 err 0x80010002 snowblind protocol 51 method 10: unsupported protocol or method
+named 51/11 err 0x80010002 snowblind protocol 51 method 11: unsupported protocol or method
+named 51/12 err 0x80010002 snowblind protocol 51 method 12: unsupported protocol or method
+named 51/13 err 0x80010002 snowblind protocol 51 method 13: unsupported protocol or method
+named 51/14 err 0x80010002 snowblind protocol 51 method 14: unsupported protocol or method
+named 51/15 err 0x80010002 snowblind protocol 51 method 15: unsupported protocol or method
+named 51/16 err 0x80010002 snowblind protocol 51 method 16: unsupported protocol or method
+named 51/17 err 0x80010002 snowblind protocol 51 method 17: unsupported protocol or method
+named 51/18 err 0x80010002 snowblind protocol 51 method 18: unsupported protocol or method
+named 51/19 err 0x80010002 snowblind protocol 51 method 19: unsupported protocol or method
+named 51/20 err 0x80010002 snowblind protocol 51 method 20: unsupported protocol or method
+named 51/21 err 0x80010002 snowblind protocol 51 method 21: unsupported protocol or method
+named 51/22 err 0x80010002 snowblind protocol 51 method 22: unsupported protocol or method
+named 51/23 err 0x80010002 snowblind protocol 51 method 23: unsupported protocol or method
+named 51/24 err 0x80010002 snowblind protocol 51 method 24: unsupported protocol or method
+named 51/25 err 0x80010002 snowblind protocol 51 method 25: unsupported protocol or method
+named 51/26 err 0x80010002 snowblind protocol 51 method 26: unsupported protocol or method
+named 51/27 err 0x80010002 snowblind protocol 51 method 27: unsupported protocol or method
+named 51/28 err 0x80010002 snowblind protocol 51 method 28: unsupported protocol or method
+named 51/29 err 0x80010002 snowblind protocol 51 method 29: unsupported protocol or method
+named 51/30 err 0x80010002 snowblind protocol 51 method 30: unsupported protocol or method
+named 51/31 err 0x80010002 snowblind protocol 51 method 31: unsupported protocol or method
+named 51/32 err 0x80010002 snowblind protocol 51 method 32: unsupported protocol or method
+named 51/33 err 0x80010002 snowblind protocol 51 method 33: unsupported protocol or method
+named 51/34 err 0x80010002 snowblind protocol 51 method 34: unsupported protocol or method
+named 51/35 err 0x80010002 snowblind protocol 51 method 35: unsupported protocol or method
+named 51/36 err 0x80010002 snowblind protocol 51 method 36: unsupported protocol or method
+named 51/37 err 0x80010002 snowblind protocol 51 method 37: unsupported protocol or method
+named 51/38 err 0x80010002 snowblind protocol 51 method 38: unsupported protocol or method
+named 51/39 err 0x80010002 snowblind protocol 51 method 39: unsupported protocol or method
+named 51/40 err 0x80010002 snowblind protocol 51 method 40: unsupported protocol or method
+named 51/41 err 0x80010002 snowblind protocol 51 method 41: unsupported protocol or method
+named 51/42 err 0x80010002 snowblind protocol 51 method 42: unsupported protocol or method
+named 51/43 err 0x80010002 snowblind protocol 51 method 43: unsupported protocol or method
+named 51/44 err 0x80010002 snowblind protocol 51 method 44: unsupported protocol or method
+named 51/45 err 0x80010002 snowblind protocol 51 method 45: unsupported protocol or method
+named 51/46 err 0x80010002 snowblind protocol 51 method 46: unsupported protocol or method
+named 51/47 err 0x80010002 snowblind protocol 51 method 47: unsupported protocol or method
+named 51/48 err 0x80010002 snowblind protocol 51 method 48: unsupported protocol or method
+named 55/1 err 0x80010002 snowblind protocol 55 method 1: unsupported protocol or method
+named 55/2 err 0x80010002 snowblind protocol 55 method 2: unsupported protocol or method
+named 55/3 err 0x80010002 snowblind protocol 55 method 3: unsupported protocol or method
+named 55/4 err 0x80010002 snowblind protocol 55 method 4: unsupported protocol or method
+named 55/5 err 0x80010002 snowblind protocol 55 method 5: unsupported protocol or method
+named 55/6 err 0x80010002 snowblind protocol 55 method 6: unsupported protocol or method
+named 55/7 err 0x80010002 snowblind protocol 55 method 7: unsupported protocol or method
+named 55/8 err 0x80010002 snowblind protocol 55 method 8: unsupported protocol or method
+named 55/9 err 0x80010002 snowblind protocol 55 method 9: unsupported protocol or method
+named 55/10 err 0x80010002 snowblind protocol 55 method 10: unsupported protocol or method
+named 55/11 err 0x80010002 snowblind protocol 55 method 11: unsupported protocol or method
+named 55/12 err 0x80010002 snowblind protocol 55 method 12: unsupported protocol or method
+named 55/13 err 0x80010002 snowblind protocol 55 method 13: unsupported protocol or method
+named 55/14 err 0x80010002 snowblind protocol 55 method 14: unsupported protocol or method
+named 55/15 err 0x80010002 snowblind protocol 55 method 15: unsupported protocol or method
+named 55/16 err 0x80010002 snowblind protocol 55 method 16: unsupported protocol or method
+named 55/17 err 0x80010002 snowblind protocol 55 method 17: unsupported protocol or method
+named 55/18 err 0x80010002 snowblind protocol 55 method 18: unsupported protocol or method
+named 55/19 err 0x80010002 snowblind protocol 55 method 19: unsupported protocol or method
+named 55/20 err 0x80010002 snowblind protocol 55 method 20: unsupported protocol or method
+named 55/21 err 0x80010002 snowblind protocol 55 method 21: unsupported protocol or method
+named 55/22 err 0x80010002 snowblind protocol 55 method 22: unsupported protocol or method
+named 55/23 err 0x80010002 snowblind protocol 55 method 23: unsupported protocol or method
+named 55/24 err 0x80010002 snowblind protocol 55 method 24: unsupported protocol or method
+named 55/25 err 0x80010002 snowblind protocol 55 method 25: unsupported protocol or method
+named 55/26 err 0x80010002 snowblind protocol 55 method 26: unsupported protocol or method
+named 55/27 err 0x80010002 snowblind protocol 55 method 27: unsupported protocol or method
+named 55/28 err 0x80010002 snowblind protocol 55 method 28: unsupported protocol or method
+named 55/29 err 0x80010002 snowblind protocol 55 method 29: unsupported protocol or method
+named 55/30 err 0x80010002 snowblind protocol 55 method 30: unsupported protocol or method
+named 55/31 err 0x80010002 snowblind protocol 55 method 31: unsupported protocol or method
+named 55/32 err 0x80010002 snowblind protocol 55 method 32: unsupported protocol or method
+named 55/33 err 0x80010002 snowblind protocol 55 method 33: unsupported protocol or method
+named 55/34 err 0x80010002 snowblind protocol 55 method 34: unsupported protocol or method
+named 55/35 err 0x80010002 snowblind protocol 55 method 35: unsupported protocol or method
+named 55/36 err 0x80010002 snowblind protocol 55 method 36: unsupported protocol or method
+named 55/37 err 0x80010002 snowblind protocol 55 method 37: unsupported protocol or method
+named 55/38 err 0x80010002 snowblind protocol 55 method 38: unsupported protocol or method
+named 55/39 err 0x80010002 snowblind protocol 55 method 39: unsupported protocol or method
+named 55/40 err 0x80010002 snowblind protocol 55 method 40: unsupported protocol or method
+named 55/41 err 0x80010002 snowblind protocol 55 method 41: unsupported protocol or method
+named 55/42 err 0x80010002 snowblind protocol 55 method 42: unsupported protocol or method
+named 55/43 err 0x80010002 snowblind protocol 55 method 43: unsupported protocol or method
+named 55/44 err 0x80010002 snowblind protocol 55 method 44: unsupported protocol or method
+named 55/45 err 0x80010002 snowblind protocol 55 method 45: unsupported protocol or method
+named 55/46 err 0x80010002 snowblind protocol 55 method 46: unsupported protocol or method
+named 55/47 err 0x80010002 snowblind protocol 55 method 47: unsupported protocol or method
+named 55/48 err 0x80010002 snowblind protocol 55 method 48: unsupported protocol or method
+named 60/1 err 0x80010002 snowblind protocol 60 method 1: unsupported protocol or method
+named 60/2 err 0x80010002 snowblind protocol 60 method 2: unsupported protocol or method
+named 60/3 err 0x80010002 snowblind protocol 60 method 3: unsupported protocol or method
+named 60/4 err 0x80010002 snowblind protocol 60 method 4: unsupported protocol or method
+named 60/5 err 0x80010002 snowblind protocol 60 method 5: unsupported protocol or method
+named 60/6 err 0x80010002 snowblind protocol 60 method 6: unsupported protocol or method
+named 60/7 err 0x80010002 snowblind protocol 60 method 7: unsupported protocol or method
+named 60/8 err 0x80010002 snowblind protocol 60 method 8: unsupported protocol or method
+named 60/9 err 0x80010002 snowblind protocol 60 method 9: unsupported protocol or method
+named 60/10 err 0x80010002 snowblind protocol 60 method 10: unsupported protocol or method
+named 60/11 err 0x80010002 snowblind protocol 60 method 11: unsupported protocol or method
+named 60/12 err 0x80010002 snowblind protocol 60 method 12: unsupported protocol or method
+named 60/13 err 0x80010002 snowblind protocol 60 method 13: unsupported protocol or method
+named 60/14 err 0x80010002 snowblind protocol 60 method 14: unsupported protocol or method
+named 60/15 err 0x80010002 snowblind protocol 60 method 15: unsupported protocol or method
+named 60/16 err 0x80010002 snowblind protocol 60 method 16: unsupported protocol or method
+named 60/17 err 0x80010002 snowblind protocol 60 method 17: unsupported protocol or method
+named 60/18 err 0x80010002 snowblind protocol 60 method 18: unsupported protocol or method
+named 60/19 err 0x80010002 snowblind protocol 60 method 19: unsupported protocol or method
+named 60/20 err 0x80010002 snowblind protocol 60 method 20: unsupported protocol or method
+named 60/21 err 0x80010002 snowblind protocol 60 method 21: unsupported protocol or method
+named 60/22 err 0x80010002 snowblind protocol 60 method 22: unsupported protocol or method
+named 60/23 err 0x80010002 snowblind protocol 60 method 23: unsupported protocol or method
+named 60/24 err 0x80010002 snowblind protocol 60 method 24: unsupported protocol or method
+named 60/25 err 0x80010002 snowblind protocol 60 method 25: unsupported protocol or method
+named 60/26 err 0x80010002 snowblind protocol 60 method 26: unsupported protocol or method
+named 60/27 err 0x80010002 snowblind protocol 60 method 27: unsupported protocol or method
+named 60/28 err 0x80010002 snowblind protocol 60 method 28: unsupported protocol or method
+named 60/29 err 0x80010002 snowblind protocol 60 method 29: unsupported protocol or method
+named 60/30 err 0x80010002 snowblind protocol 60 method 30: unsupported protocol or method
+named 60/31 err 0x80010002 snowblind protocol 60 method 31: unsupported protocol or method
+named 60/32 err 0x80010002 snowblind protocol 60 method 32: unsupported protocol or method
+named 60/33 err 0x80010002 snowblind protocol 60 method 33: unsupported protocol or method
+named 60/34 err 0x80010002 snowblind protocol 60 method 34: unsupported protocol or method
+named 60/35 err 0x80010002 snowblind protocol 60 method 35: unsupported protocol or method
+named 60/36 err 0x80010002 snowblind protocol 60 method 36: unsupported protocol or method
+named 60/37 err 0x80010002 snowblind protocol 60 method 37: unsupported protocol or method
+named 60/38 err 0x80010002 snowblind protocol 60 method 38: unsupported protocol or method
+named 60/39 err 0x80010002 snowblind protocol 60 method 39: unsupported protocol or method
+named 60/40 err 0x80010002 snowblind protocol 60 method 40: unsupported protocol or method
+named 60/41 err 0x80010002 snowblind protocol 60 method 41: unsupported protocol or method
+named 60/42 err 0x80010002 snowblind protocol 60 method 42: unsupported protocol or method
+named 60/43 err 0x80010002 snowblind protocol 60 method 43: unsupported protocol or method
+named 60/44 err 0x80010002 snowblind protocol 60 method 44: unsupported protocol or method
+named 60/45 err 0x80010002 snowblind protocol 60 method 45: unsupported protocol or method
+named 60/46 err 0x80010002 snowblind protocol 60 method 46: unsupported protocol or method
+named 60/47 err 0x80010002 snowblind protocol 60 method 47: unsupported protocol or method
+named 60/48 err 0x80010002 snowblind protocol 60 method 48: unsupported protocol or method
 named 101/1 ok 00000000
 named 101/2 err 0x80010002 quazal: malformed RPC message
 named 101/3 err 0x80010002 quazal: malformed RPC message
@@ -2582,243 +2582,243 @@ named 103/45 err 0x80010002 quazal: malformed RPC message
 named 103/46 err 0x80010002 quazal: malformed RPC message
 named 103/47 err 0x80010002 quazal: malformed RPC message
 named 103/48 err 0x80010002 quazal: malformed RPC message
-named 104/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 104/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 105/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 109/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 112/48 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/1 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/2 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/3 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/4 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/5 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/6 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/7 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/8 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/9 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/10 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/11 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/12 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/13 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/14 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/15 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/16 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/17 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/18 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/19 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/20 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/21 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/22 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/23 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/24 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/25 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/26 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/27 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/28 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/29 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/30 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/31 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/32 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/33 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/34 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/35 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/36 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/37 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/38 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/39 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/40 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/41 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/42 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/43 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/44 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/45 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/46 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/47 err 0x80010002 unsupported Snowblind matchmaking protocol
-named 115/48 err 0x80010002 unsupported Snowblind matchmaking protocol
+named 104/1 err 0x80010002 snowblind protocol 104 method 1: unsupported protocol or method
+named 104/2 err 0x80010002 snowblind protocol 104 method 2: unsupported protocol or method
+named 104/3 err 0x80010002 snowblind protocol 104 method 3: unsupported protocol or method
+named 104/4 err 0x80010002 snowblind protocol 104 method 4: unsupported protocol or method
+named 104/5 err 0x80010002 snowblind protocol 104 method 5: unsupported protocol or method
+named 104/6 err 0x80010002 snowblind protocol 104 method 6: unsupported protocol or method
+named 104/7 err 0x80010002 snowblind protocol 104 method 7: unsupported protocol or method
+named 104/8 err 0x80010002 snowblind protocol 104 method 8: unsupported protocol or method
+named 104/9 err 0x80010002 snowblind protocol 104 method 9: unsupported protocol or method
+named 104/10 err 0x80010002 snowblind protocol 104 method 10: unsupported protocol or method
+named 104/11 err 0x80010002 snowblind protocol 104 method 11: unsupported protocol or method
+named 104/12 err 0x80010002 snowblind protocol 104 method 12: unsupported protocol or method
+named 104/13 err 0x80010002 snowblind protocol 104 method 13: unsupported protocol or method
+named 104/14 err 0x80010002 snowblind protocol 104 method 14: unsupported protocol or method
+named 104/15 err 0x80010002 snowblind protocol 104 method 15: unsupported protocol or method
+named 104/16 err 0x80010002 snowblind protocol 104 method 16: unsupported protocol or method
+named 104/17 err 0x80010002 snowblind protocol 104 method 17: unsupported protocol or method
+named 104/18 err 0x80010002 snowblind protocol 104 method 18: unsupported protocol or method
+named 104/19 err 0x80010002 snowblind protocol 104 method 19: unsupported protocol or method
+named 104/20 err 0x80010002 snowblind protocol 104 method 20: unsupported protocol or method
+named 104/21 err 0x80010002 snowblind protocol 104 method 21: unsupported protocol or method
+named 104/22 err 0x80010002 snowblind protocol 104 method 22: unsupported protocol or method
+named 104/23 err 0x80010002 snowblind protocol 104 method 23: unsupported protocol or method
+named 104/24 err 0x80010002 snowblind protocol 104 method 24: unsupported protocol or method
+named 104/25 err 0x80010002 snowblind protocol 104 method 25: unsupported protocol or method
+named 104/26 err 0x80010002 snowblind protocol 104 method 26: unsupported protocol or method
+named 104/27 err 0x80010002 snowblind protocol 104 method 27: unsupported protocol or method
+named 104/28 err 0x80010002 snowblind protocol 104 method 28: unsupported protocol or method
+named 104/29 err 0x80010002 snowblind protocol 104 method 29: unsupported protocol or method
+named 104/30 err 0x80010002 snowblind protocol 104 method 30: unsupported protocol or method
+named 104/31 err 0x80010002 snowblind protocol 104 method 31: unsupported protocol or method
+named 104/32 err 0x80010002 snowblind protocol 104 method 32: unsupported protocol or method
+named 104/33 err 0x80010002 snowblind protocol 104 method 33: unsupported protocol or method
+named 104/34 err 0x80010002 snowblind protocol 104 method 34: unsupported protocol or method
+named 104/35 err 0x80010002 snowblind protocol 104 method 35: unsupported protocol or method
+named 104/36 err 0x80010002 snowblind protocol 104 method 36: unsupported protocol or method
+named 104/37 err 0x80010002 snowblind protocol 104 method 37: unsupported protocol or method
+named 104/38 err 0x80010002 snowblind protocol 104 method 38: unsupported protocol or method
+named 104/39 err 0x80010002 snowblind protocol 104 method 39: unsupported protocol or method
+named 104/40 err 0x80010002 snowblind protocol 104 method 40: unsupported protocol or method
+named 104/41 err 0x80010002 snowblind protocol 104 method 41: unsupported protocol or method
+named 104/42 err 0x80010002 snowblind protocol 104 method 42: unsupported protocol or method
+named 104/43 err 0x80010002 snowblind protocol 104 method 43: unsupported protocol or method
+named 104/44 err 0x80010002 snowblind protocol 104 method 44: unsupported protocol or method
+named 104/45 err 0x80010002 snowblind protocol 104 method 45: unsupported protocol or method
+named 104/46 err 0x80010002 snowblind protocol 104 method 46: unsupported protocol or method
+named 104/47 err 0x80010002 snowblind protocol 104 method 47: unsupported protocol or method
+named 104/48 err 0x80010002 snowblind protocol 104 method 48: unsupported protocol or method
+named 105/1 err 0x80010002 snowblind protocol 105 method 1: unsupported protocol or method
+named 105/2 err 0x80010002 snowblind protocol 105 method 2: unsupported protocol or method
+named 105/3 err 0x80010002 snowblind protocol 105 method 3: unsupported protocol or method
+named 105/4 err 0x80010002 snowblind protocol 105 method 4: unsupported protocol or method
+named 105/5 err 0x80010002 snowblind protocol 105 method 5: unsupported protocol or method
+named 105/6 err 0x80010002 snowblind protocol 105 method 6: unsupported protocol or method
+named 105/7 err 0x80010002 snowblind protocol 105 method 7: unsupported protocol or method
+named 105/8 err 0x80010002 snowblind protocol 105 method 8: unsupported protocol or method
+named 105/9 err 0x80010002 snowblind protocol 105 method 9: unsupported protocol or method
+named 105/10 err 0x80010002 snowblind protocol 105 method 10: unsupported protocol or method
+named 105/11 err 0x80010002 snowblind protocol 105 method 11: unsupported protocol or method
+named 105/12 err 0x80010002 snowblind protocol 105 method 12: unsupported protocol or method
+named 105/13 err 0x80010002 snowblind protocol 105 method 13: unsupported protocol or method
+named 105/14 err 0x80010002 snowblind protocol 105 method 14: unsupported protocol or method
+named 105/15 err 0x80010002 snowblind protocol 105 method 15: unsupported protocol or method
+named 105/16 err 0x80010002 snowblind protocol 105 method 16: unsupported protocol or method
+named 105/17 err 0x80010002 snowblind protocol 105 method 17: unsupported protocol or method
+named 105/18 err 0x80010002 snowblind protocol 105 method 18: unsupported protocol or method
+named 105/19 err 0x80010002 snowblind protocol 105 method 19: unsupported protocol or method
+named 105/20 err 0x80010002 snowblind protocol 105 method 20: unsupported protocol or method
+named 105/21 err 0x80010002 snowblind protocol 105 method 21: unsupported protocol or method
+named 105/22 err 0x80010002 snowblind protocol 105 method 22: unsupported protocol or method
+named 105/23 err 0x80010002 snowblind protocol 105 method 23: unsupported protocol or method
+named 105/24 err 0x80010002 snowblind protocol 105 method 24: unsupported protocol or method
+named 105/25 err 0x80010002 snowblind protocol 105 method 25: unsupported protocol or method
+named 105/26 err 0x80010002 snowblind protocol 105 method 26: unsupported protocol or method
+named 105/27 err 0x80010002 snowblind protocol 105 method 27: unsupported protocol or method
+named 105/28 err 0x80010002 snowblind protocol 105 method 28: unsupported protocol or method
+named 105/29 err 0x80010002 snowblind protocol 105 method 29: unsupported protocol or method
+named 105/30 err 0x80010002 snowblind protocol 105 method 30: unsupported protocol or method
+named 105/31 err 0x80010002 snowblind protocol 105 method 31: unsupported protocol or method
+named 105/32 err 0x80010002 snowblind protocol 105 method 32: unsupported protocol or method
+named 105/33 err 0x80010002 snowblind protocol 105 method 33: unsupported protocol or method
+named 105/34 err 0x80010002 snowblind protocol 105 method 34: unsupported protocol or method
+named 105/35 err 0x80010002 snowblind protocol 105 method 35: unsupported protocol or method
+named 105/36 err 0x80010002 snowblind protocol 105 method 36: unsupported protocol or method
+named 105/37 err 0x80010002 snowblind protocol 105 method 37: unsupported protocol or method
+named 105/38 err 0x80010002 snowblind protocol 105 method 38: unsupported protocol or method
+named 105/39 err 0x80010002 snowblind protocol 105 method 39: unsupported protocol or method
+named 105/40 err 0x80010002 snowblind protocol 105 method 40: unsupported protocol or method
+named 105/41 err 0x80010002 snowblind protocol 105 method 41: unsupported protocol or method
+named 105/42 err 0x80010002 snowblind protocol 105 method 42: unsupported protocol or method
+named 105/43 err 0x80010002 snowblind protocol 105 method 43: unsupported protocol or method
+named 105/44 err 0x80010002 snowblind protocol 105 method 44: unsupported protocol or method
+named 105/45 err 0x80010002 snowblind protocol 105 method 45: unsupported protocol or method
+named 105/46 err 0x80010002 snowblind protocol 105 method 46: unsupported protocol or method
+named 105/47 err 0x80010002 snowblind protocol 105 method 47: unsupported protocol or method
+named 105/48 err 0x80010002 snowblind protocol 105 method 48: unsupported protocol or method
+named 109/1 err 0x80010002 snowblind protocol 109 method 1: unsupported protocol or method
+named 109/2 err 0x80010002 snowblind protocol 109 method 2: unsupported protocol or method
+named 109/3 err 0x80010002 snowblind protocol 109 method 3: unsupported protocol or method
+named 109/4 err 0x80010002 snowblind protocol 109 method 4: unsupported protocol or method
+named 109/5 err 0x80010002 snowblind protocol 109 method 5: unsupported protocol or method
+named 109/6 err 0x80010002 snowblind protocol 109 method 6: unsupported protocol or method
+named 109/7 err 0x80010002 snowblind protocol 109 method 7: unsupported protocol or method
+named 109/8 err 0x80010002 snowblind protocol 109 method 8: unsupported protocol or method
+named 109/9 err 0x80010002 snowblind protocol 109 method 9: unsupported protocol or method
+named 109/10 err 0x80010002 snowblind protocol 109 method 10: unsupported protocol or method
+named 109/11 err 0x80010002 snowblind protocol 109 method 11: unsupported protocol or method
+named 109/12 err 0x80010002 snowblind protocol 109 method 12: unsupported protocol or method
+named 109/13 err 0x80010002 snowblind protocol 109 method 13: unsupported protocol or method
+named 109/14 err 0x80010002 snowblind protocol 109 method 14: unsupported protocol or method
+named 109/15 err 0x80010002 snowblind protocol 109 method 15: unsupported protocol or method
+named 109/16 err 0x80010002 snowblind protocol 109 method 16: unsupported protocol or method
+named 109/17 err 0x80010002 snowblind protocol 109 method 17: unsupported protocol or method
+named 109/18 err 0x80010002 snowblind protocol 109 method 18: unsupported protocol or method
+named 109/19 err 0x80010002 snowblind protocol 109 method 19: unsupported protocol or method
+named 109/20 err 0x80010002 snowblind protocol 109 method 20: unsupported protocol or method
+named 109/21 err 0x80010002 snowblind protocol 109 method 21: unsupported protocol or method
+named 109/22 err 0x80010002 snowblind protocol 109 method 22: unsupported protocol or method
+named 109/23 err 0x80010002 snowblind protocol 109 method 23: unsupported protocol or method
+named 109/24 err 0x80010002 snowblind protocol 109 method 24: unsupported protocol or method
+named 109/25 err 0x80010002 snowblind protocol 109 method 25: unsupported protocol or method
+named 109/26 err 0x80010002 snowblind protocol 109 method 26: unsupported protocol or method
+named 109/27 err 0x80010002 snowblind protocol 109 method 27: unsupported protocol or method
+named 109/28 err 0x80010002 snowblind protocol 109 method 28: unsupported protocol or method
+named 109/29 err 0x80010002 snowblind protocol 109 method 29: unsupported protocol or method
+named 109/30 err 0x80010002 snowblind protocol 109 method 30: unsupported protocol or method
+named 109/31 err 0x80010002 snowblind protocol 109 method 31: unsupported protocol or method
+named 109/32 err 0x80010002 snowblind protocol 109 method 32: unsupported protocol or method
+named 109/33 err 0x80010002 snowblind protocol 109 method 33: unsupported protocol or method
+named 109/34 err 0x80010002 snowblind protocol 109 method 34: unsupported protocol or method
+named 109/35 err 0x80010002 snowblind protocol 109 method 35: unsupported protocol or method
+named 109/36 err 0x80010002 snowblind protocol 109 method 36: unsupported protocol or method
+named 109/37 err 0x80010002 snowblind protocol 109 method 37: unsupported protocol or method
+named 109/38 err 0x80010002 snowblind protocol 109 method 38: unsupported protocol or method
+named 109/39 err 0x80010002 snowblind protocol 109 method 39: unsupported protocol or method
+named 109/40 err 0x80010002 snowblind protocol 109 method 40: unsupported protocol or method
+named 109/41 err 0x80010002 snowblind protocol 109 method 41: unsupported protocol or method
+named 109/42 err 0x80010002 snowblind protocol 109 method 42: unsupported protocol or method
+named 109/43 err 0x80010002 snowblind protocol 109 method 43: unsupported protocol or method
+named 109/44 err 0x80010002 snowblind protocol 109 method 44: unsupported protocol or method
+named 109/45 err 0x80010002 snowblind protocol 109 method 45: unsupported protocol or method
+named 109/46 err 0x80010002 snowblind protocol 109 method 46: unsupported protocol or method
+named 109/47 err 0x80010002 snowblind protocol 109 method 47: unsupported protocol or method
+named 109/48 err 0x80010002 snowblind protocol 109 method 48: unsupported protocol or method
+named 112/1 err 0x80010002 snowblind protocol 112 method 1: unsupported protocol or method
+named 112/2 err 0x80010002 snowblind protocol 112 method 2: unsupported protocol or method
+named 112/3 err 0x80010002 snowblind protocol 112 method 3: unsupported protocol or method
+named 112/4 err 0x80010002 snowblind protocol 112 method 4: unsupported protocol or method
+named 112/5 err 0x80010002 snowblind protocol 112 method 5: unsupported protocol or method
+named 112/6 err 0x80010002 snowblind protocol 112 method 6: unsupported protocol or method
+named 112/7 err 0x80010002 snowblind protocol 112 method 7: unsupported protocol or method
+named 112/8 err 0x80010002 snowblind protocol 112 method 8: unsupported protocol or method
+named 112/9 err 0x80010002 snowblind protocol 112 method 9: unsupported protocol or method
+named 112/10 err 0x80010002 snowblind protocol 112 method 10: unsupported protocol or method
+named 112/11 err 0x80010002 snowblind protocol 112 method 11: unsupported protocol or method
+named 112/12 err 0x80010002 snowblind protocol 112 method 12: unsupported protocol or method
+named 112/13 err 0x80010002 snowblind protocol 112 method 13: unsupported protocol or method
+named 112/14 err 0x80010002 snowblind protocol 112 method 14: unsupported protocol or method
+named 112/15 err 0x80010002 snowblind protocol 112 method 15: unsupported protocol or method
+named 112/16 err 0x80010002 snowblind protocol 112 method 16: unsupported protocol or method
+named 112/17 err 0x80010002 snowblind protocol 112 method 17: unsupported protocol or method
+named 112/18 err 0x80010002 snowblind protocol 112 method 18: unsupported protocol or method
+named 112/19 err 0x80010002 snowblind protocol 112 method 19: unsupported protocol or method
+named 112/20 err 0x80010002 snowblind protocol 112 method 20: unsupported protocol or method
+named 112/21 err 0x80010002 snowblind protocol 112 method 21: unsupported protocol or method
+named 112/22 err 0x80010002 snowblind protocol 112 method 22: unsupported protocol or method
+named 112/23 err 0x80010002 snowblind protocol 112 method 23: unsupported protocol or method
+named 112/24 err 0x80010002 snowblind protocol 112 method 24: unsupported protocol or method
+named 112/25 err 0x80010002 snowblind protocol 112 method 25: unsupported protocol or method
+named 112/26 err 0x80010002 snowblind protocol 112 method 26: unsupported protocol or method
+named 112/27 err 0x80010002 snowblind protocol 112 method 27: unsupported protocol or method
+named 112/28 err 0x80010002 snowblind protocol 112 method 28: unsupported protocol or method
+named 112/29 err 0x80010002 snowblind protocol 112 method 29: unsupported protocol or method
+named 112/30 err 0x80010002 snowblind protocol 112 method 30: unsupported protocol or method
+named 112/31 err 0x80010002 snowblind protocol 112 method 31: unsupported protocol or method
+named 112/32 err 0x80010002 snowblind protocol 112 method 32: unsupported protocol or method
+named 112/33 err 0x80010002 snowblind protocol 112 method 33: unsupported protocol or method
+named 112/34 err 0x80010002 snowblind protocol 112 method 34: unsupported protocol or method
+named 112/35 err 0x80010002 snowblind protocol 112 method 35: unsupported protocol or method
+named 112/36 err 0x80010002 snowblind protocol 112 method 36: unsupported protocol or method
+named 112/37 err 0x80010002 snowblind protocol 112 method 37: unsupported protocol or method
+named 112/38 err 0x80010002 snowblind protocol 112 method 38: unsupported protocol or method
+named 112/39 err 0x80010002 snowblind protocol 112 method 39: unsupported protocol or method
+named 112/40 err 0x80010002 snowblind protocol 112 method 40: unsupported protocol or method
+named 112/41 err 0x80010002 snowblind protocol 112 method 41: unsupported protocol or method
+named 112/42 err 0x80010002 snowblind protocol 112 method 42: unsupported protocol or method
+named 112/43 err 0x80010002 snowblind protocol 112 method 43: unsupported protocol or method
+named 112/44 err 0x80010002 snowblind protocol 112 method 44: unsupported protocol or method
+named 112/45 err 0x80010002 snowblind protocol 112 method 45: unsupported protocol or method
+named 112/46 err 0x80010002 snowblind protocol 112 method 46: unsupported protocol or method
+named 112/47 err 0x80010002 snowblind protocol 112 method 47: unsupported protocol or method
+named 112/48 err 0x80010002 snowblind protocol 112 method 48: unsupported protocol or method
+named 115/1 err 0x80010002 snowblind protocol 115 method 1: unsupported protocol or method
+named 115/2 err 0x80010002 snowblind protocol 115 method 2: unsupported protocol or method
+named 115/3 err 0x80010002 snowblind protocol 115 method 3: unsupported protocol or method
+named 115/4 err 0x80010002 snowblind protocol 115 method 4: unsupported protocol or method
+named 115/5 err 0x80010002 snowblind protocol 115 method 5: unsupported protocol or method
+named 115/6 err 0x80010002 snowblind protocol 115 method 6: unsupported protocol or method
+named 115/7 err 0x80010002 snowblind protocol 115 method 7: unsupported protocol or method
+named 115/8 err 0x80010002 snowblind protocol 115 method 8: unsupported protocol or method
+named 115/9 err 0x80010002 snowblind protocol 115 method 9: unsupported protocol or method
+named 115/10 err 0x80010002 snowblind protocol 115 method 10: unsupported protocol or method
+named 115/11 err 0x80010002 snowblind protocol 115 method 11: unsupported protocol or method
+named 115/12 err 0x80010002 snowblind protocol 115 method 12: unsupported protocol or method
+named 115/13 err 0x80010002 snowblind protocol 115 method 13: unsupported protocol or method
+named 115/14 err 0x80010002 snowblind protocol 115 method 14: unsupported protocol or method
+named 115/15 err 0x80010002 snowblind protocol 115 method 15: unsupported protocol or method
+named 115/16 err 0x80010002 snowblind protocol 115 method 16: unsupported protocol or method
+named 115/17 err 0x80010002 snowblind protocol 115 method 17: unsupported protocol or method
+named 115/18 err 0x80010002 snowblind protocol 115 method 18: unsupported protocol or method
+named 115/19 err 0x80010002 snowblind protocol 115 method 19: unsupported protocol or method
+named 115/20 err 0x80010002 snowblind protocol 115 method 20: unsupported protocol or method
+named 115/21 err 0x80010002 snowblind protocol 115 method 21: unsupported protocol or method
+named 115/22 err 0x80010002 snowblind protocol 115 method 22: unsupported protocol or method
+named 115/23 err 0x80010002 snowblind protocol 115 method 23: unsupported protocol or method
+named 115/24 err 0x80010002 snowblind protocol 115 method 24: unsupported protocol or method
+named 115/25 err 0x80010002 snowblind protocol 115 method 25: unsupported protocol or method
+named 115/26 err 0x80010002 snowblind protocol 115 method 26: unsupported protocol or method
+named 115/27 err 0x80010002 snowblind protocol 115 method 27: unsupported protocol or method
+named 115/28 err 0x80010002 snowblind protocol 115 method 28: unsupported protocol or method
+named 115/29 err 0x80010002 snowblind protocol 115 method 29: unsupported protocol or method
+named 115/30 err 0x80010002 snowblind protocol 115 method 30: unsupported protocol or method
+named 115/31 err 0x80010002 snowblind protocol 115 method 31: unsupported protocol or method
+named 115/32 err 0x80010002 snowblind protocol 115 method 32: unsupported protocol or method
+named 115/33 err 0x80010002 snowblind protocol 115 method 33: unsupported protocol or method
+named 115/34 err 0x80010002 snowblind protocol 115 method 34: unsupported protocol or method
+named 115/35 err 0x80010002 snowblind protocol 115 method 35: unsupported protocol or method
+named 115/36 err 0x80010002 snowblind protocol 115 method 36: unsupported protocol or method
+named 115/37 err 0x80010002 snowblind protocol 115 method 37: unsupported protocol or method
+named 115/38 err 0x80010002 snowblind protocol 115 method 38: unsupported protocol or method
+named 115/39 err 0x80010002 snowblind protocol 115 method 39: unsupported protocol or method
+named 115/40 err 0x80010002 snowblind protocol 115 method 40: unsupported protocol or method
+named 115/41 err 0x80010002 snowblind protocol 115 method 41: unsupported protocol or method
+named 115/42 err 0x80010002 snowblind protocol 115 method 42: unsupported protocol or method
+named 115/43 err 0x80010002 snowblind protocol 115 method 43: unsupported protocol or method
+named 115/44 err 0x80010002 snowblind protocol 115 method 44: unsupported protocol or method
+named 115/45 err 0x80010002 snowblind protocol 115 method 45: unsupported protocol or method
+named 115/46 err 0x80010002 snowblind protocol 115 method 46: unsupported protocol or method
+named 115/47 err 0x80010002 snowblind protocol 115 method 47: unsupported protocol or method
+named 115/48 err 0x80010002 snowblind protocol 115 method 48: unsupported protocol or method

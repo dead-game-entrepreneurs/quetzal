@@ -11,13 +11,18 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/game"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
 
 	"github.com/princebyyourlogic/quetzal/internal/service/ranking"
 	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
 	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
+	"github.com/princebyyourlogic/quetzal/internal/title"
 )
+
+// ChecksumSeed is the transport checksum seed.
+const ChecksumSeed = 0x02
 
 var rankingSpec = ranking.Spec{Description: "BO3Stats", Name: "BO3Stats"}
 
@@ -60,15 +65,28 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	friends.online = lobbies.online
 	friends.clan = clans.abbreviation
 	var auxiliary []game.UDPService
-	var reserved []game.PortRange
 	if c.RelayMode != "direct" {
-		relay, err := peerrelay.New(peerrelay.Options{Config: c.relayConfig(), Log: log})
+		relay, err := peerrelay.New(peerrelay.Options{Config: c.Relay(), Log: log})
 		if err != nil {
 			return game.Definition{}, err
 		}
 		lobbies.relay, lobbies.relayMode = relay, c.RelayMode
 		auxiliary = append(auxiliary, relay)
-		reserved = append(reserved, game.PortRange{First: int(c.RelayFirstPort), Last: int(c.RelayLastPort)})
+	}
+	rpcs := &startup{ranking: rankings, sessions: lobbies, accounts: store, clans: clans, friends: friends, stats: stats}
+	router := service.NewRouter("snowblind", log)
+	// MatchMaking (BO3Match/BO3Round and the Ranking gathering), Competition,
+	// MatchMakingExt, BO3Stats (101), clans (102) and friends (103).
+	for _, protocol := range []byte{21, 26, 50, 101, 102, 103} {
+		router.Protocol(protocol, rpcs.handle)
+	}
+	hooks := rendezvous.Options{
+		ValidateAccountData: accounts.ValidateEidos,
+		GameRegistered:      lobbies.registered, GameDisconnect: lobbies.disconnect,
+		GameProbe: lobbies.probe, GameConnectionURLs: lobbies.connectionURLs,
+	}
+	if lobbies.relay != nil {
+		hooks.GameProbeInstructions = lobbies.relay.DrainInstructions
 	}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/connectivity" && r.Method == http.MethodGet {
@@ -83,31 +101,18 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 		}
 		patchHandler(log).ServeHTTP(w, r)
 	})
+	// The older SDK's packet codec consumes the rest of each datagram, so
+	// DATA packets omit the size field.
+	transport := title.Payload(ChecksumSeed, c.PayloadMode)
+	transport.ImplicitPayloadSize = true
 	return game.Definition{
 		Key: "snowblind", Game: "snowblind", Bind: c.Bind.String(),
 		UDPPorts:  []int{int(c.AuthPort), int(c.SecurePort)},
 		HTTPPaths: []string{"/psb1a/"}, HTTP: handler, Mode: "backend_experimental",
-		Auxiliary: auxiliary, ReservedUDP: reserved,
+		Auxiliary: auxiliary, ReservedUDP: c.RelayPool(),
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
-			title := &startup{ranking: rankings, sessions: lobbies, accounts: store, clans: clans, friends: friends, stats: stats}
-			options := rendezvous.Options{
-				PublicIP: c.PublicIP, ServerPID: 2, PrincipalKey: key, Store: store, Log: log,
-				ValidateAccountData: accounts.ValidateEidos, GameRPC: title.handle,
-				GameRegistered: lobbies.registered, GameDisconnect: lobbies.disconnect,
-				GameProbe: lobbies.probe, GameConnectionURLs: lobbies.connectionURLs,
-			}
-			if lobbies.relay != nil {
-				options.GameProbeInstructions = lobbies.relay.DrainInstructions
-			}
-			transport := prudp.Options{
-				ImplicitPayloadSize: true, ChecksumSeed: 0x02, Log: log, Observe: observe,
-				PlainPayload: c.PayloadMode == "plain", RawPayload: c.PayloadMode == "raw",
-			}
-			endpoints, err := rendezvous.NewEndpoints(sockets, options, [2]prudp.Options{transport, transport})
-			if err != nil {
-				return nil, err
-			}
-			return []game.UDPService{endpoints[0], endpoints[1]}, nil
+			return title.Endpoints(sockets, observe, title.Services{Name: "snowblind", PublicIP: c.PublicIP, Key: key, Accounts: store, Log: log,
+				Transport: title.Same(transport), Rendezvous: hooks, Router: router})
 		},
 	}, nil
 }

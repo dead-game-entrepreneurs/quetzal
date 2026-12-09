@@ -13,6 +13,8 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 
 	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 const (
@@ -272,7 +274,7 @@ func (s *clanStore) handle(pid uint32, request rmc.Request) ([]byte, error) {
 		}
 		return clanStatus(clanNotMember)
 	default:
-		return nil, errors.New("unsupported Snowblind clan method")
+		return nil, service.Unsupported("unsupported Snowblind clan method")
 	}
 }
 

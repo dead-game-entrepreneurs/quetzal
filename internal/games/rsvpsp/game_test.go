@@ -284,11 +284,11 @@ func startWithLog(t *testing.T, log *slog.Logger) adapter {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{}, 2)
-	for _, conn := range conns {
-		service, err := def.NewUDP(conn, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
+	services, err := def.NewServices(conns, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, service := range services {
 		go func() { _ = service.Serve(ctx); done <- struct{}{} }()
 		t.Cleanup(func() { _ = service.Close() })
 	}

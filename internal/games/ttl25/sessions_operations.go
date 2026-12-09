@@ -3,7 +3,6 @@ package ttl25
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"sort"
 	"strconv"
 
@@ -11,17 +10,19 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
-func (r *rankingReader) ids(limit uint32) []uint32 {
-	n := r.u32()
+func readIDs(r *ddl.Reader, limit uint32) []uint32 {
+	n := r.U32()
 	if n > limit {
-		r.err = ddl.ErrMalformed
+		r.Fail()
 		return nil
 	}
 	ids := make([]uint32, n)
 	for i := range ids {
-		ids[i] = r.u32()
+		ids[i] = r.U32()
 	}
 	return ids
 }
@@ -36,9 +37,9 @@ func (s *sessionRegistry) listLocked(ids []uint32, offset, count uint32) []byte 
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	start := min(uint64(offset), uint64(len(ids)))
 	end := min(start+uint64(count), uint64(len(ids)))
-	b := rankingU32(nil, uint32(end-start))
+	b := ddl.AppendU32(nil, uint32(end-start))
 	for _, id := range ids[start:end] {
-		b = rankingAny(b, s.rooms[id].data)
+		b = ddl.AppendAny(b, s.rooms[id].data)
 	}
 	return b
 }
@@ -50,7 +51,7 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 	if request.Method == 4 {
 		return s.update(peer, pid, request.Args)
 	}
-	r := rankingReader{b: request.Args}
+	r := ddl.NewReader(request.Args)
 	owner := ownerOf(peer, pid)
 	var gid, target, offset uint32
 	count := uint32(100)
@@ -58,26 +59,26 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 	var message string
 	switch request.Method {
 	case 5, 8, 14:
-		gid = r.u32()
-		ids = r.ids(32)
-		message = r.strLimit(512)
+		gid = r.U32()
+		ids = readIDs(r, 32)
+		message = r.String(512)
 	case 6, 7:
-		gid = r.u32()
-		message = r.strLimit(512)
+		gid = r.U32()
+		message = r.String(512)
 	case 9, 21:
-		gid = r.u32()
+		gid = r.U32()
 	case 10:
 	case 20, 23:
-		ids = r.ids(256)
+		ids = readIDs(r, 256)
 	case 22:
-		target = r.u32()
-		offset, count = r.u32(), r.u32()
+		target = r.U32()
+		offset, count = r.U32(), r.U32()
 	case 24:
-		offset, count = r.u32(), r.u32()
+		offset, count = r.U32(), r.U32()
 	default:
-		return nil, errors.New("unsupported gathering operation")
+		return nil, service.Unsupported("unsupported gathering operation")
 	}
-	if !r.done() || count > 100 {
+	if !r.Done() || count > 100 {
 		return nil, ddl.ErrMalformed
 	}
 	if request.Method == 6 {
@@ -87,7 +88,7 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 		if !invited {
 			return boolReply(false), nil
 		}
-		return s.lobby(peer, pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), message)})
+		return s.lobby(peer, pid, rmc.Request{Method: 11, Args: ddl.AppendString(ddl.AppendU32(nil, gid), message)})
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -175,19 +176,19 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 			}
 			return v[i].gid < v[j].gid
 		})
-		b := rankingU32(nil, uint32(len(v)))
+		b := ddl.AppendU32(nil, uint32(len(v)))
 		for _, inv := range v {
-			b = rankingU32(b, inv.gid)
-			b = rankingU32(b, inv.to)
-			b = rankingString(b, inv.message)
+			b = ddl.AppendU32(b, inv.gid)
+			b = ddl.AppendU32(b, inv.to)
+			b = ddl.AppendString(b, inv.message)
 		}
 		return b, nil
 	case 21:
 		_, member := room.members[owner]
 		if !exists || !room.migrationUntil.IsZero() && !member {
-			return append(boolReply(false), rankingAny(nil, ddl.AnyData{})...), nil
+			return append(boolReply(false), ddl.AppendAny(nil, ddl.AnyData{})...), nil
 		}
-		return rankingAny(boolReply(true), room.data), nil
+		return ddl.AppendAny(boolReply(true), room.data), nil
 	case 20, 22, 23, 24:
 		selected := []uint32{}
 		wanted := map[uint32]bool{}
@@ -217,18 +218,18 @@ func (s *sessionRegistry) operation(peer prudp.Peer, pid uint32, request rmc.Req
 		}
 		return s.listLocked(selected, offset, count), nil
 	}
-	return nil, errors.New("unsupported gathering operation")
+	return nil, service.Unsupported("unsupported gathering operation")
 }
 
 func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]byte, error) {
-	r := rankingReader{b: args}
-	kind := r.str()
-	n := r.u32()
+	r := ddl.NewReader(args)
+	kind := r.String(255)
+	n := r.U32()
 	if n > 2048 {
 		return nil, ddl.ErrMalformed
 	}
-	data := r.take(int(n))
-	if !r.done() || len(data) < 16 {
+	data := r.Raw(int(n))
+	if !r.Done() || len(data) < 16 {
 		return nil, ddl.ErrMalformed
 	}
 	id := binary.LittleEndian.Uint32(data[4:])
@@ -236,7 +237,7 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	for i := 4; i < 16; i++ {
 		clean[i] = 0
 	}
-	parsed, fields, err := readNewSession(rankingAny(nil, ddl.AnyData{Type: kind, Payload: clean}))
+	parsed, fields, err := readNewSession(ddl.AppendAny(nil, ddl.AnyData{Type: kind, Payload: clean}))
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +263,7 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	// neither supplied identity is ever used to grant ownership.
 	binary.LittleEndian.PutUint32(room.data.Payload[8:], pid)
 	binary.LittleEndian.PutUint32(room.data.Payload[12:], pid)
-	room.input = rankingAny(nil, ddl.AnyData{Type: kind, Payload: clean})
+	room.input = ddl.AppendAny(nil, ddl.AnyData{Type: kind, Payload: clean})
 	if kind == "TTLRound" {
 		// These are authenticated server associations, not client wire fields.
 		// A normal round update must retain the ranking selected by 26/2.
@@ -295,16 +296,16 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 }
 
 func (c *community) findRooms(request rmc.Request) ([]byte, error) {
-	r := rankingReader{b: request.Args}
+	r := ddl.NewReader(request.Args)
 	level := ""
 	ranking, diff := uint32(0), uint32(0)
 	if request.Method == 1 {
-		level = r.str()
+		level = r.String(255)
 	} else {
-		ranking, diff = r.u32(), r.u32()
+		ranking, diff = r.U32(), r.U32()
 	}
-	offset, count := r.u32(), r.u32()
-	if !r.done() || count > 100 {
+	offset, count := r.U32(), r.U32()
+	if !r.Done() || count > 100 {
 		return nil, ddl.ErrMalformed
 	}
 	c.sessions.mu.Lock()

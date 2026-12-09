@@ -11,6 +11,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 type participant struct {
@@ -88,7 +90,7 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]b
 		return s.search(request.Args)
 	}
 	if request.Protocol != 21 && !(request.Protocol == 50 && request.Method == 2) {
-		return nil, errors.New("unsupported Commandos protocol")
+		return nil, service.Unsupported("unsupported Commandos protocol")
 	}
 	r := ddl.NewReader(request.Args)
 	id := r.U32()
@@ -104,7 +106,7 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]b
 			state = r.U32()
 		case 13, 16:
 		default:
-			return nil, errors.New("unsupported Commandos matchmaking method")
+			return nil, service.Unsupported("unsupported Commandos matchmaking method")
 		}
 	}
 	if !r.Done() {
@@ -196,7 +198,7 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]b
 		room.data.State = state
 		return boolResult(true)
 	}
-	return nil, errors.New("unsupported Commandos matchmaking method")
+	return nil, service.Unsupported("unsupported Commandos matchmaking method")
 }
 
 // Caller holds s.mu. Counts are native host reports, not a backend capacity.

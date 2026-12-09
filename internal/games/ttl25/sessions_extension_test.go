@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 func TestMatchmakingExtensionQueriesAndParticipationCleanup(t *testing.T) {
@@ -28,49 +30,49 @@ func TestMatchmakingExtensionQueriesAndParticipationCleanup(t *testing.T) {
 		if !who.host {
 			peer = f.pb
 		}
-		b, err = s.lobby(peer, who.pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "joined")})
+		b, err = s.lobby(peer, who.pid, rmc.Request{Method: 11, Args: ddl.AppendString(ddl.AppendU32(nil, gid), "joined")})
 		if err != nil || len(b) != 1 || b[0] != 1 {
 			t.Fatal("participate", err)
 		}
 	}
-	b, err = s.lobby(f.pa, f.a.PID, rmc.Request{Method: 26, Args: rankingString(rankingU32(nil, gid), hostURL)})
+	b, err = s.lobby(f.pa, f.a.PID, rmc.Request{Method: 26, Args: ddl.AppendString(ddl.AppendU32(nil, gid), hostURL)})
 	if err != nil || b[0] != 1 {
 		t.Fatal("publish", err)
 	}
-	query := append(rankingU32(nil, gid), 1)
+	query := append(ddl.AppendU32(nil, gid), 1)
 	b, err = s.extension(f.pb, f.b.PID, rmc.Request{Method: 2, Args: query})
-	r := rankingReader{b: b}
-	if err != nil || r.u32() != 2 || r.u32() != f.a.PID || r.u32() != f.b.PID || !r.done() {
+	r := ddl.NewReader(b)
+	if err != nil || r.U32() != 2 || r.U32() != f.a.PID || r.U32() != f.b.PID || !r.Done() {
 		t.Fatal("extension PID list", err)
 	}
 	b, err = s.extension(f.pb, f.b.PID, rmc.Request{Method: 3, Args: query})
-	r = rankingReader{b: b}
-	if err != nil || r.u32() != 2 {
+	r = ddl.NewReader(b)
+	if err != nil || r.U32() != 2 {
 		t.Fatal("extension details count", err)
 	}
 	for _, pid := range []uint32{f.a.PID, f.b.PID} {
-		if r.u32() != pid || r.str() != f.c.accountName(pid) || r.str() != "joined" {
+		if r.U32() != pid || r.String(255) != f.c.accountName(pid) || r.String(255) != "joined" {
 			t.Fatal("extension participant fields")
 		}
 	}
-	if !r.done() {
+	if !r.Done() {
 		t.Fatal("extension participant tail")
 	}
-	ids := rankingU32(rankingU32(rankingU32(rankingU32(nil, 3), gid), 99999), gid)
+	ids := ddl.AppendU32(ddl.AppendU32(ddl.AppendU32(ddl.AppendU32(nil, 3), gid), 99999), gid)
 	b, err = s.extension(f.pb, f.b.PID, rmc.Request{Method: 4, Args: ids})
-	r = rankingReader{b: b}
-	if err != nil || r.u32() != 1 || r.u32() != gid || r.u32() != 2 || r.str() != hostURL || r.str() != nativeStationURL(guestURL) || !r.done() {
+	r = ddl.NewReader(b)
+	if err != nil || r.U32() != 1 || r.U32() != gid || r.U32() != 2 || r.String(255) != hostURL || r.String(255) != nativeStationURL(guestURL) || !r.Done() {
 		t.Fatal("grouped URL wire layout", err)
 	}
 	for _, m := range []uint32{2, 3} {
-		if _, err := s.extension(f.pb, f.b.PID, rmc.Request{Method: m, Args: append(rankingU32(nil, gid), 2)}); err == nil {
+		if _, err := s.extension(f.pb, f.b.PID, rmc.Request{Method: m, Args: append(ddl.AppendU32(nil, gid), 2)}); err == nil {
 			t.Fatal("invalid extension bool")
 		}
 		if _, err := s.extension(f.pb, f.b.PID, rmc.Request{Method: m, Args: append(append([]byte(nil), query...), 0)}); err == nil {
 			t.Fatal("extension trailing input")
 		}
 	}
-	leave := rankingString(rankingU32(nil, gid), "Ending session participation")
+	leave := ddl.AppendString(ddl.AppendU32(nil, gid), "Ending session participation")
 	b, err = s.extension(f.pb, f.a.PID, rmc.Request{Method: 1, Args: leave})
 	if err != nil || b[0] != 0 {
 		t.Fatal("other connection removed host", err)

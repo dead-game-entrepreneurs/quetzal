@@ -21,6 +21,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
 	"github.com/princebyyourlogic/quetzal/internal/storage/jsonfile"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 type clanRecord struct {
@@ -200,16 +202,6 @@ func boolReply(v bool) []byte {
 	}
 	return []byte{0}
 }
-func (r *rankingReader) boolean() bool {
-	b := r.take(1)
-	if b == nil {
-		return false
-	}
-	if b[0] > 1 {
-		r.err = ddl.ErrMalformed
-	}
-	return b[0] != 0
-}
 func (c *community) accountName(pid uint32) string {
 	a, ok := c.accounts.LookupPID(pid)
 	if !ok {
@@ -238,9 +230,9 @@ func sortedPIDs(m map[uint32]bool) []uint32 {
 	return ids
 }
 func appendIDs(b []byte, ids []uint32) []byte {
-	b = rankingU32(b, uint32(len(ids)))
+	b = ddl.AppendU32(b, uint32(len(ids)))
 	for _, id := range ids {
-		b = rankingU32(b, id)
+		b = ddl.AppendU32(b, id)
 	}
 	return b
 }
@@ -254,7 +246,7 @@ func clanInviteKey(cid, pid uint32) string {
 
 func (c *community) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
 	if request.Protocol != 101 {
-		return nil, errors.New("unsupported community protocol")
+		return nil, service.Unsupported("unsupported community protocol")
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -275,12 +267,12 @@ func (c *community) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]
 	case request.Method == 39:
 		return c.accountInfo(pid, request.Args)
 	case request.Method == 38:
-		r := rankingReader{b: request.Args}
-		locale := r.strLimit(64)
-		if !r.done() {
+		r := ddl.NewReader(request.Args)
+		locale := r.String(64)
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
-		return rankingString(nil, c.motd.message(locale)), nil
+		return ddl.AppendString(nil, c.motd.message(locale)), nil
 	default:
 		return socialBootstrap(request)
 	}
@@ -306,9 +298,9 @@ func (c *community) presence(pid uint32) (string, bool) {
 }
 
 func (c *community) competition(pid uint32, args []byte) ([]byte, error) {
-	r := rankingReader{b: args}
-	gid := r.u32()
-	if !r.done() {
+	r := ddl.NewReader(args)
+	gid := r.U32()
+	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
 	if gid != 1 {

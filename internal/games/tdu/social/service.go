@@ -10,11 +10,13 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 
 	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 var (
 	ErrRequest     = errors.New("malformed TDU friend roster request")
-	ErrUnsupported = errors.New("unsupported TDU social operation")
+	ErrUnsupported = service.Unsupported("unsupported TDU social operation")
 	ErrAccount     = errors.New("TDU friend roster requires a named tenant account")
 	ErrRoster      = errors.New("invalid TDU friend roster source")
 )

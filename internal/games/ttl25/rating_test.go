@@ -11,6 +11,8 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 )
 
 func performance(law bool, kills, deaths float32) []float32 {
@@ -56,13 +58,13 @@ func TestRatingUsesFAQWorkedExampleAndSurvivesReplayAndReload(t *testing.T) {
 	}
 	gid := binary.LittleEndian.Uint32(b)
 	wantBool(t, mustRatingRegistration(t, s, f.pa, f.a.PID, gid), true)
-	b, err = s.update(f.pa, f.a.PID, rankingAny(nil, s.rooms[gid].data))
+	b, err = s.update(f.pa, f.a.PID, ddl.AppendAny(nil, s.rooms[gid].data))
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantBool(t, b, true)
 	for i, pid := range ids {
-		b, err = s.lobby(peers[i], pid, rmc.Request{Method: 11, Args: rankingString(rankingU32(nil, gid), "")})
+		b, err = s.lobby(peers[i], pid, rmc.Request{Method: 11, Args: ddl.AppendString(ddl.AppendU32(nil, gid), "")})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +82,7 @@ func TestRatingUsesFAQWorkedExampleAndSurvivesReplayAndReload(t *testing.T) {
 	}
 	wantBool(t, b, true)
 	for _, i := range []int{2, 0, 3} {
-		communityCall(t, f.c, peers[i], ids[i], 9, append(rankingU32(nil, 87), floatBytes(stats[i])...))
+		communityCall(t, f.c, peers[i], ids[i], 9, append(ddl.AppendU32(nil, 87), floatBytes(stats[i])...))
 	}
 	for i, pid := range ids {
 		if playerRating(f.c.state.Stats[pid]) != before[i] {
@@ -92,7 +94,7 @@ func TestRatingUsesFAQWorkedExampleAndSurvivesReplayAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.c = loaded
-	communityCall(t, f.c, peers[1], ids[1], 9, append(rankingU32(nil, 87), floatBytes(stats[1])...))
+	communityCall(t, f.c, peers[1], ids[1], 9, append(ddl.AppendU32(nil, 87), floatBytes(stats[1])...))
 	// The published rounded example is A=1600 B=2005 C=1415 D=1780.
 	for i, want := range []float64{1600, 2005, 1415, 1780} {
 		if got := playerRating(f.c.state.Stats[ids[i]]); got != want {
@@ -100,7 +102,7 @@ func TestRatingUsesFAQWorkedExampleAndSurvivesReplayAndReload(t *testing.T) {
 		}
 	}
 	for i, pid := range ids {
-		communityCall(t, f.c, peers[i], pid, 9, append(rankingU32(nil, 87), floatBytes(stats[i])...))
+		communityCall(t, f.c, peers[i], pid, 9, append(ddl.AppendU32(nil, 87), floatBytes(stats[i])...))
 	}
 	b, err = f.c.gatheringReport(f.pa, f.a.PID, args)
 	if err != nil {
@@ -113,17 +115,17 @@ func TestRatingUsesFAQWorkedExampleAndSurvivesReplayAndReload(t *testing.T) {
 	if clanSkill(f.c.state.Clans[1]) != 1601 {
 		t.Fatal("clan did not receive exactly one point for a rating increase")
 	}
-	r := rankingReader{b: communityCall(t, f.c, peers[1], ids[1], 6, append(rankingU32(nil, 1), rankingU32(nil, ids[1])...))}
-	if r.u32() != 1 {
+	r := ddl.NewReader(communityCall(t, f.c, peers[1], ids[1], 6, append(ddl.AppendU32(nil, 1), ddl.AppendU32(nil, ids[1])...)))
+	if r.U32() != 1 {
 		t.Fatal("missing stats row")
 	}
-	r.str()
-	r.str()
-	r.u32()
-	r.u32()
-	r.u32()
-	v := r.floats(102)
-	if !r.done() || v[0] != 2005 || v[15] != 1 {
+	r.String(255)
+	r.String(255)
+	r.U32()
+	r.U32()
+	r.U32()
+	v := readFloats(r, 102)
+	if !r.Done() || v[0] != 2005 || v[15] != 1 {
 		t.Fatal("rating/rank did not reach browser/lobby fields", v)
 	}
 }
@@ -149,7 +151,7 @@ func TestUnrankedRoomCannotChangeSkillRatings(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantBool(t, b, true)
-	communityCall(t, f.c, f.pa, f.a.PID, 9, append(rankingU32(nil, 87), floatBytes(performance(true, 50, 0))...))
+	communityCall(t, f.c, f.pa, f.a.PID, 9, append(ddl.AppendU32(nil, 87), floatBytes(performance(true, 50, 0))...))
 	if len(f.c.state.RatingRounds) != 0 || playerRating(f.c.state.Stats[f.a.PID]) != 1600 {
 		t.Fatal("unranked report changed rating")
 	}
@@ -157,7 +159,7 @@ func TestUnrankedRoomCannotChangeSkillRatings(t *testing.T) {
 
 func mustRatingRegistration(t *testing.T, s *sessionRegistry, peer prudp.Peer, pid, gid uint32) []byte {
 	t.Helper()
-	b, err := s.registerCompetitionRound(peer, pid, append(rankingU32(nil, 1), rankingU32(nil, gid)...))
+	b, err := s.registerCompetitionRound(peer, pid, append(ddl.AppendU32(nil, 1), ddl.AppendU32(nil, gid)...))
 	if err != nil {
 		t.Fatal(err)
 	}

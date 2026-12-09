@@ -29,7 +29,7 @@ func snowblindRelayFixture(t *testing.T, mode, publicIP string) (*sessions, *pee
 	c.PublicIP = netip.MustParseAddr(publicIP)
 	c.RelayMode = mode
 	c.RelayLastPort = c.RelayFirstPort + 7
-	r, err := peerrelay.New(peerrelay.Options{Config: c.relayConfig(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Listen: func(uint16) (*net.UDPConn, error) {
+	r, err := peerrelay.New(peerrelay.Options{Config: c.Relay(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Listen: func(uint16) (*net.UDPConn, error) {
 		return net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP("127.0.0.1")})
 	}})
 	if err != nil {

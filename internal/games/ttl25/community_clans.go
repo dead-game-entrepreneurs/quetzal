@@ -12,26 +12,26 @@ const maxClanMembers = 64 // replacement policy; retail server limit not recover
 
 func (c *community) appendClan(b []byte, clan clanRecord, rank uint32) []byte {
 	rank = c.clanRank(clan.ID)
-	b = rankingU32(b, clan.ID)
-	b = rankingString(b, clan.Abbr)
-	b = rankingString(b, clan.Name)
-	b = rankingU32(b, rank)
-	b = rankingU32(b, uint32(c.clanRating(clan)))
-	b = rankingU32(b, 0)
-	b = rankingU32(b, uint32(len(clan.Members)))
-	return rankingString(b, c.accountName(clan.Leader))
+	b = ddl.AppendU32(b, clan.ID)
+	b = ddl.AppendString(b, clan.Abbr)
+	b = ddl.AppendString(b, clan.Name)
+	b = ddl.AppendU32(b, rank)
+	b = ddl.AppendU32(b, uint32(c.clanRating(clan)))
+	b = ddl.AppendU32(b, 0)
+	b = ddl.AppendU32(b, uint32(len(clan.Members)))
+	return ddl.AppendString(b, c.accountName(clan.Leader))
 }
 func (c *community) appendMember(b []byte, viewer, pid uint32, clan clanRecord) []byte {
-	b = rankingU32(b, pid)
-	b = rankingString(b, c.accountName(pid))
-	b = rankingString(b, clan.Abbr)
+	b = ddl.AppendU32(b, pid)
+	b = ddl.AppendString(b, c.accountName(pid))
+	b = ddl.AppendString(b, clan.Abbr)
 	b = append(b, boolReply(clan.Leader == pid && pid != 0)...)
 	b = append(b, boolReply(clan.Members[pid])...)
 	b = append(b, boolReply(c.acceptsInvites(&c.state, pid))...)
 	rooms := c.sessions.forPlayer(pid)
-	b = rankingU32(b, uint32(len(rooms)))
+	b = ddl.AppendU32(b, uint32(len(rooms)))
 	for _, room := range rooms {
-		b = rankingAny(b, room)
+		b = ddl.AppendAny(b, room)
 	}
 	b = append(b, boolReply(c.state.Friends[friendship(viewer, pid)])...)
 	_, online := c.presence(pid)
@@ -39,23 +39,23 @@ func (c *community) appendMember(b []byte, viewer, pid uint32, clan clanRecord) 
 }
 func (c *community) appendClanInvitation(b []byte, inv clanInvitation) []byte {
 	clan := c.state.Clans[inv.Clan]
-	b = rankingU32(b, clan.ID)
-	b = rankingString(b, clan.Abbr)
-	b = rankingString(b, clan.Name)
-	b = rankingString(b, c.accountName(inv.From))
-	b = rankingU32(b, c.clanRank(clan.ID))
-	b = rankingU32(b, uint32(len(clan.Members)))
-	b = rankingString(b, c.accountName(inv.To))
+	b = ddl.AppendU32(b, clan.ID)
+	b = ddl.AppendString(b, clan.Abbr)
+	b = ddl.AppendString(b, clan.Name)
+	b = ddl.AppendString(b, c.accountName(inv.From))
+	b = ddl.AppendU32(b, c.clanRank(clan.ID))
+	b = ddl.AppendU32(b, uint32(len(clan.Members)))
+	b = ddl.AppendString(b, c.accountName(inv.To))
 	return append(b, boolReply(inv.Read)...)
 }
 func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
-	r := rankingReader{b: request.Args}
+	r := ddl.NewReader(request.Args)
 	s := &c.state
 	clan, inClan := c.clanOf(s, pid)
-	status := func(code uint32) []byte { return rankingU32(nil, code) }
+	status := func(code uint32) []byte { return ddl.AppendU32(nil, code) }
 	switch request.Method {
 	case 17:
-		if !r.done() {
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
 		b := c.appendClan(status(0), clan, 0)
@@ -64,18 +64,18 @@ func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
 		}
 		return c.appendMember(b, pid, pid, clan), nil
 	case 19:
-		if !r.done() {
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
 		ids := sortedPIDs(clan.Members)
-		b := rankingU32(status(0), uint32(len(ids)))
+		b := ddl.AppendU32(status(0), uint32(len(ids)))
 		for _, id := range ids {
 			b = c.appendMember(b, pid, id, clan)
 		}
 		return b, nil
 	case 20:
-		target := r.u32()
-		if !r.done() {
+		target := r.U32()
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
 		other, ok := c.clanOf(s, target)
@@ -84,8 +84,8 @@ func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
 		}
 		return appendIDs(status(0), []uint32{other.ID}), nil
 	case 21:
-		id := r.u32()
-		if !r.done() {
+		id := r.U32()
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
 		other, ok := s.Clans[id]
@@ -95,7 +95,7 @@ func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
 		}
 		return c.appendClan(status(code), other, 0), nil
 	case 22:
-		if !r.done() {
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
 		incoming, outgoing := []clanInvitation{}, []clanInvitation{}
@@ -117,35 +117,35 @@ func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
 		}
 		sortInvites(incoming)
 		sortInvites(outgoing)
-		b := rankingU32(status(0), uint32(len(incoming)))
+		b := ddl.AppendU32(status(0), uint32(len(incoming)))
 		for _, inv := range incoming {
 			b = c.appendClanInvitation(b, inv)
 		}
-		b = rankingU32(b, uint32(len(outgoing)))
+		b = ddl.AppendU32(b, uint32(len(outgoing)))
 		for _, inv := range outgoing {
 			b = c.appendClanInvitation(b, inv)
 		}
 		return b, nil
 	case 35:
-		if !r.done() {
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
-		b := rankingU32(status(0), uint32(len(clan.Notices)))
+		b := ddl.AppendU32(status(0), uint32(len(clan.Notices)))
 		for _, notice := range clan.Notices {
-			b = rankingString(b, notice.From)
-			b = rankingString(b, notice.Body)
+			b = ddl.AppendString(b, notice.From)
+			b = ddl.AppendString(b, notice.Body)
 		}
 		return b, nil
 	case 37:
-		count := r.u32()
-		if !r.done() || count > 100 {
+		count := r.U32()
+		if !r.Done() || count > 100 {
 			return nil, ddl.ErrMalformed
 		}
 		clans := c.rankedClans()
 		if count < uint32(len(clans)) {
 			clans = clans[:count]
 		}
-		b := rankingU32(nil, uint32(len(clans)))
+		b := ddl.AppendU32(nil, uint32(len(clans)))
 		for i, clan := range clans {
 			b = c.appendClan(b, clan, uint32(i+1))
 		}
@@ -156,24 +156,24 @@ func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
 	var flag bool
 	switch request.Method {
 	case 18:
-		first = r.strLimit(64)
-		second = r.strLimit(16)
+		first = r.String(64)
+		second = r.String(16)
 	case 23, 24:
-		first = r.str()
+		first = r.String(255)
 	case 25, 26, 27:
-		cid = r.u32()
-		first = r.str()
+		cid = r.U32()
+		first = r.String(255)
 	case 28:
-		flag = r.boolean()
+		flag = r.Bool()
 	case 29, 31, 32, 33:
-		target = r.u32()
+		target = r.U32()
 	case 30, 36:
 	case 34:
-		first = r.strLimit(1024)
+		first = r.String(1024)
 	default:
 		return nil, ddl.ErrMalformed
 	}
-	if !r.done() {
+	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
 	return c.transaction(func(s *communityState) ([]byte, error) {
@@ -333,10 +333,10 @@ func (c *community) clans(pid uint32, request rmc.Request) ([]byte, error) {
 }
 
 func emptyClanMember() []byte {
-	b := rankingU32(nil, 0)
-	b = rankingString(b, "")
-	b = rankingString(b, "")
+	b := ddl.AppendU32(nil, 0)
+	b = ddl.AppendString(b, "")
+	b = ddl.AppendString(b, "")
 	b = append(b, 0, 0, 0)
-	b = rankingU32(b, 0)
+	b = ddl.AppendU32(b, 0)
 	return append(b, 0, 0)
 }

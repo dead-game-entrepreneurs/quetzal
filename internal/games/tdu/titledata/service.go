@@ -10,6 +10,8 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 
 	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 type Accounts interface {
@@ -37,7 +39,7 @@ func (s *Service) Handle(pid uint32, q rmc.Request) ([]byte, error) {
 	case 103:
 		return s.stats(a, q)
 	}
-	return nil, errors.New("unsupported title data protocol")
+	return nil, service.Unsupported("unsupported title data protocol")
 }
 func (s *Service) stats(a accounts.Account, q rmc.Request) ([]byte, error) {
 	r := reader{b: q.Args}
@@ -178,7 +180,7 @@ func (s *Service) stats(a accounts.Account, q rmc.Request) ([]byte, error) {
 		}
 		return b, nil
 	default:
-		return nil, errors.New("unsupported event statistics method")
+		return nil, service.Unsupported("unsupported event statistics method")
 	}
 }
 func sortedGames(d diskState, selector uint32) []GameStats {
@@ -314,6 +316,6 @@ func (s *Service) challenge(a accounts.Account, q rmc.Request) ([]byte, error) {
 		}
 		return b, nil
 	default:
-		return nil, errors.New("unsupported challenge method")
+		return nil, service.Unsupported("unsupported challenge method")
 	}
 }

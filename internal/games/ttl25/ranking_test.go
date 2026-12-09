@@ -15,18 +15,18 @@ import (
 func rankingCreate() []byte {
 	var b []byte
 	for _, v := range []uint32{0, 0, 0, 0, 2, 0x20, 1, 0} {
-		b = rankingU32(b, v)
+		b = ddl.AppendU32(b, v)
 	}
-	b = rankingString(b, "Nonladder")
-	b = rankingString(b, "NonladderRanking")
-	b = rankingU32(b, 0)
-	b = append(rankingU32(nil, uint32(len(b))), b...)
-	return rankingAny(nil, ddl.AnyData{Type: "Ranking", Payload: b})
+	b = ddl.AppendString(b, "Nonladder")
+	b = ddl.AppendString(b, "NonladderRanking")
+	b = ddl.AppendU32(b, 0)
+	b = append(ddl.AppendU32(nil, uint32(len(b))), b...)
+	return ddl.AppendAny(nil, ddl.AnyData{Type: "Ranking", Payload: b})
 }
 func rankingLookup(offset, count uint32) rmc.Request {
-	b := rankingString(nil, "Nonladder")
-	b = rankingU32(b, offset)
-	b = rankingU32(b, count)
+	b := ddl.AppendString(nil, "Nonladder")
+	b = ddl.AppendU32(b, offset)
+	b = ddl.AppendU32(b, count)
 	return rmc.Request{Protocol: 21, Method: 18, Args: b}
 }
 func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
@@ -64,13 +64,13 @@ func TestRankingBootstrapPersistsAndIsShared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := rankingReader{b: got}
-	if r.u32() != 1 || r.str() != "Ranking" {
+	r := ddl.NewReader(got)
+	if r.U32() != 1 || r.String(255) != "Ranking" {
 		t.Fatal("lookup response shape")
 	}
-	n := r.u32()
-	data := ddl.AnyData{Type: "Ranking", Payload: r.take(int(n))}
-	if !r.done() || validateRanking(data, false) != nil {
+	n := r.U32()
+	data := ddl.AnyData{Type: "Ranking", Payload: r.Raw(int(n))}
+	if !r.Done() || validateRanking(data, false) != nil {
 		t.Fatal("stored Ranking shape")
 	}
 	if binary.LittleEndian.Uint32(data.Payload[8:]) != 1000 {

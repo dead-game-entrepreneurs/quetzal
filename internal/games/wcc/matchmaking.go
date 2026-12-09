@@ -16,6 +16,8 @@ import (
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
 
 	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 // Gathering classes declared by the title's DDL metadata (namespace WCCPS2).
@@ -42,7 +44,7 @@ const (
 	orphanGrace           = 30 * time.Second
 )
 
-var errUnsupported = errors.New("unsupported matchmaking method")
+var errUnsupported = service.Unsupported("unsupported matchmaking method")
 
 type connection struct {
 	port uint16

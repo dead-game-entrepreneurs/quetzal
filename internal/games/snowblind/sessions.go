@@ -13,6 +13,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 type owner struct {
@@ -148,7 +150,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 		return boolean(true)
 	}
 	if request.Protocol != 21 && !(request.Protocol == 101 && request.Method == 5) {
-		return nil, errors.New("unsupported Snowblind matchmaking protocol")
+		return nil, service.Unsupported("unsupported Snowblind matchmaking protocol")
 	}
 	r := ddl.NewReader(request.Args)
 	id := r.U32()
@@ -165,7 +167,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 		switch request.Method {
 		case 2, 11, 12, 13, 15, 16, 21, 26, 27, 28, 29, 30:
 		default:
-			return nil, errors.New("unsupported Snowblind matchmaking method")
+			return nil, service.Unsupported("unsupported Snowblind matchmaking method")
 		}
 	}
 	if !r.Done() {
@@ -510,7 +512,7 @@ func (s *sessions) extension(who owner, request rmc.Request) ([]byte, error) {
 		}
 		return s.participants(s.rooms[id], request.Method == 3)
 	default:
-		return nil, errors.New("unsupported Snowblind matchmaking extension")
+		return nil, service.Unsupported("unsupported Snowblind matchmaking extension")
 	}
 }
 func (s *sessions) count() int {

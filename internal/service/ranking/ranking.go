@@ -15,6 +15,7 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+	"github.com/princebyyourlogic/quetzal/internal/service"
 
 	"github.com/princebyyourlogic/quetzal/internal/storage/jsonfile"
 )
@@ -102,7 +103,7 @@ func (s *Store) Handle(pid uint32, request rmc.Request) ([]byte, error) {
 		return binary.LittleEndian.AppendUint32(nil, 0), nil
 	}
 	if request.Protocol != 21 || (request.Method != 1 && request.Method != 18) {
-		return nil, errors.New("unsupported protocol or method")
+		return nil, service.Unsupported("unsupported protocol or method")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

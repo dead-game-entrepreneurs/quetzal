@@ -118,6 +118,9 @@ func (r *Reader) Done() bool     { return r.err == nil && len(r.data) == 0 }
 func (r *Reader) Err() error     { return r.err }
 func (r *Reader) Remaining() int { return len(r.data) }
 
+// Rest returns the unread bytes without consuming them.
+func (r *Reader) Rest() []byte { return r.data }
+
 // Any reads an AnyDataHolder: the type name and the serialized body.
 func (r *Reader) Any(limit int) AnyData {
 	return AnyData{Type: r.String(128), Payload: r.Buffer(limit)}

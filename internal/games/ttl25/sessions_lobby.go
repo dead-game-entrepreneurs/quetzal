@@ -2,7 +2,6 @@ package ttl25
 
 import (
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -11,6 +10,8 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 func validSessionURL(url string, pid uint32) bool {
@@ -34,20 +35,20 @@ func roomMember(room sessionRecord, pid uint32) bool {
 }
 
 func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
-	r := rankingReader{b: request.Args}
-	gid := r.u32()
+	r := ddl.NewReader(request.Args)
+	gid := r.U32()
 	owner := ownerOf(peer, pid)
 	var text string
 	switch request.Method {
 	case 11, 12, 26, 27:
-		text = r.strLimit(512)
+		text = r.String(512)
 	case 30:
 	}
 	var state uint32
 	if request.Method == 30 {
-		state = r.u32()
+		state = r.U32()
 	}
-	if !r.done() {
+	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
 	s.mu.Lock()
@@ -97,15 +98,15 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 		return boolReply(s.leaveRoom(owner, gid, room, "participation cancelled")), nil
 	case 13:
 		if !exists {
-			return rankingU32(nil, 0), nil
+			return ddl.AppendU32(nil, 0), nil
 		}
 		return appendIDs(nil, uniqueMembers(room)), nil
 	case 15:
 		if !exists {
-			return rankingU32(nil, 0), nil
+			return ddl.AppendU32(nil, 0), nil
 		}
 		ids := uniqueMembers(room)
-		b := rankingU32(nil, uint32(len(ids)))
+		b := ddl.AppendU32(nil, uint32(len(ids)))
 		for _, id := range ids {
 			message := ""
 			for member, value := range room.members {
@@ -114,22 +115,22 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 					break
 				}
 			}
-			b = rankingU32(b, id)
-			b = rankingString(b, s.name(id))
-			b = rankingString(b, message)
+			b = ddl.AppendU32(b, id)
+			b = ddl.AppendString(b, s.name(id))
+			b = ddl.AppendString(b, message)
 		}
 		return b, nil
 	case 16:
 		if !exists || room.fields["isPrivate"] == "1" && !roomMember(room, pid) && room.owner != owner {
-			return rankingU32(nil, 0), nil
+			return ddl.AppendU32(nil, 0), nil
 		}
 		list := s.participantURLsFor(owner, gid, room)
 		s.logger().Info("matchmaking participant URLs returned", "pid", pid, "peer", peer.ID,
 			"gid", gid, "url_count", len(list), "participants", len(uniqueMembers(room)),
 			"caller_is_member", roomMember(room, pid))
-		b := rankingU32(nil, uint32(len(list)))
+		b := ddl.AppendU32(nil, uint32(len(list)))
 		for _, u := range list {
-			b = rankingString(b, u)
+			b = ddl.AppendString(b, u)
 		}
 		return b, nil
 	case 26, 27:
@@ -146,12 +147,12 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 			url = s.forcedURL(owner, room.owner, gid, room.url)
 			ok = url != ""
 		}
-		return rankingString(boolReply(ok), url), nil
+		return ddl.AppendString(boolReply(ok), url), nil
 	case 29:
 		if !exists {
-			return rankingU32(boolReply(false), 0), nil
+			return ddl.AppendU32(boolReply(false), 0), nil
 		}
-		return rankingU32(boolReply(true), room.state), nil
+		return ddl.AppendU32(boolReply(true), room.state), nil
 	case 30:
 		if !exists || room.owner != owner || !room.migrationUntil.IsZero() {
 			return boolReply(false), nil
@@ -162,7 +163,7 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 		s.roomEvent("matchmaking room state changed", owner, gid, room)
 		return boolReply(true), nil
 	default:
-		return nil, errors.New("unsupported lobby method")
+		return nil, service.Unsupported("unsupported lobby method")
 	}
 }
 

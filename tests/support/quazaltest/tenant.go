@@ -65,21 +65,9 @@ func Start(t testing.TB, def game.Definition) []netip.AddrPort {
 		sockets = append(sockets, conn)
 		addresses = append(addresses, conn.LocalAddr().(*net.UDPAddr).AddrPort())
 	}
-	var services []game.UDPService
-	if def.NewServices != nil {
-		built, err := def.NewServices(sockets, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		services = built
-	} else {
-		for _, conn := range sockets {
-			service, err := def.NewUDP(conn, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			services = append(services, service)
-		}
+	services, err := def.NewServices(sockets, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
 	services = append(services, def.Auxiliary...)
 	ctx, cancel := context.WithCancel(context.Background())

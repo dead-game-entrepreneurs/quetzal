@@ -10,12 +10,14 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/rmc"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
 func floatBytes(v []float32) []byte {
 	b := make([]byte, 0, len(v)*4)
 	for _, f := range v {
-		b = rankingU32(b, math.Float32bits(f))
+		b = ddl.AppendU32(b, math.Float32bits(f))
 	}
 	return b
 }
@@ -27,18 +29,18 @@ func finiteValues(v []float32) bool {
 	}
 	return true
 }
-func (r *rankingReader) floats(limit uint32) []float32 {
-	n := r.u32()
+func readFloats(r *ddl.Reader, limit uint32) []float32 {
+	n := r.U32()
 	if n > limit {
-		r.err = ddl.ErrMalformed
+		r.Fail()
 		return nil
 	}
 	v := make([]float32, n)
 	for i := range v {
-		v[i] = math.Float32frombits(r.u32())
+		v[i] = math.Float32frombits(r.U32())
 	}
 	if !finiteValues(v) {
-		r.err = ddl.ErrMalformed
+		r.Fail()
 	}
 	return v
 }
@@ -80,10 +82,10 @@ func (c *community) appendStats(b []byte, pid uint32) []byte {
 		abbr = clan.Abbr
 		rating = float32(c.clanRating(clan))
 	}
-	b = rankingString(b, c.accountName(pid))
-	b = rankingString(b, abbr)
+	b = ddl.AppendString(b, c.accountName(pid))
+	b = ddl.AppendString(b, abbr)
 	b = append(b, floatBytes([]float32{rating, 0})...)
-	b = rankingU32(b, pid)
+	b = ddl.AppendU32(b, pid)
 	v := append([]float32(nil), c.state.Stats[pid].Values...)
 	if len(v) != 102 {
 		v = make([]float32, 102)
@@ -97,20 +99,20 @@ func (c *community) appendStats(b []byte, pid uint32) []byte {
 		c.sessions.log.Debug("statistics rank returned", "pid", pid, "rating", v[0], "rank", v[15],
 			"expected_lobby_number", number, "expected_skill_stars", stars)
 	}
-	b = rankingU32(b, uint32(len(v)))
+	b = ddl.AppendU32(b, uint32(len(v)))
 	return append(b, floatBytes(v)...)
 }
 func (c *community) statistics(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte, error) {
-	r := rankingReader{b: request.Args}
+	r := ddl.NewReader(request.Args)
 	if request.Method == 8 {
-		if !r.done() {
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
 		return c.alerts(pid), nil
 	}
 	if request.Method == 9 {
-		values := r.floats(87)
-		if !r.done() || len(values) != 0 && len(values) != 87 {
+		values := readFloats(r, 87)
+		if !r.Done() || len(values) != 0 && len(values) != 87 {
 			return nil, ddl.ErrMalformed
 		}
 		key, ok := c.sessions.reportKeyFor(peer, pid)
@@ -162,18 +164,18 @@ func (c *community) statistics(peer prudp.Peer, pid uint32, request rmc.Request)
 	ids := []uint32{}
 	switch request.Method {
 	case 4:
-		target := r.u32()
-		if !r.done() {
+		target := r.U32()
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
 		position := uint32(0)
 		if _, exists := c.state.Stats[target]; exists {
 			position = c.playerRank(target)
 		}
-		return rankingU32(nil, position), nil
+		return ddl.AppendU32(nil, position), nil
 	case 5:
-		count := r.u32()
-		if !r.done() || count > 100 {
+		count := r.U32()
+		if !r.Done() || count > 100 {
 			return nil, ddl.ErrMalformed
 		}
 		ids = c.rankedPlayers()
@@ -181,24 +183,24 @@ func (c *community) statistics(peer prudp.Peer, pid uint32, request rmc.Request)
 			ids = ids[:count]
 		}
 	case 6:
-		n := r.u32()
+		n := r.U32()
 		if n > 256 {
 			return nil, ddl.ErrMalformed
 		}
 		seen := map[uint32]bool{}
 		for range n {
-			id := r.u32()
+			id := r.U32()
 			if _, exists := c.state.Stats[id]; exists && !seen[id] {
 				ids = append(ids, id)
 				seen[id] = true
 			}
 		}
-		if !r.done() {
+		if !r.Done() {
 			return nil, ddl.ErrMalformed
 		}
 	case 7:
-		pivot, count := r.u32(), r.u32()
-		if !r.done() || count > 100 {
+		pivot, count := r.U32(), r.U32()
+		if !r.Done() || count > 100 {
 			return nil, ddl.ErrMalformed
 		}
 		ids = c.rankedPlayers()
@@ -212,9 +214,9 @@ func (c *community) statistics(peer prudp.Peer, pid uint32, request rmc.Request)
 		end := min(start+int(count), len(ids))
 		ids = ids[start:end]
 	default:
-		return nil, errors.New("unsupported statistics method")
+		return nil, service.Unsupported("unsupported statistics method")
 	}
-	b := rankingU32(nil, uint32(len(ids)))
+	b := ddl.AppendU32(nil, uint32(len(ids)))
 	for _, id := range ids {
 		b = c.appendStats(b, id)
 	}
@@ -259,8 +261,8 @@ func recordStats(s *communityState, pid uint32, key string, offset int, values [
 	return nil
 }
 func (c *community) gatheringReport(peer prudp.Peer, pid uint32, args []byte) ([]byte, error) {
-	r := rankingReader{b: args}
-	gid, n := r.u32(), r.u32()
+	r := ddl.NewReader(args)
+	gid, n := r.U32(), r.U32()
 	if n > 32 {
 		return nil, ddl.ErrMalformed
 	}
@@ -271,15 +273,15 @@ func (c *community) gatheringReport(peer prudp.Peer, pid uint32, args []byte) ([
 	reports := make([]report, 0, n)
 	seen := map[uint32]bool{}
 	for range n {
-		target, kind := r.u32(), r.u32()
-		values := r.floats(15)
+		target, kind := r.U32(), r.U32()
+		values := readFloats(r, 15)
 		if target < 1000 || kind != 1 || len(values) != 15 || seen[target] {
 			return nil, ddl.ErrMalformed
 		}
 		seen[target] = true
 		reports = append(reports, report{target, values})
 	}
-	if !r.done() {
+	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
 	key, members, host, ok := c.sessions.reportAuthority(peer, pid, gid)
@@ -355,10 +357,10 @@ func (c *community) accountInfo(pid uint32, args []byte) ([]byte, error) {
 	if !ok {
 		return nil, errors.New("account unavailable")
 	}
-	public := rankingU32(rankingU32(nil, 4), 0)
-	privateBody := append([]byte{0}, rankingString(nil, "")...)
+	public := ddl.AppendU32(ddl.AppendU32(nil, 4), 0)
+	privateBody := append([]byte{0}, ddl.AppendString(nil, "")...)
 	privateBody = append(privateBody, make([]byte, 8)...)
-	private := append(rankingU32(nil, uint32(len(privateBody))), privateBody...)
+	private := append(ddl.AppendU32(nil, uint32(len(privateBody))), privateBody...)
 	if account.PublicData != nil && account.PrivateData != nil {
 		if err := ValidateAccountData(*account.PublicData, *account.PrivateData); err != nil {
 			return nil, err
@@ -368,5 +370,5 @@ func (c *community) accountInfo(pid uint32, args []byte) ([]byte, error) {
 	}
 	b := append([]byte(nil), private...)
 	b = append(b, public...)
-	return rankingString(b, account.Contact), nil
+	return ddl.AppendString(b, account.Contact), nil
 }

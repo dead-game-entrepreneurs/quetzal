@@ -43,10 +43,10 @@ func TestRunWithoutRawCapture(t *testing.T) {
 	defer cancel()
 	observed := make(chan error, 1)
 	def := game.Definition{Key: "test", UDPPorts: []int{0}, HTTP: http.NotFoundHandler(),
-		NewUDP: func(_ *net.UDPConn, observe func(string, netip.AddrPort, netip.AddrPort, []byte) error) (game.UDPService, error) {
+		NewServices: func(_ []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
 			address := netip.MustParseAddrPort("127.0.0.1:1234")
 			observed <- observe("rx", address, address, []byte("synthetic packet"))
-			return &observedService{}, nil
+			return []game.UDPService{&observedService{}}, nil
 		}}
 	result := make(chan error, 1)
 	go func() {

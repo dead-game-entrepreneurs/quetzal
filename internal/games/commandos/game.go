@@ -1,4 +1,7 @@
-// Package commandos implements the US PS2 Commandos Strike Force backend.
+// Package commandos implements the US PS2 Commandos Strike Force backend: the
+// shared Rendez-Vous core with the title's own signup principal and password
+// changes, plus MatchMaking gatherings with regex discovery and peer
+// introductions through the shared peer relay.
 package commandos
 
 import (
@@ -11,14 +14,19 @@ import (
 
 	"github.com/princebyyourlogic/quetzal/internal/game"
 	"github.com/princebyyourlogic/quetzal/internal/protocol/kerberos"
-	"github.com/princebyyourlogic/quetzal/internal/protocol/prudp"
+	"github.com/princebyyourlogic/quetzal/internal/service"
 	"github.com/princebyyourlogic/quetzal/internal/service/peerrelay"
-
 	"github.com/princebyyourlogic/quetzal/internal/service/rendezvous"
 	"github.com/princebyyourlogic/quetzal/internal/storage/accounts"
+	"github.com/princebyyourlogic/quetzal/internal/title"
 )
 
+// signupPrincipal is the bootstrap name and password the client signs up
+// with, in place of the SDK guest.
 const signupPrincipal = "**CuentaCrearCSFv1**"
+
+// ChecksumSeed is the transport checksum seed.
+const ChecksumSeed = 0xa6
 
 func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, error) {
 	if err := c.Validate(); err != nil {
@@ -33,16 +41,25 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	}
 	lobbies := newSessions()
 	var auxiliary []game.UDPService
-	var reserved []game.PortRange
 	if c.RelayMode != "direct" {
-		relay, err := peerrelay.New(peerrelay.Options{Config: c.relayConfig(), Log: log})
+		relay, err := peerrelay.New(peerrelay.Options{Config: c.Relay(), Log: log})
 		if err != nil {
 			return game.Definition{}, err
 		}
 		lobbies.relay = relay
 		lobbies.relayMode = c.RelayMode
 		auxiliary = append(auxiliary, relay)
-		reserved = append(reserved, game.PortRange{First: int(c.RelayFirstPort), Last: int(c.RelayLastPort)})
+	}
+	router := service.NewRouter("commandos", log)
+	router.Protocol(21, lobbies.handle)  // MatchMaking
+	router.Method(50, 2, lobbies.handle) // MatchMakingExt participants
+	hooks := rendezvous.Options{
+		Signup:               &rendezvous.SignupPolicy{Name: signupPrincipal, Password: signupPrincipal, Parameter: 0},
+		EnablePasswordChange: true,
+		GameRegistered:       lobbies.registered, GameDisconnect: lobbies.disconnect, GameProbe: lobbies.probe,
+	}
+	if lobbies.relay != nil {
+		hooks.GameProbeInstructions = lobbies.relay.DrainInstructions
 	}
 	diagnostics := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/connectivity" {
@@ -52,32 +69,12 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"game": "commandos", "status": "backend_experimental", "sessions": lobbies.count(), "payload_mode": c.PayloadMode, "retail_validated": false, "peer_connectivity": c.RelayMode, "relay": lobbies.relay.Snapshot()})
 	})
-	return game.Definition{Key: "commandos", Game: "commandos", Bind: c.Bind.String(), UDPPorts: []int{int(c.AuthPort), int(c.SecurePort)}, HTTP: diagnostics, Mode: "backend_experimental", Auxiliary: auxiliary, ReservedUDP: reserved,
+	return game.Definition{Key: "commandos", Game: "commandos", Bind: c.Bind.String(), UDPPorts: []int{int(c.AuthPort), int(c.SecurePort)}, HTTP: diagnostics, Mode: "backend_experimental", Auxiliary: auxiliary, ReservedUDP: c.RelayPool(),
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
-			if len(sockets) != 2 {
-				return nil, errors.New("Commandos requires auth and secure sockets")
-			}
-			for i, conn := range sockets {
-				if conn == nil {
-					return nil, errors.New("Commandos socket is nil")
-				}
-				expected := []uint16{c.AuthPort, c.SecurePort}[i]
-				addr, ok := conn.LocalAddr().(*net.UDPAddr)
-				if !ok || (expected != 0 && addr.Port != int(expected)) {
-					return nil, errors.New("Commandos sockets are not in configured order")
-				}
-			}
-			options := rendezvous.Options{PublicIP: c.PublicIP, ServerPID: 2, PrincipalKey: key, Store: store, Log: log,
-				Signup: &rendezvous.SignupPolicy{Name: signupPrincipal, Password: signupPrincipal, Parameter: 0}, EnablePasswordChange: true,
-				GameRPC: lobbies.handle, GameRegistered: lobbies.registered, GameDisconnect: lobbies.disconnect, GameProbe: lobbies.probe}
-			if lobbies.relay != nil {
-				options.GameProbeInstructions = lobbies.relay.DrainInstructions
-			}
-			transport := prudp.Options{ChecksumSeed: 0xa6, Log: log, Observe: observe, RawPayload: c.PayloadMode == "raw", PlainPayload: c.PayloadMode == "plain"}
-			endpoints, err := rendezvous.NewEndpoints(sockets, options, [2]prudp.Options{transport, transport})
-			if err != nil {
+			if err := title.CheckSockets(sockets, c.AuthPort, c.SecurePort); err != nil {
 				return nil, err
 			}
-			return []game.UDPService{endpoints[0], endpoints[1]}, nil
+			return title.Endpoints(sockets, observe, title.Services{Name: "commandos", PublicIP: c.PublicIP, Key: key, Accounts: store, Log: log,
+				Transport: title.Same(title.Payload(ChecksumSeed, c.PayloadMode)), Rendezvous: hooks, Router: router})
 		}}, nil
 }

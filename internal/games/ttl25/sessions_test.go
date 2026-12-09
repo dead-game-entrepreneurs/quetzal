@@ -13,20 +13,20 @@ import (
 func sessionArgs(name string, private byte) []byte {
 	var body []byte
 	for _, v := range []uint32{0, 0, 0, 1 | 16<<16, 7, 0, 16, 0} {
-		body = rankingU32(body, v)
+		body = ddl.AppendU32(body, v)
 	}
-	body = rankingString(body, name)
-	body = rankingString(body, "Test Level")
+	body = ddl.AppendString(body, name)
+	body = ddl.AppendString(body, "Test Level")
 	for _, v := range []uint32{13, 0, 240, 50, 0, 0, 16, 0, 1} {
-		body = rankingU32(body, v)
+		body = ddl.AppendU32(body, v)
 	}
 	body = append(body, 0, 0, private, 0, 0, 0, 0, 1, 0)
-	return rankingAny(nil, ddl.AnyData{Type: "TTLSession", Payload: append(rankingU32(nil, uint32(len(body))), body...)})
+	return ddl.AppendAny(nil, ddl.AnyData{Type: "TTLSession", Payload: append(ddl.AppendU32(nil, uint32(len(body))), body...)})
 }
 func sessionSearch(query string, offset, count uint32) []byte {
-	b := rankingString(nil, query)
-	b = rankingU32(b, offset)
-	return rankingU32(b, count)
+	b := ddl.AppendString(nil, query)
+	b = ddl.AppendU32(b, offset)
+	return ddl.AppendU32(b, count)
 }
 
 const publicSessionQuery = "WHERE Gatherings.type = 'TTLSession' AND TTLSessions.isPrivate = 0"
@@ -55,13 +55,13 @@ func TestSessionsHaveRealOwnersAndFilteredListings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := rankingReader{b: got}
-	if r.u32() != 1 || r.str() != "TTLSession" {
+	r := ddl.NewReader(got)
+	if r.U32() != 1 || r.String(255) != "TTLSession" {
 		t.Fatal("public listing count/type")
 	}
-	n := r.u32()
-	data := r.take(int(n))
-	if !r.done() || binary.LittleEndian.Uint32(data[4:]) != id || binary.LittleEndian.Uint32(data[8:]) != 1000 || binary.LittleEndian.Uint32(data[12:]) != 1000 {
+	n := r.U32()
+	data := r.Raw(int(n))
+	if !r.Done() || binary.LittleEndian.Uint32(data[4:]) != id || binary.LittleEndian.Uint32(data[8:]) != 1000 || binary.LittleEndian.Uint32(data[12:]) != 1000 {
 		t.Fatal("assigned identity/owner/host")
 	}
 	for _, q := range []string{
@@ -74,7 +74,7 @@ func TestSessionsHaveRealOwnersAndFilteredListings(t *testing.T) {
 		}
 	}
 	// Same PID on a different connection cannot remove the host's room.
-	got, err = s.unregister(other, 1000, rankingU32(nil, id))
+	got, err = s.unregister(other, 1000, ddl.AppendU32(nil, id))
 	if err != nil || !bytes.Equal(got, []byte{0}) {
 		t.Fatal("foreign deletion", err)
 	}

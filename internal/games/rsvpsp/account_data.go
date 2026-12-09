@@ -6,9 +6,11 @@ import (
 	"fmt"
 
 	"github.com/princebyyourlogic/quetzal/internal/protocol/ddl"
+
+	"github.com/princebyyourlogic/quetzal/internal/service"
 )
 
-var errUnsupported = errors.New("rsvpsp: unsupported title RPC")
+var errUnsupported = service.Unsupported("rsvpsp: unsupported title RPC")
 
 const (
 	publicType  = "AccountInfoPublicData"

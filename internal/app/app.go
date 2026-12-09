@@ -212,19 +212,6 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 					return fmt.Errorf("tenant %s returned a nil service", key)
 				}
 			}
-		} else if t.def.NewUDP != nil {
-			for _, conn := range t.conns {
-				s, err := t.def.NewUDP(conn, t.observe)
-				if s != nil {
-					services = append(services, s)
-				}
-				if err != nil {
-					return fmt.Errorf("tenant %s service: %w", key, err)
-				}
-				if s == nil {
-					return fmt.Errorf("tenant %s returned a nil service", key)
-				}
-			}
 		} else {
 			for _, conn := range t.conns {
 				services = append(services, &captureService{conn: conn, observe: t.observe})
