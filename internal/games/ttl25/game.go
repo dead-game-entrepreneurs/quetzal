@@ -28,6 +28,15 @@ const ChecksumSeed = 0xff
 
 // A nil store opens stateDir/accounts.json.
 func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store, connectivity ...RelayConfig) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, stateDir, key, shared, Ports, connectivity...)
+}
+
+// DefinitionOn is Definition on other ports, in Ports order (0 binds an
+// ephemeral port, as tests do).
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store, ports []int, connectivity ...RelayConfig) (game.Definition, error) {
+	if len(ports) != len(Ports) {
+		return game.Definition{}, fmt.Errorf("25 to Life needs %d ports", len(Ports))
+	}
 	store, err := title.Accounts(shared, stateDir, accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
@@ -85,7 +94,7 @@ func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerb
 	}
 	hooks.GameDisconnect = func(peer prudp.Peer, pid uint32) { community.disconnect(peer, pid); sessions.disconnect(peer, pid) }
 	router := routes(log, sessions, community, ranking)
-	return game.Definition{Key: "25tolife", Game: "25tolife", HTTPPaths: []string{"/TTL/", "/connectivity"}, ReservedUDP: reserved, UDPPorts: Ports, HTTP: relayDiagnostics(PatchHandler(log), sessions.relay), Auxiliary: auxiliary, Mode: "accounts_experimental",
+	return game.Definition{Key: "25tolife", Game: "25tolife", HTTPPaths: []string{"/TTL/", "/connectivity"}, ReservedUDP: reserved, UDPPorts: ports, HTTP: relayDiagnostics(PatchHandler(log), sessions.relay), Auxiliary: auxiliary, Mode: "accounts_experimental",
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
 			// Plain raw/LZO wrapper, backend checksum seed 0xff. Only the
 			// secure endpoint sends keepalive PINGs.

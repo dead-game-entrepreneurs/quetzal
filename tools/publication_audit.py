@@ -22,7 +22,7 @@ PUBLIC_DIRS = ("cmd", "internal", "tests", "scripts", "tools", "ghidra", "config
 PUBLIC_FILES = ("README.md", "THIRD_PARTY.md", "LICENSE", "compose.yaml",
                 "Dockerfile", ".dockerignore", ".gitignore", ".env.example", "go.mod", "go.sum")
 PATTERNS = {
-    "private-key material": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
+    "private-key material": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----"),
     "GitHub token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b"),
     "cloud access key": re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
     "personal home path": re.compile(r"/(?:home|Users)/[A-Za-z0-9_.-]+/"),
@@ -36,7 +36,8 @@ DOCUMENTATION_NETWORKS = tuple(ipaddress.IPv4Network(value) for value in
                               # Benchmarking (RFC 2544), never a host: 187's relay port markers.
                               "198.18.0.0/15"))
 PRIVATE_NETWORKS = tuple(ipaddress.IPv4Network(value) for value in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
-RESERVED_MAIL = re.compile(r"@(?:[A-Za-z0-9-]+\.)*(?:example\.(?:com|net|org)|[A-Za-z0-9-]+\.(?:test|invalid|example))\b")
+# The whole domain must be reserved: person@example.com.customer.org is not.
+RESERVED_MAIL = re.compile(r"@(?:[A-Za-z0-9-]+\.)*(?:example\.(?:com|net|org)|[A-Za-z0-9-]+\.(?:test|invalid|example))$")
 # Exact values that are not infrastructure, by file.
 ALLOWED = {
     # The WCC client's built-in placeholder for the e-mail field (0x006e3860).

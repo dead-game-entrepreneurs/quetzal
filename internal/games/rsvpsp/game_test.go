@@ -275,7 +275,7 @@ func startWithLog(t *testing.T, log *slog.Logger) adapter {
 		t.Fatal(err)
 	}
 	state := t.TempDir()
-	def, err := definition(log, netip.MustParseAddr("127.0.0.1"), authPort, securePort, state, key, nil)
+	def, err := DefinitionOn(log, netip.MustParseAddr("127.0.0.1"), authPort, securePort, state, key, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

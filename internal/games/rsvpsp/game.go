@@ -40,10 +40,12 @@ const (
 // Definition returns the retail-port tenant.
 // A nil store opens stateDir/accounts.json.
 func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
-	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key, shared)
+	return DefinitionOn(log, publicIP, AuthPort, SecurePort, stateDir, key, shared)
 }
 
-func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
+// DefinitionOn is Definition on other auth and secure ports (0 binds an
+// ephemeral port, as tests do).
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key, shared *accounts.Store) (game.Definition, error) {
 	store, err := title.Accounts(shared, stateDir, accounts.NamePolicy{})
 	if err != nil {
 		return game.Definition{}, err
