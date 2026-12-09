@@ -204,7 +204,7 @@ func start(t *testing.T) adapter {
 	if _, err := rand.Read(key[:]); err != nil {
 		t.Fatal(err)
 	}
-	def, err := definition(log, netip.MustParseAddr("127.0.0.1"), authPort, securePort, t.TempDir(), key)
+	def, err := DefinitionOn(log, netip.MustParseAddr("127.0.0.1"), authPort, securePort, t.TempDir(), key)
 	if err != nil {
 		t.Fatal(err)
 	}

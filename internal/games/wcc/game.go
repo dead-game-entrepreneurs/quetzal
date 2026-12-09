@@ -35,10 +35,12 @@ const (
 
 // Definition returns the retail-port tenant.
 func Definition(log *slog.Logger, publicIP netip.Addr, stateDir string, key kerberos.Key) (game.Definition, error) {
-	return definition(log, publicIP, AuthPort, SecurePort, stateDir, key)
+	return DefinitionOn(log, publicIP, AuthPort, SecurePort, stateDir, key)
 }
 
-func definition(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key) (game.Definition, error) {
+// DefinitionOn is Definition on other auth and secure ports (0 binds an
+// ephemeral port, as tests do).
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort uint16, stateDir string, key kerberos.Key) (game.Definition, error) {
 	// The title's name entry allows spaces between characters ("Spaces are
 	// not allowed at the beginning or at the end of the player name. However,
 	// spaces are allowed inbetween characters." in DATA/SHELL.WAD).

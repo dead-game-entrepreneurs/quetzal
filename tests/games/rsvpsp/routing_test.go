@@ -15,7 +15,7 @@ func TestRouting(t *testing.T) {
 	dir := t.TempDir()
 	quazaltest.Accounts(t, dir, "alpha", "bravo")
 	transport := quazaltest.Transport{Seed: rsvpsp.ChecksumSeed, Payload: "plain"}
-	def, err := rsvpsp.Definition(logs.Logger(), quazaltest.Loopback, dir, quazaltest.Key())
+	def, err := rsvpsp.DefinitionOn(logs.Logger(), quazaltest.Loopback, 0, 0, dir, quazaltest.Key())
 	if err != nil {
 		t.Fatal(err)
 	}
