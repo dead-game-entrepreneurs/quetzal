@@ -99,9 +99,12 @@ func TestPasswordChangeRetiresOtherTitlesRegistrations(t *testing.T) {
 	fresh := kerberos.InitialKey([]byte("new secret"))
 	changer.OK(25, 4, quazaltest.Args(t, func(w *ddl.Writer) { w.String(hex.EncodeToString(fresh[:])) }))
 	deadline := time.Now().Add(2 * time.Second)
-	for host.Call(18, 1, nil).Success {
+	for {
+		if reply, ok := host.TryCall(18, 1, nil); !ok || !reply.Success {
+			break
+		}
 		if time.Now().After(deadline) {
-			t.Fatal("WCC kept the registration after a Commandos password change")
+			t.Fatal("WCC kept the session after a Commandos password change")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

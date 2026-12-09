@@ -26,15 +26,19 @@ title's saved data to the shared PIDs; see
 2. Start the new release and read the log: `tenant accounts merged into shared
    store` per title, and `account merged under another title's password` for
    each player who must now sign in with another title's password.
-   `account-merge.json` at the state root lists every moved account (old and
-   new name and PID, and `"other_password": true` where the password changed)
-   for telling players.
-3. If startup stops with `account merge`, the title's live files may already
-   be partly re-keyed (Snowblind, for example, writes its ranking before its
-   clans), and the shared store may hold some of its accounts. The originals
-   are in `tenants/<key>/pre-global-accounts/`, and every retry reads only
-   those and reaches the same accounts and PIDs. Fix the reported data in that
-   backup copy, not in the live file, and start again.
+   Each merged title's `tenants/<key>/account-merge.json` lists every moved
+   account (old and new name and PID, and `"other_password": true` where the
+   password changed) for telling players.
+3. If startup stops with `account merge`, read the error:
+   - Before `tenants/<key>/pre-global-accounts/` exists (for example, the
+     disk filled while copying it), nothing was changed: the originals are
+     still the live files. Fix the cause, such as freeing disk space, and
+     start again.
+   - Once it exists, the title's live files may already be partly re-keyed
+     (Snowblind, for example, writes its ranking before its clans), and the
+     shared store may hold some of its accounts. Every retry reads only the
+     backup and reaches the same accounts and PIDs. Fix the reported data in
+     that backup copy, not in the live file, and start again.
 
 The account file is written in format version 3. Older releases refuse it, so
 rolling back means restoring the stopped-state backup, not just the image.

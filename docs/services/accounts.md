@@ -37,8 +37,8 @@ TDU last (it barely works outside tests, so its passwords are the least used):
      always their password. The shared account keeps the name, PID and
      password it already has (25 to Life's, then the earliest title's) and
      gains the title's profile records. A player who used another password
-     here must use the shared one from now on: `account-merge.json` marks
-     them `"other_password": true` and the log warns
+     here must use the shared one from now on: the title's report marks them
+     `"other_password": true` and the log warns
      `account merged under another title's password`;
    - two accounts of the same title are never merged into one shared
      account; the second is renamed to fit `<name>_<suffix>` within 15
@@ -52,8 +52,9 @@ TDU last (it barely works outside tests, so its passwords are the least used):
    receipts; Rainbow Six Vegas friendships, requests and career statistics.
    WCC and Commandos keep nothing else per player. Data naming a PID the title
    never issued stops the merge rather than guess.
-4. It removes the title's `accounts.json`, which marks the title done, and
-   appends every moved account to `account-merge.json` at the state root.
+4. It writes every moved account to `tenants/<key>/account-merge.json`
+   (replacing one an interrupted run left), then removes the title's
+   `accounts.json`, which marks the title done.
 
 Every step is repeatable: a merge that stops part way reads the same backup
 and reaches the same accounts and PIDs on the next start.

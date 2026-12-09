@@ -107,10 +107,11 @@ func TestTitleAccountsMergeIntoTheSharedStore(t *testing.T) {
 	if string(b) != friends {
 		t.Fatal("backup is not the original state")
 	}
-	var report []mergedAccount
-	readJSON(t, filepath.Join(root, mergeReport), &report)
-	if len(report) != 4 || report[1] != (mergedAccount{Title: "snowblind", Name: "Bee", PID: 1001, NewName: "Bee", NewPID: 1001, OtherPassword: true}) || report[0].OtherPassword {
-		t.Fatalf("report %+v", report)
+	var report, rsvReport []mergedAccount
+	readJSON(t, filepath.Join(snowblind, mergeReport), &report)
+	readJSON(t, filepath.Join(rsvpsp, mergeReport), &rsvReport)
+	if len(report) != 3 || report[1] != (mergedAccount{Title: "snowblind", Name: "Bee", PID: 1001, NewName: "Bee", NewPID: 1001, OtherPassword: true}) || report[0].OtherPassword || len(rsvReport) != 1 {
+		t.Fatalf("report %+v %+v", report, rsvReport)
 	}
 
 	// A run that stopped before removing Snowblind's account file runs again
@@ -127,8 +128,8 @@ func TestTitleAccountsMergeIntoTheSharedStore(t *testing.T) {
 	check()
 	// The rerun replaced Snowblind's report entries instead of repeating them.
 	report = nil
-	readJSON(t, filepath.Join(root, mergeReport), &report)
-	if len(report) != 4 {
+	readJSON(t, filepath.Join(snowblind, mergeReport), &report)
+	if len(report) != 3 {
 		t.Fatalf("report after rerun %+v", report)
 	}
 }
@@ -164,7 +165,11 @@ func TestTDUMergesLast(t *testing.T) {
 		t.Fatalf("dee %+v %v, accounts %d", dee, ok, len(shared.Accounts()))
 	}
 	var report []mergedAccount
-	readJSON(t, filepath.Join(root, mergeReport), &report)
+	for _, title := range []string{"commandos", "tdu"} {
+		var part []mergedAccount
+		readJSON(t, filepath.Join(root, "tenants", title, mergeReport), &part)
+		report = append(report, part...)
+	}
 	want := []mergedAccount{
 		{Title: "commandos", Name: "dee", PID: 1000, NewName: "dee", NewPID: 1001},
 		{Title: "tdu", Name: "DEE", PID: 1000, NewName: "dee", NewPID: 1001, OtherPassword: true},

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
@@ -44,31 +45,39 @@ func (s *Service) changePassword(state *peerState, args []byte) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
+	// The changing connection keeps its transport so this reply arrives; it
+	// can no longer register or call anything with the old credentials.
+	if state.registered && s.options.GameDisconnect != nil {
+		s.options.GameDisconnect(state.peer, state.pid)
+	}
+	state.registered = false
 	s.retireLocked(state.pid)
 	// Other titles' services lock themselves, so they retire the account on
-	// their own goroutines; until then, their outbound delivery checks the
-	// credential version (DrainOutbound).
+	// their own goroutines; until then, DrainOutbound sends nothing to a peer
+	// whose credentials were revoked.
 	for _, other := range others {
 		go other.retire(state.pid)
 	}
 	return []byte{1}, nil
 }
 
-// retire drops the registrations of pid's peers whose credentials a password
-// change in another title sharing the ticket book revoked.
+// retire closes pid's connections whose credentials a password change in
+// another title sharing the ticket book revoked.
 func (s *Service) retire(pid uint32) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.retireLocked(pid)
 }
 
+// retireLocked closes every other connection of pid with revoked
+// credentials: the title's disconnect hook runs, queued messages to it are
+// dropped, and the transport drops the connection with any reliable packets
+// it is still resending.
 func (s *Service) retireLocked(pid uint32) {
 	for _, other := range s.peers {
-		if other.pid == pid && other.proof && other.registered && !other.guest && !s.currentCredentials(other) {
-			if s.options.GameDisconnect != nil {
-				s.options.GameDisconnect(other.peer, other.pid)
-			}
-			other.registered = false
+		if other.pid == pid && other.proof && !other.guest && other.registered && !s.currentCredentials(other) {
+			s.disconnectLocked(other.peer, "credentials revoked by a password change")
+			s.outbound = append(s.outbound, prudp.OutboundMessage{Peer: other.peer, Retire: true})
 		}
 	}
 }
