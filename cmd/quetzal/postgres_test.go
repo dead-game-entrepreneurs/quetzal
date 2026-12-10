@@ -96,3 +96,31 @@ func TestImportRefusesSymlinkedStateFiles(t *testing.T) {
 		t.Fatal("the refused import merged accounts anyway", err)
 	}
 }
+
+// An empty database over a state directory that holds state is a lost or
+// recreated volume, not a new installation: the server refuses to start
+// rather than begin again with no accounts. A new installation starts.
+func TestEmptyDatabaseRefusesToStartOverEarlierState(t *testing.T) {
+	cfg := testTenantsConfig(t)
+	cfg.DatabaseURL = pgtest.URL(t)
+	_, closeTenants, err := buildTenants(cfg, testLog())
+	if err != nil {
+		t.Fatal("a new installation did not start:", err)
+	}
+	closeTenants()
+
+	cfg.DatabaseURL = pgtest.URL(t)
+	createAccounts(t, cfg.StateDir, row{"Ace", "ace secret"})
+	_, _, err = buildTenants(cfg, testLog())
+	if err == nil || !strings.Contains(err.Error(), "database is empty") {
+		t.Fatal("started on an empty database over earlier state:", err)
+	}
+	if err := importState(context.Background(), cfg, testLog()); err != nil {
+		t.Fatal(err)
+	}
+	_, closeTenants, err = buildTenants(cfg, testLog())
+	if err != nil {
+		t.Fatal("refused the imported database:", err)
+	}
+	closeTenants()
+}

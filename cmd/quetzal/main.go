@@ -212,6 +212,11 @@ func startTenants(ctx context.Context, cfg app.Config, log *slog.Logger, lost fu
 		return defs, cleanup, fmt.Errorf("storage: %w", err)
 	}
 	closeBackend = backend.close
+	if d, ok := backend.(database); ok {
+		if err := refuseEmptyOverState(ctx, d.db, cfg.StateDir); err != nil {
+			return defs, cleanup, err
+		}
+	}
 	store, releaseAccounts, err := backend.accounts(log)
 	if err != nil {
 		return defs, cleanup, err

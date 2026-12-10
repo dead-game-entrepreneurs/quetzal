@@ -15,10 +15,11 @@ fi
 umask 077
 exec 9>"$base/shared/deployment.lock"
 flock 9
-# A failed deployment that may have migrated the database leaves this marker naming its
-# pre-deploy dump; nothing deploys until an operator restores it and removes the marker.
-if [[ -e $base/shared/recovery-required ]]; then
-  echo "Recovery pending; not deploying: $(cat "$base/shared/recovery-required")" >&2
+# Written before Quetzal stops and removed once a release is healthy again, so an interrupted
+# or unrecovered deployment blocks the next until an operator restores (docs/deployment.md).
+marker=$base/shared/recovery-required
+if [[ -e $marker ]]; then
+  echo "Recovery pending; not deploying: $(cat "$marker")" >&2
   exit 1
 fi
 archive=$(mktemp "$base/.archive.XXXXXX")
@@ -51,46 +52,118 @@ compose() {
     -f "$dir/compose.yaml" -f "$base/shared/compose.local.yaml" "$@"
 }
 
+# The schema version of the database (0 before the first migration).
+schema_version() {
+  local dir=$1 exists
+  exists=$(compose "$dir" exec -T postgres psql -U quetzal -d quetzal -Atqc \
+    "SELECT to_regclass('quetzal_migrations') IS NOT NULL" < /dev/null) || return 1
+  if [[ $exists != t ]]; then
+    echo 0
+    return
+  fi
+  compose "$dir" exec -T postgres psql -U quetzal -d quetzal -Atqc \
+    'SELECT coalesce(max(version), 0) FROM quetzal_migrations' < /dev/null
+}
+
+# Takes this deployment's pg_dump into $predeploy, verifying it reads back.
+take_dump() {
+  local dir=$1
+  install -d -m 0700 "$base/backups" "$partial" || return 1
+  compose "$dir" exec -T postgres pg_dump -U quetzal -d quetzal -Fc > "$partial/quetzal.dump" || return 1
+  compose "$dir" exec -T postgres pg_restore --list < "$partial/quetzal.dump" > /dev/null || return 1
+  mv -- "$partial" "$predeploy" || return 1
+  partial=
+}
+
+# Starts PostgreSQL without its healthcheck, which needs the quetzal database a restore drops.
+start_postgres() {
+  local dir=$1 tries
+  compose "$dir" up -d --no-build postgres || return 1
+  for tries in {1..60}; do
+    compose "$dir" exec -T postgres pg_isready -q -U postgres < /dev/null && return
+    sleep 2
+  done
+  return 1
+}
+
+# Puts the database back to a dump, as the manual restore in docs/deployment.md does.
+restore_dump() {
+  local dir=$1 dump=$2
+  compose "$dir" stop quetzal || return 1
+  start_postgres "$dir" || return 1
+  compose "$dir" exec -T postgres pg_restore --list < "$dump" > /dev/null || return 1
+  compose "$dir" exec -T postgres dropdb -U postgres --force --if-exists quetzal < /dev/null || return 1
+  compose "$dir" exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres \
+    -c 'CREATE DATABASE quetzal OWNER quetzal' -c 'REVOKE ALL ON DATABASE quetzal FROM PUBLIC' < /dev/null || return 1
+  compose "$dir" exec -T postgres pg_restore -U quetzal -d quetzal --no-owner \
+    --exit-on-error --single-transaction < "$dump" || return 1
+}
+
 compose "$release" config --quiet
 docker build -t "quetzal:$revision" "$release"
-# Migrations run at startup and cannot be undone by an older image, so take a dump of this
-# deployment's own before starting the new service. Only a first deployment (no release yet and no
-# database volume) has nothing to dump; a stopped PostgreSQL is started and dumped like a running one.
-predeploy=
-if [[ -L $base/current ]] || docker volume inspect quetzal_quetzal-postgres >/dev/null 2>&1; then
-  # Dump the database the deployed release uses, before any candidate change to PostgreSQL.
-  dbrelease=$release
-  [[ -L $base/current ]] && dbrelease=$previous
-  compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
-  install -d -m 0700 "$base/backups"
-  predeploy="$base/backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-${revision:0:12}"
-  partial="$predeploy.partial"
-  install -d -m 0700 "$partial"
-  compose "$dbrelease" exec -T postgres pg_dump -U quetzal -d quetzal -Fc > "$partial/quetzal.dump"
-  compose "$dbrelease" exec -T postgres pg_restore --list < "$partial/quetzal.dump" > /dev/null
-  mv -- "$partial" "$predeploy"
-  partial=
-  echo "Pre-deploy backup: $predeploy/quetzal.dump"
-fi
 if running=$(docker inspect --format '{{.Image}}' quetzal-quetzal-1 2>/dev/null); then
   docker tag "$running" quetzal:rollback
 fi
-docker tag "quetzal:$revision" quetzal:local
-if ! compose "$release" up -d --no-build --wait --wait-timeout 120; then
-  echo "Deployment of $revision failed; restoring ${previous:+$(basename "$previous")}" >&2
-  if [[ -n $previous ]] && docker image inspect quetzal:rollback >/dev/null 2>&1; then
-    docker tag quetzal:rollback quetzal:local
-    if ! compose "$previous" up -d --no-build --wait --wait-timeout 120; then
-      echo "Rollback did not become healthy; if a migration ran, restore ${predeploy:-the pre-deploy dump}/quetzal.dump" >&2
-      if [[ -n $predeploy ]]; then
-        printf '%s/quetzal.dump (deploying %s over %s)\n' "$predeploy" "$revision" "$(basename "$previous")" \
-          > "$base/shared/recovery-required"
-      fi
+# Migrations run at startup and cannot be undone by an older image, so take a dump of this
+# deployment's own before starting the new service. Only a first deployment (no release yet and no
+# database volume) has nothing to dump; a stopped PostgreSQL is started and dumped like a running one.
+# Quetzal stops first so the dump holds every write; the new release replaces it right after.
+predeploy=
+before=
+dbrelease=${previous:-$release}
+if [[ -n $previous ]] || docker volume inspect quetzal_quetzal-postgres >/dev/null 2>&1; then
+  compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
+  predeploy="$base/backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-${revision:0:12}"
+  partial="$predeploy.partial"
+  printf '%s/quetzal.dump (deploying %s over %s; interrupted if the dump is missing)\n' \
+    "$predeploy" "$revision" "${previous:+$(basename "$previous")}" > "$marker"
+  if ! compose "$dbrelease" stop quetzal || ! before=$(schema_version "$dbrelease") || ! take_dump "$dbrelease"; then
+    echo "Pre-deploy backup failed; not deploying $revision" >&2
+    if [[ -z $previous ]] || compose "$previous" up -d --no-build --wait --wait-timeout 120 quetzal; then
+      rm -f "$marker"
     fi
+    exit 1
+  fi
+  echo "Pre-deploy backup: $predeploy/quetzal.dump (schema version $before)"
+fi
+if ! { docker tag "quetzal:$revision" quetzal:local && compose "$release" up -d --no-build --wait --wait-timeout 120; }; then
+  echo "Deployment of $revision failed; restoring ${previous:+$(basename "$previous")}" >&2
+  compose "$release" stop quetzal || true
+  # The previous image refuses a schema the new release migrated: put the pre-deploy dump back
+  # first. An unreadable version counts as migrated. Writes since the dump were the failed
+  # release's own. An empty pre-deploy database under a deployed release means it was lost, so
+  # restoring that dump and starting an older image is left to an operator.
+  restored=true
+  dump=$predeploy/quetzal.dump
+  if [[ -n $predeploy ]] && ! { after=$(schema_version "$dbrelease") && [[ $after == "$before" ]]; }; then
+    if [[ $before == 0 && -n $previous ]]; then
+      echo "The database was empty before this deployment; not restoring it automatically" >&2
+      dump="the latest database backup (the database was empty before this deployment)"
+      restored=false
+    else
+      echo "Schema version ${before} -> ${after:-unknown}: restoring $predeploy/quetzal.dump" >&2
+      restore_dump "$dbrelease" "$predeploy/quetzal.dump" || restored=false
+    fi
+  fi
+  recovered=false
+  if $restored && [[ -z $previous ]]; then
+    recovered=true
+  elif $restored && docker image inspect quetzal:rollback >/dev/null 2>&1 &&
+    docker tag quetzal:rollback quetzal:local &&
+    compose "$previous" up -d --no-build --wait --wait-timeout 120; then
+    recovered=true
+    echo "Restored $(basename "$previous")" >&2
+  fi
+  if $recovered; then
+    rm -f "$marker"
+  elif [[ -n $predeploy ]]; then
+    echo "Recovery did not complete; restore $dump (docs/deployment.md)" >&2
+    printf '%s (deploying %s over %s)\n' "$dump" "$revision" "${previous:+$(basename "$previous")}" > "$marker"
   fi
   exit 1
 fi
 ln -sfn "releases/$revision" "$base/current"
+rm -f "$marker"
 # After a successful deployment, keep the ten newest pre-deploy dumps (bin/backup's daily
 # archives are separate); a failed one keeps them all for recovery.
 { ls -d "$base"/backups/pre-deploy-*Z-* 2>/dev/null || true; } | sort | head -n -10 | xargs -r rm -rf --

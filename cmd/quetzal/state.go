@@ -87,6 +87,34 @@ func (d database) tenant(key string) storage.Tenant { return d.db.Tenant(key) }
 func (d database) lock(key string) (func(), error)  { return d.db.Tenant(key).Lock() }
 func (d database) close()                           { d.db.Close() }
 
+// refuseEmptyOverState stops a server whose database is empty while the state
+// directory still holds state: a lost or recreated database volume would
+// otherwise start every title over with no accounts, new keys and reused PIDs.
+// A new installation has an empty state directory and starts.
+func refuseEmptyOverState(ctx context.Context, db *postgres.DB, root string) error {
+	held, err := db.Contents(ctx)
+	if err != nil || !held.Empty() {
+		return err
+	}
+	for _, t := range titles {
+		dir := tenantStateDir(root, t.key)
+		entries, err := os.ReadDir(dir)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if !entry.IsDir() && (strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".key")) {
+				return fmt.Errorf("storage: the PostgreSQL database is empty but %s holds earlier state; restore the latest database backup (docs/deployment.md#automatic-deployment), or run -import-state if this is the first move to PostgreSQL", filepath.Join(dir, name))
+			}
+		}
+	}
+	return nil
+}
+
 // importState copies a state directory into an empty PostgreSQL database
 // (refused before anything changes if the database holds state): it first
 // merges any title's own accounts into the shared store (as a
