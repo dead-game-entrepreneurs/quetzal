@@ -89,14 +89,14 @@ func openAccounts(root string, log *slog.Logger) (*accounts.Store, error) {
 		for _, a := range merged {
 			if !strings.EqualFold(a.NewName, a.Name) {
 				renamed++
-				log.Warn("account renamed in shared store", "tenant", t.key, "name", a.Name, "new_name", a.NewName, "pid", a.PID, "new_pid", a.NewPID)
+				log.Warn("account renamed in shared store", "game", t.key, "name", a.Name, "new_name", a.NewName, "pid", a.PID, "new_pid", a.NewPID)
 			}
 			if a.OtherPassword {
 				otherPassword++
-				log.Warn("account merged under another title's password", "tenant", t.key, "name", a.Name, "new_name", a.NewName, "pid", a.PID, "new_pid", a.NewPID)
+				log.Warn("account merged under another title's password", "game", t.key, "name", a.Name, "new_name", a.NewName, "pid", a.PID, "new_pid", a.NewPID)
 			}
 		}
-		log.Info("tenant accounts merged into shared store", "tenant", t.key, "accounts", len(merged), "renamed", renamed, "other_password", otherPassword)
+		log.Info("tenant accounts merged into shared store", "game", t.key, "accounts", len(merged), "renamed", renamed, "other_password", otherPassword)
 	}
 	return shared, nil
 }

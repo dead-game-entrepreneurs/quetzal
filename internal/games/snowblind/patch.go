@@ -1,6 +1,7 @@
 package snowblind
 
 import (
+	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -17,7 +18,7 @@ func patchHandler(log *slog.Logger) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		log.Info("patch_check", "game", "snowblind", "remote", r.RemoteAddr, "host", r.Host, "path", r.URL.Path, "status", http.StatusOK)
+		log.Info("patch check", append(game.HTTPClient(r), "host", r.Host, "path", r.URL.Path, "status", http.StatusOK)...)
 		w.Header().Set("Content-Type", "text/plain; charset=us-ascii")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Length", strconv.Itoa(len(noUpdateManifest)))

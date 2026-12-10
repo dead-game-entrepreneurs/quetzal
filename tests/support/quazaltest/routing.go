@@ -39,7 +39,7 @@ func Route(t testing.TB, logs *Logs, label string, c *Client, protocols []byte, 
 			if reply.Success {
 				outcome = "ok " + hex.EncodeToString(reply.Payload)
 			} else {
-				record, ok := logs.Find("quazal RPC rejected", map[string]any{"call_id": uint64(c.CallID()), "remote": c.Addr()})
+				record, ok := logs.Find("rpc rejected", map[string]any{"call_id": uint64(c.CallID()), "port": uint64(c.Addr().Port())})
 				reason := "?"
 				if ok {
 					reason = fmt.Sprint(record["reason"])

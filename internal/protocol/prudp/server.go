@@ -54,6 +54,7 @@ type connection struct {
 	fragmentNext                             byte
 	fragmentStarted                          time.Time
 	last                                     time.Time
+	opened                                   time.Time
 	connectRequest, connectAck               []byte
 	localCookie                              uint32
 	reconnectCookie                          uint32
@@ -221,21 +222,21 @@ func (s *Server) receiveUser(ctx context.Context, source netip.AddrPort, packet 
 	}
 	reply, err := s.opts.UserHandler(ctx, source, packet)
 	if err != nil {
-		s.opts.Log.Debug("PRUDP USER request rejected", "remote", source, "source_stream", packet.Source, "destination_stream", packet.Destination, "reason", err.Error())
+		s.opts.Log.Debug("prudp user request rejected", "ip", source.Addr().String(), "port", source.Port(), "source_stream", packet.Source, "destination_stream", packet.Destination, "reason", err.Error())
 		return
 	}
 	if len(reply) == 0 {
 		return
 	}
 	if len(reply) > min(s.opts.MaxMessageSize, 65507) {
-		s.opts.Log.Debug("PRUDP USER reply rejected", "remote", source, "reason", "reply exceeds datagram bounds")
+		s.opts.Log.Debug("prudp user reply rejected", "ip", source.Addr().String(), "port", source.Port(), "reason", "reply exceeds datagram bounds")
 		return
 	}
 	if err := s.write(source, reply); err != nil {
-		s.opts.Log.Debug("PRUDP USER reply failed", "remote", source, "reason", err.Error())
+		s.opts.Log.Debug("prudp user reply failed", "ip", source.Addr().String(), "port", source.Port(), "reason", err.Error())
 		return
 	}
-	s.opts.Log.Debug("PRUDP USER request completed", "remote", source, "local_port", s.Addr().Port(), "source_stream", packet.Source, "destination_stream", packet.Destination, "reply_bytes", len(reply))
+	s.opts.Log.Debug("prudp user request completed", "ip", source.Addr().String(), "port", source.Port(), "local_port", s.Addr().Port(), "source_stream", packet.Source, "destination_stream", packet.Destination, "reply_bytes", len(reply))
 }
 
 func (s *Server) cookie(addr netip.AddrPort) uint32 {
@@ -273,9 +274,11 @@ func (s *Server) drop(k peerKey, reason string, attrs ...any) {
 		return
 	}
 	delete(s.peers, k)
-	base := []any{"peer", c.peer.ID, "remote", c.peer.Addr,
-		"local_port", c.peer.LocalPort, "reason", reason, "pending_packets", len(c.pending),
-		"buffered_bytes", c.receivedBytes + len(c.fragments)}
+	base := append(c.peer.LogFields(), "reason", reason,
+		"pending_packets", len(c.pending), "buffered_bytes", c.receivedBytes+len(c.fragments))
+	if !c.opened.IsZero() {
+		base = append(base, "duration_ms", time.Since(c.opened).Milliseconds())
+	}
 	if s.opts.KeepAliveInterval > 0 {
 		base = append(base, "keepalive_sent", c.keepAliveSent, "keepalive_acknowledged", c.keepAliveAcknowledged)
 		if !c.lastAck.IsZero() {
@@ -285,7 +288,7 @@ func (s *Server) drop(k peerKey, reason string, attrs ...any) {
 			base = append(base, "last_keepalive_ack_at", c.lastKeepAliveAck)
 		}
 	}
-	s.opts.Log.Info("PRUDP disconnected", append(base, attrs...)...)
+	s.opts.Log.Info("connection closed", append(base, attrs...)...)
 	s.opts.Handler.Disconnect(c.peer)
 }
 func (s *Server) receive(ctx context.Context, addr netip.AddrPort, p Packet, now time.Time) {
@@ -354,8 +357,7 @@ func (s *Server) receive(ctx context.Context, addr netip.AddrPort, p Packet, now
 		result, err := s.opts.Handler.Connect(callCtx, peer, payload)
 		cancel()
 		if err != nil {
-			s.opts.Log.Warn("PRUDP CONNECT rejected", "peer", peer.ID, "remote", peer.Addr,
-				"local_port", peer.LocalPort, "reason", err.Error())
+			s.opts.Log.Warn("connection refused", append(peer.LogFields(), "reason", err.Error())...)
 			return
 		}
 		if len(result.Payload) > s.opts.MaxMessageSize || len(result.Payload) > 65000 {
@@ -370,7 +372,7 @@ func (s *Server) receive(ctx context.Context, addr netip.AddrPort, p Packet, now
 		if session[0] == 0 {
 			session[0] = 1
 		}
-		c := &connection{peer: peer, localCookie: p.Signature, remoteCookie: p.ConnectionSignature, session: session[0], expected: 2, next: 1, received: make(map[uint16]Packet), pending: make(map[uint16]*transmission), fragmentNext: 1, last: now, lastKeepAlive: now, connectRequest: append([]byte(nil), p.Payload...)}
+		c := &connection{peer: peer, localCookie: p.Signature, remoteCookie: p.ConnectionSignature, session: session[0], expected: 2, next: 1, received: make(map[uint16]Packet), pending: make(map[uint16]*transmission), fragmentNext: 1, last: now, opened: time.Now(), lastKeepAlive: now, connectRequest: append([]byte(nil), p.Payload...)}
 		ack := s.base(c, CONNECT, FlagAck, p.Sequence)
 		ack.Payload = s.encodePayload(result.Payload)
 		c.connectAck, err = s.send(addr, ack)
@@ -380,11 +382,10 @@ func (s *Server) receive(ctx context.Context, addr netip.AddrPort, p Packet, now
 		}
 		if previous != nil {
 			s.drop(k, "replaced by fresh handshake")
-			s.opts.Log.Info("PRUDP connection replaced after fresh handshake", "peer", peer.ID, "local_port", peer.LocalPort)
 		}
 		s.peers[k] = c
-		s.opts.Log.Info("PRUDP connected", "peer", peer.ID, "remote", peer.Addr, "local_port", peer.LocalPort,
-			"source_stream", peer.SourceStream, "destination_stream", peer.DestinationStream)
+		s.opts.Log.Info("connection opened", append(peer.LogFields(),
+			"source_stream", peer.SourceStream, "destination_stream", peer.DestinationStream)...)
 		return
 	}
 	c := s.peers[k]
@@ -403,7 +404,7 @@ func (s *Server) receive(ctx context.Context, addr netip.AddrPort, p Packet, now
 			c.keepAlivePending = false
 			c.lastKeepAliveAck, c.lastAck = now, now
 			c.keepAliveAcknowledged++
-			s.opts.Log.Debug("PRUDP keepalive acknowledged", "peer", c.peer.ID, "local_port", c.peer.LocalPort,
+			s.opts.Log.Debug("prudp keepalive acknowledged", "conn", c.peer.ID, "local_port", c.peer.LocalPort,
 				"sequence", p.Sequence, "rtt_ms", now.Sub(c.lastKeepAlive).Milliseconds())
 		}
 		if pending := c.pending[p.Sequence]; pending != nil && (p.Type == ACK || p.Type == pending.kind) && (p.Type != DATA || p.Fragment == pending.fragment) {
@@ -477,12 +478,12 @@ func (s *Server) receive(ctx context.Context, addr netip.AddrPort, p Packet, now
 		}
 		responses, e := s.opts.Handler.Handle(ctx, c.peer, message)
 		if e != nil {
-			s.opts.Log.Warn("PRUDP request rejected", "peer", c.peer.ID, "local_port", c.peer.LocalPort, "reason", e.Error())
+			s.opts.Log.Warn("request rejected", append(c.peer.LogFields(), "reason", e.Error())...)
 			s.drop(k, "application request rejected")
 			return
 		}
 		if e = s.respond(c, responses, now); e != nil {
-			s.opts.Log.Warn("PRUDP response exceeds transport bounds", "peer", c.peer.ID, "local_port", c.peer.LocalPort, "reason", e.Error())
+			s.opts.Log.Warn("response too large", append(c.peer.LogFields(), "reason", e.Error())...)
 			s.drop(k, "response exceeds transport bounds")
 			return
 		}
@@ -503,7 +504,7 @@ func (s *Server) drainOutbound(now time.Time) {
 				continue
 			}
 			if err := s.respond(target, [][]byte{message.Payload}, now); err != nil {
-				s.opts.Log.Warn("PRUDP outbound message rejected", "peer", target.peer.ID)
+				s.opts.Log.Warn("outbound message rejected", target.peer.LogFields()...)
 			}
 		}
 	}
@@ -563,7 +564,7 @@ func (s *Server) respond(c *connection, responses [][]byte, now time.Time) error
 	for _, message := range responses {
 		count := max(1, (len(message)+chunk-1)/chunk)
 		if count > 1 {
-			s.opts.Log.Debug("PRUDP response fragmented", "peer", c.peer.ID, "local_port", c.peer.LocalPort,
+			s.opts.Log.Debug("prudp response fragmented", "conn", c.peer.ID, "local_port", c.peer.LocalPort,
 				"message_bytes", len(message), "fragment_count", count, "max_datagram_bytes", s.opts.MaxDatagramSize)
 		}
 		fragment := byte(1)
@@ -642,7 +643,7 @@ func (s *Server) expire(now time.Time) {
 		}
 		c.keepAliveSequence, c.lastKeepAlive, c.keepAlivePending = sequence, now, true
 		c.keepAliveSent++
-		s.opts.Log.Debug("PRUDP keepalive sent", "peer", c.peer.ID, "local_port", c.peer.LocalPort,
+		s.opts.Log.Debug("prudp keepalive sent", "conn", c.peer.ID, "local_port", c.peer.LocalPort,
 			"sequence", sequence, "last_receive_age_ms", now.Sub(c.last).Milliseconds())
 	}
 }

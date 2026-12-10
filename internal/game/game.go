@@ -37,3 +37,13 @@ type UDPService interface {
 	Serve(context.Context) error
 	Close() error
 }
+
+// HTTPClient returns the ip and port log fields for an HTTP request's client
+// (docs/logging.md).
+func HTTPClient(r *http.Request) []any {
+	host, port, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return []any{"ip", r.RemoteAddr}
+	}
+	return []any{"ip", host, "port", port}
+}

@@ -55,7 +55,7 @@ func (g *games) spark(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte,
 		if !r.Done() {
 			return nil, true, ddl.ErrMalformed
 		}
-		g.log.Info("rsvpsp match notice", "method", request.Method, "pid", pid, "a", a, "b", b)
+		g.log.Info("match notice", "method", request.Method, "pid", pid, "a", a, "b", b)
 		return nil, true, nil
 	}
 	if slices.Contains(sparkTwoLists, request.Method) {

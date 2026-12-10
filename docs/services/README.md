@@ -47,8 +47,8 @@ before routing.
 
 A call nobody routed is refused with a generic RMC failure. So is a call
 whose handler returns `service.Unsupported(...)`. Both are logged as
-`<key> unsupported rpc` with the protocol, method, PID and argument size. The
-arguments themselves are never logged, because they can hold password hashes
+`unsupported rpc` with the router's `service`, the protocol, method, PID and
+argument size. The arguments themselves are never logged, because they can hold password hashes
 and private profile fields.
 
 ## Services

@@ -246,8 +246,8 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	s.pruneMigrations()
 	room, ok := s.rooms[id]
 	if !ok || room.owner != ownerOf(peer, pid) || room.data.Type != kind || !room.migrationUntil.IsZero() {
-		s.logger().Warn("matchmaking room update rejected", "pid", pid, "peer", peer.ID,
-			"local_port", peer.LocalPort, "gid", id, "reason", "room missing or owner/type mismatch")
+		s.logger().Warn("matchmaking room update rejected", "pid", pid, "conn", peer.ID,
+			"local_port", peer.LocalPort, "room", id, "reason", "room missing or owner/type mismatch")
 		return ddl.AppendBool(nil, false), nil
 	}
 	limit := int(binary.LittleEndian.Uint16(parsed.Payload[18:]))
@@ -290,8 +290,8 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 		}
 	}
 	s.rooms[id] = room
-	s.logger().Debug("matchmaking room updated", "pid", pid, "peer", peer.ID, "local_port", peer.LocalPort,
-		"room", s.roomDiagnostic(id, room))
+	s.logger().Debug("matchmaking room updated", "pid", pid, "conn", peer.ID, "local_port", peer.LocalPort,
+		"room", id, "room_state", s.roomDiagnostic(id, room))
 	return ddl.AppendBool(nil, true), nil
 }
 

@@ -287,7 +287,7 @@ func (g *games) create(peer prudp.Peer, pid uint32, args []byte) ([]byte, error)
 			g.notifyLocked(m, 0, pid, eventRefreshStats, id, 0, "")
 		}
 	}
-	g.log.Info("rsvpsp game created", "game", id, "owner", pid, "flag", flag, "urls", urls, "players", m.players)
+	g.log.Info("matchmaking room registered", "room", id, "pid", pid, "flag", flag, "url_count", len(urls), "players", m.players)
 	return ddl.AppendU32(nil, id), nil
 }
 
@@ -326,7 +326,7 @@ func (g *games) join(pid uint32, args []byte) ([]byte, error) {
 		reply = g.putRecord(reply, m, player)
 	}
 	reply = sparkAny(reply, ddl.AnyData{Type: sparkGameType, Payload: m.record})
-	g.log.Info("rsvpsp game joined", "game", id, "pid", pid, "owner", m.owner, "players", m.players)
+	g.log.Info("matchmaking participant joined", "room", id, "pid", pid, "owner", m.owner, "players", m.players)
 	return reply, nil
 }
 
@@ -347,7 +347,7 @@ func (g *games) start(pid uint32, args []byte) ([]byte, error) {
 	defer g.mu.Unlock()
 	if m := g.byID[id]; m != nil && m.owner == pid {
 		m.started = true
-		g.log.Info("rsvpsp game started", "game", id, "owner", pid, "players", m.players)
+		g.log.Info("matchmaking match started", "room", id, "pid", pid, "players", m.players)
 	}
 	return nil, nil
 }
@@ -368,15 +368,15 @@ func (g *games) leave(pid uint32, args []byte) ([]byte, error) {
 	m := g.byID[id]
 	switch {
 	case m == nil || !m.has(pid):
-		g.log.Info("rsvpsp leave ignored", "game", id, "pid", pid, "seconds", seconds)
+		g.log.Info("matchmaking leave ignored", "room", id, "pid", pid, "seconds", seconds)
 	case m.owner == pid:
 		delete(g.byID, id)
-		g.log.Info("rsvpsp game closed", "game", id, "owner", pid, "reason", "host left")
+		g.log.Info("matchmaking room removed", "room", id, "pid", pid, "reason", "host left")
 	default:
 		m.players = slices.DeleteFunc(m.players, func(p uint32) bool { return p == pid })
 		delete(m.joined, pid)
 		g.notifyLocked(m, pid, pid, eventParticipation, pid, id, g.name(pid))
-		g.log.Info("rsvpsp player left", "game", id, "pid", pid, "players", m.players, "reason", "left")
+		g.log.Info("matchmaking participant left", "room", id, "pid", pid, "players", m.players, "reason", "left")
 	}
 	return nil, nil
 }
@@ -398,7 +398,7 @@ func (g *games) nextHost(pid uint32, args []byte) ([]byte, error) {
 	if m == nil || !m.has(pid) {
 		return nil, errGame
 	}
-	g.log.Info("rsvpsp next host", "game", id, "pid", pid, "host", m.owner)
+	g.log.Info("matchmaking next round host returned", "room", id, "pid", pid, "host", m.owner)
 	return ddl.AppendU32(nil, m.owner), nil
 }
 
@@ -548,7 +548,7 @@ func (g *games) report(pid uint32, args []byte) ([]byte, error) {
 		}
 	}
 	parsed := r.Done()
-	g.log.Info("rsvpsp match report", "game", id, "pid", pid, "value", value, "records", count, "parsed", parsed)
+	g.log.Info("match report", "room", id, "pid", pid, "value", value, "records", count, "parsed", parsed)
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	m := g.byID[id]
@@ -597,7 +597,7 @@ func (g *games) updateURLs(pid uint32, args []byte) ([]byte, error) {
 	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
-	g.log.Info("rsvpsp player URLs", "game", id, "pid", pid, "urls", urls)
+	g.log.Info("matchmaking participant URLs updated", "room", id, "pid", pid, "url_count", len(urls))
 	return nil, nil
 }
 
@@ -612,7 +612,7 @@ func (g *games) probeExt(pid uint32, args []byte) ([]byte, error) {
 	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
-	g.log.Info("rsvpsp probe request acknowledged", "pid", pid, "targets", targets, "source", source)
+	g.log.Info("probe request acknowledged", "pid", pid, "targets", len(targets), "source_bytes", len(source))
 	return nil, nil
 }
 
@@ -649,7 +649,7 @@ func (g *games) findByDescription(args []byte) ([]byte, error) {
 	for _, m := range found {
 		reply = sparkAny(reply, ddl.AnyData{Type: sparkGameType, Payload: m.record})
 	}
-	g.log.Info("rsvpsp game search by description", "description", text, "found", len(found))
+	g.log.Info("matchmaking search completed", "description_bytes", len(text), "found", len(found))
 	return reply, nil
 }
 
@@ -668,12 +668,12 @@ func (g *games) disconnect(peer prudp.Peer, pid uint32) {
 		switch {
 		case m.owner == pid && samePeer(m.peer, peer):
 			delete(g.byID, id)
-			g.log.Info("rsvpsp game closed", "game", id, "owner", pid, "reason", "host disconnected")
+			g.log.Info("matchmaking room removed", "room", id, "pid", pid, "reason", "host disconnected")
 		case current && m.owner != pid && m.has(pid):
 			m.players = slices.DeleteFunc(m.players, func(p uint32) bool { return p == pid })
 			delete(m.joined, pid)
 			g.notifyLocked(m, pid, pid, eventParticipation, pid, id, g.name(pid))
-			g.log.Info("rsvpsp player left", "game", id, "pid", pid, "players", m.players)
+			g.log.Info("matchmaking participant left", "room", id, "pid", pid, "players", m.players)
 		}
 	}
 }

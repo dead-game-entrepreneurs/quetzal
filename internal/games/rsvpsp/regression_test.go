@@ -66,7 +66,7 @@ func TestAccountRPCLogsOmitPayloads(t *testing.T) {
 			t.Fatalf("account payload leaked into routine logs: %q", value)
 		}
 	}
-	if !strings.Contains(output, "rsvpsp unsupported rpc") || !strings.Contains(output, "method=4") ||
+	if !strings.Contains(output, "unsupported rpc") || !strings.Contains(output, "service=rsvpsp") || !strings.Contains(output, "method=4") ||
 		!strings.Contains(output, "bytes=35") || !strings.Contains(output, "bad bool") {
 		t.Fatal("missing RPC or validation metadata")
 	}

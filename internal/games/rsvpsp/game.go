@@ -72,11 +72,11 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort ui
 	friends.rating = stats.rating
 	hosted.reported = func(results []matchResult, seconds uint32) error {
 		if err := stats.commit(results, seconds); err != nil {
-			log.Error("rsvpsp stats not saved", "err", err)
+			log.Error("stats not saved", "err", err)
 			return err
 		}
 		for _, r := range results {
-			log.Info("rsvpsp stats counted", "pid", r.pid, "values", r.values, "seconds", seconds)
+			log.Info("stats counted", "pid", r.pid, "values", r.values, "seconds", seconds)
 		}
 		return nil
 	}

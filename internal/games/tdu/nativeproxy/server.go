@@ -317,7 +317,7 @@ func (s *Server) expire(now time.Time) {
 		}
 		if now.Sub(c.lastSeen) >= ttl {
 			s.dropLocked(endpoint, c)
-			s.opts.Log.Debug("native transport expired", "remote", endpoint, "session", c.id, "activated", c.activated)
+			s.opts.Log.Debug("native transport expired", "ip", endpoint.Addr().String(), "port", endpoint.Port(), "session", c.id, "activated", c.activated)
 		}
 	}
 }
@@ -398,14 +398,14 @@ func (s *Server) handleMaster(packet []byte, remote netip.AddrPort) {
 	reply := proxycrypto.MasterReply{Proxy: s.opts.PublicIP, DirectoryIP: s.opts.DirectoryIP}
 	if request.Region != proxycrypto.RegionUS || request.Revision != proxycrypto.RetailRevision {
 		reply = proxycrypto.MasterReply{Proxy: netip.IPv4Unspecified(), DirectoryIP: netip.IPv4Unspecified()}
-		s.opts.Log.Debug("native master unsupported build", "remote", remote, "region", request.Region, "revision", request.Revision)
+		s.opts.Log.Debug("native master unsupported build", "ip", remote.Addr().String(), "port", remote.Port(), "region", request.Region, "revision", request.Revision)
 	}
 	wire, _ := reply.MarshalBinary()
 	if err := s.observe("tx", s.master, remote, wire); err != nil {
 		return
 	}
 	if _, err = s.master.WriteToUDPAddrPort(wire, remote); err != nil && !s.closed.Load() {
-		s.opts.Log.Debug("native master reply failed", "remote", remote, "err", err)
+		s.opts.Log.Debug("native master reply failed", "ip", remote.Addr().String(), "port", remote.Port(), "err", err)
 	}
 }
 
@@ -431,14 +431,14 @@ func (s *Server) allocateID() uint16 {
 
 func (s *Server) reject(remote netip.AddrPort, err error) {
 	s.rejected.Add(1)
-	s.opts.Log.Debug("native transport packet rejected", "remote", remote, "err", err)
+	s.opts.Log.Debug("native transport packet rejected", "ip", remote.Addr().String(), "port", remote.Port(), "err", err)
 }
 
 func (s *Server) unknown(remote netip.AddrPort, c *connection, command uint16, reason string) {
 	s.unsupported.Add(1)
 	if !c.unsupported[command] && len(c.unsupported) < 16 {
 		c.unsupported[command] = true
-		s.opts.Log.Warn("native transport unsupported request", "remote", remote, "session", c.id, "command_or_port", command, "activated", c.activated, "reason", reason)
+		s.opts.Log.Warn("native transport unsupported request", "ip", remote.Addr().String(), "port", remote.Port(), "session", c.id, "command_or_port", command, "activated", c.activated, "reason", reason)
 	}
 }
 
@@ -447,7 +447,7 @@ func (s *Server) write(remote netip.AddrPort, packet []byte) {
 		return
 	}
 	if _, err := s.proxy.WriteToUDPAddrPort(packet, remote); err != nil && !s.closed.Load() {
-		s.opts.Log.Debug("native proxy reply failed", "remote", remote, "err", err)
+		s.opts.Log.Debug("native proxy reply failed", "ip", remote.Addr().String(), "port", remote.Port(), "err", err)
 	}
 }
 
@@ -518,7 +518,7 @@ func (s *Server) handleProxy(ctx context.Context, packet []byte, remote netip.Ad
 		if c.sender == nil {
 			c.sender, _ = proxycrypto.NewSender(keys, proxycrypto.ProxyToClient)
 			c.receiver, _ = proxycrypto.NewReceiver(keys, proxycrypto.ClientToProxy)
-			s.opts.Log.Info("native transport keys established", "remote", remote, "session", c.id, "account_authenticated", false)
+			s.opts.Log.Info("native transport keys established", "ip", remote.Addr().String(), "port", remote.Port(), "session", c.id, "account_authenticated", false)
 		}
 		c.lastSeen = now
 		s.write(remote, finish)
@@ -557,14 +557,14 @@ func (s *Server) handleProxy(ctx context.Context, packet []byte, remote netip.Ad
 				s.reject(remote, proxycrypto.ErrPacket)
 				return
 			}
-			s.opts.Log.Debug("native region report", "remote", remote, "session", c.id, "region", c.region, "account_authenticated", false)
+			s.opts.Log.Debug("native region report", "ip", remote.Addr().String(), "port", remote.Port(), "session", c.id, "region", c.region, "account_authenticated", false)
 		case 64:
 			if len(payload) != 0 {
 				s.reject(remote, proxycrypto.ErrPacket)
 				return
 			}
 			s.dropLocked(remote, c)
-			s.opts.Log.Debug("native transport closed", "remote", remote, "session", c.id)
+			s.opts.Log.Debug("native transport closed", "ip", remote.Addr().String(), "port", remote.Port(), "session", c.id)
 		case 201:
 			if !c.activated || len(payload) != 0 {
 				s.reject(remote, proxycrypto.ErrPacket)

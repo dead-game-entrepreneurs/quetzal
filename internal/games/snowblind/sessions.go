@@ -259,7 +259,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 			room.report.participants[who] = true
 		}
 		room.updateCount()
-		s.log.Info("matchmaking participant joined", "gid", id, "pid", pid, "participants", len(room.members))
+		s.log.Info("matchmaking participant joined", "room", id, "pid", pid, "participants", len(room.members))
 		return ddl.AppendBool(nil, true), nil
 	case 12:
 		return s.leave(who, id, room)
@@ -273,7 +273,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 		}
 		room.url = url
 		room.data.HostPID = pid
-		s.log.Info("matchmaking host URL published", "gid", id, "pid", pid)
+		s.log.Info("matchmaking host URL published", "room", id, "pid", pid)
 		return ddl.AppendBool(nil, true), nil
 	case 30:
 		if room.owner != who {
@@ -361,7 +361,7 @@ func (s *sessions) put(who owner, request rmc.Request) ([]byte, error) {
 		created.report = ctx
 	}
 	s.rooms[id] = created
-	s.log.Info("matchmaking gathering registered", "gid", id, "pid", who.pid, "kind", g.Kind, "mode", g.Mode, "map", g.Map, "capacity", capacity)
+	s.log.Info("matchmaking room registered", "room", id, "pid", who.pid, "kind", g.Kind, "mode", g.Mode, "map", g.Map, "capacity", capacity)
 	var w ddl.Writer
 	w.U32(id)
 	return w.Bytes()

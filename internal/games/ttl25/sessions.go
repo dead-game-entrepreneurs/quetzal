@@ -326,7 +326,7 @@ func (s *sessionRegistry) searchFor(peer prudp.Peer, pid uint32, request rmc.Req
 		}
 		if details < 32 && log.Enabled(context.Background(), slog.LevelDebug) {
 			sort.Strings(mismatched)
-			log.Debug("matchmaking browse candidate", "room", s.roomDiagnostic(id, room), "mismatched_fields", mismatched)
+			log.Debug("matchmaking browse candidate", "room", id, "room_state", s.roomDiagnostic(id, room), "mismatched_fields", mismatched)
 			details++
 		}
 	}

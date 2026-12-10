@@ -124,7 +124,8 @@ password unique to these games. Back up with `pg_dump`
 ([details](docs/deployment.md#state-and-upgrades)).
 
 Logs contain client IP addresses and account names, so keep them as private as
-the database; passwords, message text, keys and tickets are never logged.
+the database; passwords, message text, keys and tickets are never logged
+([logging](docs/logging.md)).
 `QUETZAL_LOG_LEVEL=debug` adds packet flows, and `QUETZAL_CAPTURE_DIR` records
 full payloads for protocol research (private: they can contain credentials).
 

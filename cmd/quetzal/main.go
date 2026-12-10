@@ -35,7 +35,7 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg, err := app.LoadConfig()
 	if err != nil {
-		log.Error("configuration", "err", err)
+		log.Error("configuration invalid", "err", err)
 		os.Exit(2)
 	}
 	log = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
@@ -56,11 +56,11 @@ func main() {
 	defer stop()
 	if *importDir {
 		if cfg.DatabaseURL == "" {
-			log.Error("import", "err", "QUETZAL_DATABASE_URL is required")
+			log.Error("import failed", "err", "QUETZAL_DATABASE_URL is required")
 			os.Exit(2)
 		}
 		if err := importState(ctx, cfg, log); err != nil {
-			log.Error("import", "err", err)
+			log.Error("import failed", "err", err)
 			os.Exit(1)
 		}
 		return
@@ -222,6 +222,7 @@ func startTenants(ctx context.Context, cfg app.Config, log *slog.Logger, lost fu
 		return defs, cleanup, err
 	}
 	releases = append(releases, releaseAccounts)
+	log = slog.New(app.WithUsers(log.Handler(), store))
 	for _, key := range keys {
 		release, err := backend.lock(key)
 		if err != nil {
@@ -233,7 +234,7 @@ func startTenants(ctx context.Context, cfg app.Config, log *slog.Logger, lost fu
 		if err != nil {
 			return defs, cleanup, fmt.Errorf("tenant %s state: %w", key, err)
 		}
-		tenantLog := log.With("tenant", key, "game", key)
+		tenantLog := log.With("game", key)
 		def, err := titles[titleIndex(key)].build(cfg, tenantStateDir(cfg.StateDir, key), st, tenantLog, principal, store)
 		if err != nil {
 			return defs, cleanup, fmt.Errorf("tenant %s: %w", key, err)

@@ -415,8 +415,10 @@ requested capture write failure stops the instance. `/healthz` lists enabled
 tenants; HTTP handlers have scoped `/games/{key}/` mounts, while 25 to Life keeps
 its original `/TTL/` and `/connectivity` routes.
 
-`QUETZAL_LOG_LEVEL=debug` enables packet metadata. Normal JSON logs are rotated
-separately by Docker. Avoid publishing raw logs or captures in issues; share a
+`QUETZAL_LOG_LEVEL=debug` enables packet metadata ([logging](logging.md) lists
+the events and fields). Normal JSON logs are rotated separately by Docker, at
+three 10 MB files; debug logging fills that quickly, so raise `max-size` and
+`max-file` in a local Compose override while troubleshooting. Avoid publishing raw logs or captures in issues; share a
 redacted protocol/method and the observed game behavior instead.
 
 Connection-close reasons and 25 to Life room/search summaries also identify

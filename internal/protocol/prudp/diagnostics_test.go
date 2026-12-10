@@ -38,7 +38,7 @@ func TestTimeoutDiagnosticsDistinguishIdleFragmentsAndRetries(t *testing.T) {
 			if err := json.Unmarshal(output.Bytes(), &event); err != nil {
 				t.Fatal(err)
 			}
-			if len(s.peers) != 0 || event["reason"] != reason || event["peer"] != float64(77) || event["local_port"] != float64(30121) {
+			if len(s.peers) != 0 || event["reason"] != reason || event["conn"] != float64(77) || event["local_port"] != float64(30121) {
 				t.Fatal("missing correlated timeout diagnostics", event)
 			}
 			if bytes.Contains(output.Bytes(), c.connectRequest) {

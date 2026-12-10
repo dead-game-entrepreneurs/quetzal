@@ -99,8 +99,8 @@ uses 25 for signup. The other rows list the titles that use the protocol.
 | 101–104 | Title protocols | `25tolife` 101: Eidos friends, clans, statistics and messages. `snowblind` 101: BO3Stats; 102: clans; 103: friends. `tdu` 102: challenges; 103: event statistics; 104/1: bootstrap address. | as listed | `games/<key>` |
 
 Calls a title does not route are refused with a generic RMC failure. The
-log records them as `<key> unsupported rpc` with the protocol, method, PID
-and argument size (`service.Router`).
+log records them as `unsupported rpc` with the router's `service`, the
+protocol, method, PID and argument size (`service.Router`).
 
 ## Quetzal additions
 

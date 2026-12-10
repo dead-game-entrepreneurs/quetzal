@@ -52,8 +52,8 @@ title stores PIDs, a remap function.
    confirmed-in-game behavior distinct. Passing codec tests alone does not
    establish retail support.
 
-A call nobody routes fails with a generic RMC error and logs `<key> unsupported
-rpc`. Add a route rather than widening a catch-all. Only `AllowGuest` methods
+A call nobody routes fails with a generic RMC error and logs `unsupported rpc`
+with the router's `service`. Add a route rather than widening a catch-all. Only `AllowGuest` methods
 are open to guests; keep account and room authority bound to the
 ticket-proven connection, never to a client-claimed PID or address.
 
@@ -92,7 +92,9 @@ and loopback; the publication audit enforces this. Record consulted or adapted
 outside work in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 Never commit `.env` files, credentials, keys, database dumps, packet captures,
-disc images, executables or decompiler exports. Logs may carry client IPs and
-account names, but never passwords or hashes, RMC arguments, message text, keys
-or tickets; log protocol, method, PID and sizes instead. Captures from
+disc images, executables or decompiler exports. Logging follows
+[docs/logging.md](docs/logging.md): client IPs and account names are logged on
+purpose, but never passwords or hashes, RMC arguments, message text, keys or
+tickets; log protocol, method, PID and sizes instead. One `info` line per
+meaningful event, with the same event name in every game; packet flows at `debug`. Captures from
 `QUETZAL_CAPTURE_DIR` can hold credentials and stay private.
