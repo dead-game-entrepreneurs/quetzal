@@ -337,6 +337,9 @@ func (s *Store) LookupPID(pid uint32) (Account, bool) {
 
 // NameOf returns the account name for a PID, without copying the account (for log fields).
 func (s *Store) NameOf(pid uint32) (string, bool) {
+	if pid == 0 || pid == GuestPID {
+		return "", false
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, account := range s.accounts {

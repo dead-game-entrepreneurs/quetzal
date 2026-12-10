@@ -291,7 +291,7 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 	}
 	s.rooms[id] = room
 	s.logger().Debug("matchmaking room updated", "pid", pid, "conn", peer.ID, "local_port", peer.LocalPort,
-		"room", s.roomDiagnostic(id, room))
+		"room", id, "room_state", s.roomDiagnostic(id, room))
 	return ddl.AppendBool(nil, true), nil
 }
 

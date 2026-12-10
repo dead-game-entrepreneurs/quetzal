@@ -276,7 +276,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 			return nil, ddl.ErrMalformed
 		}
 		if err := validateGathering(data); err != nil {
-			s.log.Warn("matchmaking room registration rejected", "pid", pid, "type", data.Type, "bytes", len(data.Payload))
+			s.log.Warn("matchmaking room registration rejected", append(peer.LogFields(), "pid", pid, "type", data.Type, "bytes", len(data.Payload))...)
 			return nil, err
 		}
 		owned := 0
@@ -296,7 +296,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 		g := &gathering{owner: c, data: data, members: map[connection]string{}}
 		g.stamp(id, pid)
 		s.gatherings[id] = g
-		s.log.Info("matchmaking room registered", "room", id, "pid", pid, "type", data.Type)
+		s.log.Info("matchmaking room registered", append(peer.LogFields(), "room", id, "pid", pid, "type", data.Type)...)
 		return ddl.AppendU32(nil, id), nil
 	case 4: // UpdateGathering(any<Gathering>) -> bool
 		data := readAny(r, maxGatheringPayload)
@@ -390,7 +390,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 			return ddl.AppendBool(nil, false), nil
 		}
 		delete(s.gatherings, id)
-		s.log.Info("matchmaking room removed", "room", id, "reason", "unregistered")
+		s.log.Info("matchmaking room removed", append(peer.LogFields(), "room", id, "pid", pid, "reason", "unregistered")...)
 		return ddl.AppendBool(nil, true), nil
 	case 11: // Participate(u32, String) -> bool
 		if g == nil {
@@ -403,7 +403,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 			return ddl.AppendBool(nil, false), nil
 		}
 		g.members[c] = text
-		s.log.Info("matchmaking participant joined", "room", id, "pid", pid, "participants", len(g.members))
+		s.log.Info("matchmaking participant joined", append(peer.LogFields(), "room", id, "pid", pid, "participants", len(g.members))...)
 		return ddl.AppendBool(nil, true), nil
 	case 12: // CancelParticipation(u32, String) -> bool
 		return ddl.AppendBool(nil, s.leaveLocked(c, id)), nil
@@ -458,7 +458,11 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 			return ddl.AppendBool(nil, false), nil
 		}
 		g.sessionURL = text
-		s.log.Info("matchmaking match started", "room", id, "pid", pid, "method", request.Method)
+		event := "matchmaking match started"
+		if request.Method == 27 {
+			event = "matchmaking session URL updated"
+		}
+		s.log.Info(event, append(peer.LogFields(), "room", id, "pid", pid)...)
 		return ddl.AppendBool(nil, true), nil
 	case 28: // GetSessionURL(u32) -> bool, String
 		ok := g != nil && g.sessionURL != "" && (g.visible() || member)

@@ -74,14 +74,14 @@ Tested target: PPSSPP 1.19 or later. Setting names can differ between versions.
 - After login the menus call Spark 60/7 (statistics) and 60/10 (friends);
   these and the other Spark list queries (6, 8, 9, 17, 20, 21, 22) get empty
   lists for now.
-- Creating a match logs `rsvpsp game created` with its ID and the host's
-  addresses; joining logs `rsvpsp game joined`. Joining needs a second
+- Creating a match logs `matchmaking room registered` with its `room` ID and
+  the host's address count; joining logs `matchmaking participant joined`. Joining needs a second
   PPSSPP instance or PSP with its own account. Both must be able to reach the
   host's game port (1000 on the emulated PSP) directly.
-- Between rounds: the host's 60/18 and a `rsvpsp game created` with
-  `udp:/fullhouse` and the same game ID, then the joiner's 60/18 and
-  `rsvpsp game search by description` with `found 1` (e.g. `(1)TRIS`).
-- Friends: `rsvpsp friends` lines with the method (2 add, 3 accept, 4
+- Between rounds: the host's 60/18 (`matchmaking next round host returned`)
+  and a `matchmaking room registered` with the same `room` ID, then the
+  joiner's 60/18 and `matchmaking search completed` with `found 1`.
+- Friends: `friends` lines with the method (2 add, 3 accept, 4
   decline, 7 delete), `ok` and the event sent to the other player (2
   request, 1 accepted, 0 declined or deleted). Friendships are kept in
   `tenants/rsvpsp/friends.json`.

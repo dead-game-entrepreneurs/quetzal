@@ -287,7 +287,7 @@ func (g *games) create(peer prudp.Peer, pid uint32, args []byte) ([]byte, error)
 			g.notifyLocked(m, 0, pid, eventRefreshStats, id, 0, "")
 		}
 	}
-	g.log.Info("matchmaking room registered", "room", id, "pid", pid, "flag", flag, "urls", urls, "players", m.players)
+	g.log.Info("matchmaking room registered", "room", id, "pid", pid, "flag", flag, "url_count", len(urls), "players", m.players)
 	return ddl.AppendU32(nil, id), nil
 }
 
@@ -398,7 +398,7 @@ func (g *games) nextHost(pid uint32, args []byte) ([]byte, error) {
 	if m == nil || !m.has(pid) {
 		return nil, errGame
 	}
-	g.log.Info("matchmaking host migrated", "room", id, "pid", pid, "host", m.owner)
+	g.log.Info("matchmaking next round host returned", "room", id, "pid", pid, "host", m.owner)
 	return ddl.AppendU32(nil, m.owner), nil
 }
 
@@ -597,7 +597,7 @@ func (g *games) updateURLs(pid uint32, args []byte) ([]byte, error) {
 	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
-	g.log.Info("matchmaking participant URLs returned", "room", id, "pid", pid, "urls", urls)
+	g.log.Info("matchmaking participant URLs updated", "room", id, "pid", pid, "url_count", len(urls))
 	return nil, nil
 }
 
@@ -612,7 +612,7 @@ func (g *games) probeExt(pid uint32, args []byte) ([]byte, error) {
 	if !r.Done() {
 		return nil, ddl.ErrMalformed
 	}
-	g.log.Info("probe request acknowledged", "pid", pid, "targets", targets, "source", source)
+	g.log.Info("probe request acknowledged", "pid", pid, "targets", len(targets), "source_bytes", len(source))
 	return nil, nil
 }
 
@@ -649,7 +649,7 @@ func (g *games) findByDescription(args []byte) ([]byte, error) {
 	for _, m := range found {
 		reply = sparkAny(reply, ddl.AnyData{Type: sparkGameType, Payload: m.record})
 	}
-	g.log.Info("matchmaking search completed", "description", text, "found", len(found))
+	g.log.Info("matchmaking search completed", "description_bytes", len(text), "found", len(found))
 	return reply, nil
 }
 

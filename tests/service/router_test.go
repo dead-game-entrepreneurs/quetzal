@@ -54,7 +54,7 @@ func TestRouterRefusesAndLogsOnlyMetadata(t *testing.T) {
 			t.Fatalf("refusal log %v", record)
 		}
 		// Only these fields: anything else could carry the arguments.
-		allowed := map[string]bool{"msg": true, "level": true, "service": true, "protocol": true, "method": true, "pid": true, "bytes": true}
+		allowed := map[string]bool{"msg": true, "level": true, "conn": true, "ip": true, "port": true, "local_port": true, "service": true, "protocol": true, "method": true, "pid": true, "bytes": true}
 		for key := range record {
 			if !allowed[key] {
 				t.Fatalf("refusal log has field %q", key)

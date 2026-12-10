@@ -351,28 +351,25 @@ func (s *Service) Handle(_ context.Context, peer prudp.Peer, wire []byte) ([][]b
 		return [][]byte{append([]byte(nil), old.reply...)}, nil
 	}
 	payload, err := s.dispatch(peer, state, request)
-	requestLog := s.options.Log.With(append(peer.LogFields(),
-		"role", s.options.Role.String(),
-		"pid", state.pid,
-		"cid", state.connectionID,
-		"protocol", request.Protocol,
-		"method", request.Method,
-		"call_id", request.CallID,
-	)...)
 	var reply []byte
+	level, message := slog.LevelDebug, "rpc completed"
 	if err != nil {
-		if errors.As(err, new(loggedError)) {
-			requestLog.Debug("rpc rejected", "reason", err.Error())
-		} else {
-			requestLog.Warn("rpc rejected", "reason", err.Error())
-		}
 		reply = rmc.ErrorReply(request, rmc.GenericFailure)
-	} else {
-		reply, err = rmc.SuccessReply(request, payload)
-		if err != nil {
-			return nil, err
+		message = "rpc rejected"
+		if !errors.As(err, new(loggedError)) {
+			level = slog.LevelWarn
 		}
-		requestLog.Debug("rpc completed")
+	} else if reply, err = rmc.SuccessReply(request, payload); err != nil {
+		return nil, err
+	}
+	// Build fields (and look up the account name) only when the line is kept.
+	if s.options.Log.Enabled(context.Background(), level) {
+		fields := append(peer.LogFields(), "role", s.options.Role.String(), "pid", state.pid, "cid", state.connectionID,
+			"protocol", request.Protocol, "method", request.Method, "call_id", request.CallID)
+		if message == "rpc rejected" {
+			fields = append(fields, "reason", err.Error())
+		}
+		s.options.Log.Log(context.Background(), level, message, fields...)
 	}
 	if len(state.order) >= 128 {
 		delete(state.cache, state.order[0])
