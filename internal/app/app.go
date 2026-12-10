@@ -277,6 +277,9 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 			mux.Handle("/", handler)
 		}
 	}
+	// /api/ belongs to the shared service even beside a single tenant's "/".
+	mux.Handle("/api/", http.NotFoundHandler())
+	mux.Handle(StatsPath, statsHandler(defs, time.Now))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(health)

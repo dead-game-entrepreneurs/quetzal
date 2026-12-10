@@ -115,7 +115,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort ui
 	transport := title.Same(title.Retail(ChecksumSeed))
 	// The public-URL probe before hosting arrives on the secure port.
 	transport.Secure.UserHandler = publicURL
-	return game.Definition{Key: "rsvpsp", Game: "rsvpsp", UDPPorts: []int{int(authPort), int(securePort)}, Mode: "accounts_experimental",
+	return game.Definition{Key: "rsvpsp", Game: "rsvpsp", Name: "Tom Clancy's Rainbow Six Vegas", Platform: "PSP", Stats: hosted.stats, UDPPorts: []int{int(authPort), int(securePort)}, Mode: "accounts_experimental",
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
 			if err := title.CheckSockets(sockets, authPort, securePort); err != nil {
 				return nil, err

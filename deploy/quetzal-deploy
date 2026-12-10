@@ -13,6 +13,12 @@ if [[ $command != "deploy $revision" || ! $revision =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 umask 077
+# Hosts set up before the bundled database moved behind a Compose profile have no
+# COMPOSE_PROFILES in shared/.env; they keep the bundled database. An empty value is external.
+if ! grep -q '^COMPOSE_PROFILES=' "$base/shared/.env"; then
+  export COMPOSE_PROFILES=postgres
+  echo 'shared/.env does not set COMPOSE_PROFILES; using the bundled PostgreSQL (add COMPOSE_PROFILES=postgres)' >&2
+fi
 exec 9>"$base/shared/deployment.lock"
 flock 9
 # Written before Quetzal stops and removed once a release is healthy again, so an interrupted
@@ -52,46 +58,93 @@ compose() {
     -f "$dir/compose.yaml" -f "$base/shared/compose.local.yaml" "$@"
 }
 
+# Whether a release runs the bundled database under shared/.env (COMPOSE_PROFILES). Otherwise
+# Quetzal uses QUETZAL_DATABASE_URL, which these helpers reach with a throwaway client container
+# (the pgclient service) logged in as the quetzal role (docs/deployment.md).
+bundled() {
+  local services
+  services=$(compose "$1" config --services) || return 2
+  grep -qx postgres <<< "$services"
+}
+pgclient() {
+  local dir=$1
+  shift
+  compose "$dir" run --rm --no-deps -T pgclient "$@"
+}
+
 # The schema version of the database (0 before the first migration).
 schema_version() {
   local dir=$1 exists
-  exists=$(compose "$dir" exec -T postgres psql -U quetzal -d quetzal -Atqc \
-    "SELECT to_regclass('quetzal_migrations') IS NOT NULL" < /dev/null) || return 1
+  exists=$(psql_quetzal "$dir" "SELECT to_regclass('quetzal_migrations') IS NOT NULL") || return 1
   if [[ $exists != t ]]; then
     echo 0
     return
   fi
-  compose "$dir" exec -T postgres psql -U quetzal -d quetzal -Atqc \
-    'SELECT coalesce(max(version), 0) FROM quetzal_migrations' < /dev/null
+  psql_quetzal "$dir" 'SELECT coalesce(max(version), 0) FROM quetzal_migrations'
+}
+psql_quetzal() {
+  local dir=$1 sql=$2
+  if $external; then
+    pgclient "$dir" sh -c 'exec psql -X -Atqc "$1" "$QUETZAL_DATABASE_URL"' psql "$sql" < /dev/null
+  else
+    compose "$dir" exec -T postgres psql -U quetzal -d quetzal -Atqc "$sql" < /dev/null
+  fi
+}
+
+# Checks that a dump on stdin reads back.
+list_dump() {
+  local dir=$1
+  if $external; then
+    pgclient "$dir" pg_restore --list > /dev/null
+  else
+    compose "$dir" exec -T postgres pg_restore --list > /dev/null
+  fi
 }
 
 # Takes this deployment's pg_dump into $predeploy, verifying it reads back.
 take_dump() {
   local dir=$1
   install -d -m 0700 "$base/backups" "$partial" || return 1
-  compose "$dir" exec -T postgres pg_dump -U quetzal -d quetzal -Fc > "$partial/quetzal.dump" || return 1
-  compose "$dir" exec -T postgres pg_restore --list < "$partial/quetzal.dump" > /dev/null || return 1
+  if $external; then
+    pgclient "$dir" sh -c 'exec pg_dump -Fc "$QUETZAL_DATABASE_URL"' < /dev/null > "$partial/quetzal.dump" || return 1
+  else
+    compose "$dir" exec -T postgres pg_dump -U quetzal -d quetzal -Fc > "$partial/quetzal.dump" || return 1
+  fi
+  list_dump "$dir" < "$partial/quetzal.dump" || return 1
   mv -- "$partial" "$predeploy" || return 1
   partial=
 }
 
 # Starts PostgreSQL without its healthcheck, which needs the quetzal database a restore drops.
+# An external server is only waited for.
 start_postgres() {
   local dir=$1 tries
-  compose "$dir" up -d --no-build postgres || return 1
+  $external || compose "$dir" up -d --no-build postgres || return 1
   for tries in {1..60}; do
-    compose "$dir" exec -T postgres pg_isready -q -U postgres < /dev/null && return
+    if $external; then
+      pgclient "$dir" sh -c 'exec pg_isready -q -d "$QUETZAL_DATABASE_URL"' < /dev/null && return
+    else
+      compose "$dir" exec -T postgres pg_isready -q -U postgres < /dev/null && return
+    fi
     sleep 2
   done
   return 1
 }
 
-# Puts the database back to a dump, as the manual restore in docs/deployment.md does.
+# Puts the database back to a dump, as the manual restore in docs/deployment.md does. The quetzal
+# role cannot recreate an external database, so it drops everything it owns there and restores
+# in one transaction, committed only if the whole dump was read.
 restore_dump() {
   local dir=$1 dump=$2
   compose "$dir" stop quetzal || return 1
   start_postgres "$dir" || return 1
-  compose "$dir" exec -T postgres pg_restore --list < "$dump" > /dev/null || return 1
+  list_dump "$dir" < "$dump" || return 1
+  if $external; then
+    pgclient "$dir" bash -c 'set -o pipefail
+      { echo "BEGIN; DROP OWNED BY CURRENT_USER;"; pg_restore --no-owner -f - && echo "COMMIT;"; } |
+        psql -X -q -o /dev/null -v ON_ERROR_STOP=1 "$QUETZAL_DATABASE_URL"' < "$dump" || return 1
+    return
+  fi
   compose "$dir" exec -T postgres dropdb -U postgres --force --if-exists quetzal < /dev/null || return 1
   compose "$dir" exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres \
     -c 'CREATE DATABASE quetzal OWNER quetzal' -c 'REVOKE ALL ON DATABASE quetzal FROM PUBLIC' < /dev/null || return 1
@@ -107,12 +160,18 @@ fi
 # Migrations run at startup and cannot be undone by an older image, so take a dump of this
 # deployment's own before starting the new service. Only a first deployment (no release yet and no
 # database volume) has nothing to dump; a stopped PostgreSQL is started and dumped like a running one.
-# Quetzal stops first so the dump holds every write; the new release replaces it right after.
+# An external database is always dumped once it answers. Quetzal stops first so the dump holds
+# every write; the new release replaces it right after.
 predeploy=
 before=
 dbrelease=${previous:-$release}
-if [[ -n $previous ]] || docker volume inspect quetzal_quetzal-postgres >/dev/null 2>&1; then
-  compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
+if bundled "$dbrelease"; then external=false; elif [[ $? == 1 ]]; then external=true; else exit 1; fi
+if $external || [[ -n $previous ]] || docker volume inspect quetzal_quetzal-postgres >/dev/null 2>&1; then
+  if $external; then
+    start_postgres "$dbrelease" || { echo "The external PostgreSQL does not answer; not deploying $revision" >&2; exit 1; }
+  else
+    compose "$dbrelease" up -d --no-build --wait --wait-timeout 120 postgres
+  fi
   predeploy="$base/backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ)-${revision:0:12}"
   partial="$predeploy.partial"
   printf '%s/quetzal.dump (deploying %s over %s; interrupted if the dump is missing)\n' \

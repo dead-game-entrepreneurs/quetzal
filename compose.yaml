@@ -1,14 +1,25 @@
 name: quetzal
 
+# How Quetzal reaches its database: the bundled server below unless .env sets
+# QUETZAL_DATABASE_URL (docs/deployment.md#using-an-external-postgresql).
+# The password travels separately so URL syntax characters in it work.
+x-database: &database
+  QUETZAL_DATABASE_URL: ${QUETZAL_DATABASE_URL:-postgres://quetzal@127.0.0.1:${QUETZAL_PG_PORT:-55441}/quetzal?sslmode=disable}
+  PGPASSWORD: ${QUETZAL_DB_PASSWORD:?Set QUETZAL_DB_PASSWORD in .env}
+
 services:
+  # The bundled database, on by default through COMPOSE_PROFILES=postgres in
+  # .env. Leave the profile out to use an external server instead.
   postgres:
     image: postgres:18
+    profiles: [postgres]
     restart: unless-stopped
     environment:
       # The superuser only bootstraps the cluster; Quetzal logs in as the
-      # quetzal role, which owns just its database (deploy/postgres).
+      # quetzal role, which owns just its database (deploy/postgres). The image
+      # refuses to initialise an empty volume without POSTGRES_PASSWORD.
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       QUETZAL_DB_PASSWORD: ${QUETZAL_DB_PASSWORD:?Set QUETZAL_DB_PASSWORD in .env}
     ports:
       - "127.0.0.1:${QUETZAL_PG_PORT:-55441}:5432"
@@ -37,16 +48,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+        required: false
     user: "${QUETZAL_UID:-1000}:${QUETZAL_GID:-1000}"
     environment:
+      <<: *database
       QUETZAL_BIND: ${QUETZAL_BIND:-127.0.0.1}
       QUETZAL_PUBLIC_IP: ${QUETZAL_PUBLIC_IP:-${QUETZAL_BIND:-127.0.0.1}}
       QUETZAL_GAMES: ${QUETZAL_GAMES:-25tolife}
       QUETZAL_HTTP_PORT: ${QUETZAL_HTTP_PORT:-8082}
       QUETZAL_STATE_DIR: /data/state
-      # The password travels separately so URL syntax characters in it work.
-      QUETZAL_DATABASE_URL: postgres://quetzal@127.0.0.1:${QUETZAL_PG_PORT:-55441}/quetzal?sslmode=disable
-      PGPASSWORD: ${QUETZAL_DB_PASSWORD}
       QUETZAL_CAPTURE_DIR: ${QUETZAL_CAPTURE_DIR:-}
       QUETZAL_LOG_LEVEL: ${QUETZAL_LOG_LEVEL:-info}
       QUETZAL_TTL_MOTD_FILE: ${QUETZAL_TTL_MOTD_FILE:-}
@@ -98,6 +108,19 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  # A throwaway PostgreSQL client with Quetzal's own login, for backups and
+  # restores against an external database: `docker compose run --rm -T pgclient`.
+  pgclient:
+    image: postgres:18
+    profiles: [pgclient]
+    network_mode: host
+    environment: *database
+    entrypoint: []
+    command: ["true"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   quetzal-postgres:

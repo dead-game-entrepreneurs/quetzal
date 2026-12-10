@@ -47,6 +47,8 @@ type sessionRecord struct {
 	// participants until the native elected host claims it with 21/27.
 	migrationUntil time.Time
 	departedHost   sessionOwner
+	// playingSince is when a round entered its active state (stats.go).
+	playingSince time.Time
 }
 type sessionRegistry struct {
 	mu       sync.Mutex

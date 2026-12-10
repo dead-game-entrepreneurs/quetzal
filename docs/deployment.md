@@ -11,9 +11,11 @@ PostgreSQL holds all persistent state: the shared accounts (every title's
 players), each title's state documents (25 to Life's community and ranking,
 Snowblind's clans, friends, stats and ranking, Rainbow Six Vegas friends and
 stats, TDU title data) and each title's private keys (`principal`, TDU's
-`p2p`). Compose runs `postgres:18` beside Quetzal, listening only on
+`p2p`). By default Compose runs `postgres:18` beside Quetzal (the `postgres`
+profile, enabled by `COMPOSE_PROFILES=postgres` in `.env`), listening only on
 `127.0.0.1:${QUETZAL_PG_PORT}` (default 55441; Tubisoft uses 55440 on the same
-host). Set `POSTGRES_PASSWORD` (the superuser, used only to bootstrap) and
+host); [Using an external PostgreSQL](#using-an-external-postgresql) replaces
+it with a shared server. Set `POSTGRES_PASSWORD` (the superuser, used only to bootstrap) and
 `QUETZAL_DB_PASSWORD` in `.env`. The first start creates the `quetzal` role
 and a `quetzal` database it owns (`deploy/postgres/`); Quetzal connects as
 that role through `QUETZAL_DATABASE_URL` with the password in `PGPASSWORD`,
@@ -40,9 +42,10 @@ rather than begin again with no accounts, new keys and reused PIDs. Restore
 the latest backup, or run `-import-state` if this is the first move to
 PostgreSQL. A new installation, with an empty state directory, starts.
 
-Back up with `pg_dump`, as Tubisoft does (for example from a daily cron).
-Dumps hold password hashes, private profiles and every title's keys, so keep
-them private, inside `data/`:
+Back up with `pg_dump`, as Tubisoft does (for example from a daily cron;
+a deployed host uses [`bin/backup`](#automatic-deployment)). Dumps hold
+password hashes, private profiles and every title's keys, so keep them
+private, inside `data/`:
 
 ```sh
 umask 077
@@ -50,7 +53,68 @@ mkdir -p data/backups
 docker compose exec -T postgres pg_dump -U quetzal -d quetzal --format=custom > data/backups/quetzal-$(date -u +%Y%m%dT%H%M%SZ).dump
 ```
 
-Restore into a fresh database with `pg_restore` while Quetzal is stopped.
+With an external database, the `pgclient` service runs the same `pg_dump` in a
+throwaway `postgres:18` container as the quetzal role:
+
+```sh
+docker compose run --rm -T pgclient sh -c 'exec pg_dump -Fc "$QUETZAL_DATABASE_URL"' < /dev/null > data/backups/quetzal-$(date -u +%Y%m%dT%H%M%SZ).dump
+```
+
+Restore with `pg_restore` while Quetzal is stopped, as the
+[manual restore](#automatic-deployment) below does.
+
+### Using an external PostgreSQL
+
+Quetzal can use a database on a PostgreSQL server it shares with other
+services (for example revival-infra's, on `127.0.0.1:55430`) instead of its
+bundled one. The server's operator creates a `quetzal` login role and a
+`quetzal` database it owns; the role needs no other authority (no superuser,
+`CREATEDB` or `CREATEROLE`). In `.env`:
+
+```dotenv
+COMPOSE_PROFILES=
+QUETZAL_DATABASE_URL=postgres://quetzal@127.0.0.1:55430/quetzal?sslmode=disable
+QUETZAL_DB_PASSWORD=<the quetzal role's password>
+```
+
+The empty `COMPOSE_PROFILES` leaves the bundled server out; Quetzal starts
+without it (its dependency on it is optional). Keep the password out of the
+URL: Compose passes `QUETZAL_DB_PASSWORD` to Quetzal as `PGPASSWORD`.
+`POSTGRES_PASSWORD` and `QUETZAL_PG_PORT` are then unused. Quetzal applies its
+migrations to that database on startup as it does to the bundled one; its
+migration table lives in its own database, so it cannot collide with another
+service's.
+
+Backups, the deploy script's pre-deploy dump and rollback, and the manual
+restore below all work the same way in both modes. Against an external server
+they run `pg_dump`, `pg_restore` and `psql` in a throwaway `postgres:18`
+container on the host network (the `pgclient` service), logged in with
+Quetzal's own URL and password: no superuser, and nothing installed on the
+host. Since the quetzal role cannot recreate its database, a restore there
+drops every object the role owns and loads the dump in one transaction, which
+commits only if the whole dump loaded.
+
+To move an existing installation, once a release with the `pgclient` service
+is deployed and while no deployment runs (on a deployed host, use `bin/quetzal`
+for `docker compose` and `shared/.env` for `.env`):
+
+1. Stop Quetzal (`docker compose stop quetzal`) and back up the bundled
+   database as above (`bin/backup` on a deployed host).
+2. Set the three lines above in `.env`.
+3. Restore that backup into the empty external database:
+   `docker compose run --rm -T pgclient bash -c 'set -o pipefail; { echo "BEGIN; DROP OWNED BY CURRENT_USER;"; pg_restore --no-owner -f - && echo "COMMIT;"; } | psql -X -q -o /dev/null -v ON_ERROR_STOP=1 "$QUETZAL_DATABASE_URL"' < <dump>`.
+4. Start Quetzal (`docker compose up -d --wait quetzal`) and check that its
+   players and titles are there. The empty-database guard above refuses an
+   empty database only while `data/state/` still holds pre-import files.
+5. Stop the bundled server: `docker stop quetzal-postgres-1`. Keep its volume
+   until the external database has its own backups; `docker volume rm
+   quetzal_quetzal-postgres` frees it after that.
+
+Switch modes by hand like this, never through a deployment: the deploy script
+dumps and restores whichever database `shared/.env` names, so a deployment
+that also switched would back up the wrong one. Moving back is the same
+procedure in the other direction, restoring into the bundled database as the
+manual restore below does.
 
 ### Moving an existing state directory into PostgreSQL
 
@@ -111,7 +175,8 @@ Tubisoft's:
    revision into `releases/<revision>`;
 3. validate the Compose configuration, build `quetzal:<revision>` and tag the
    running image `quetzal:rollback`;
-4. start PostgreSQL if it is stopped, write `shared/recovery-required` naming
+4. start the bundled PostgreSQL if it is stopped (or wait for an external one
+   to answer, refusing to deploy if it does not), write `shared/recovery-required` naming
    the dump below, stop Quetzal (so the dump holds every write), record the
    schema version and take this deployment's own `pg_dump`
    into `backups/pre-deploy-<timestamp>-<revision>/quetzal.dump`, printing its
@@ -149,8 +214,15 @@ shared/compose.local.yaml, shared/data/, bin/quetzal, bin/backup, backups/}`.
 before the PostgreSQL import, captures, resources); `shared/compose.local.yaml`
 mounts it instead. `bin/quetzal` runs `docker compose --project-name quetzal
 --env-file shared/.env -f current/compose.yaml -f shared/compose.local.yaml`, and
-`bin/backup` keeps fourteen daily `pg_dump` archives in `backups/<timestamp>/`
-(cron).
+`bin/backup` ([`deploy/quetzal-backup`](../deploy/quetzal-backup)) keeps fourteen
+daily `pg_dump` archives in `backups/<timestamp>/quetzal.dump` (cron), from
+whichever database `shared/.env` selects.
+
+`shared/.env` sets `COMPOSE_PROFILES=postgres` for the bundled database. A
+`shared/.env` written before the database moved behind that profile has no
+`COMPOSE_PROFILES` line; the deploy script and `bin/backup` then keep using the
+bundled database (the deploy script says so), but plain `bin/quetzal` commands
+would not see it, so add the line.
 
 The deploy script restores automatically. If its restore or the rollback
 fails, restore by hand from the pre-deploy dump that `shared/recovery-required`
@@ -165,17 +237,27 @@ exec 9>shared/deployment.lock && flock 9   # no deployment can start meanwhile
 # The release the dump belongs to; a failed first deployment has only its own.
 rel=current
 [[ -e current ]] || rel=releases/$rev
+grep -q '^COMPOSE_PROFILES=' shared/.env || export COMPOSE_PROFILES=postgres
 q() { docker compose --project-name quetzal --env-file shared/.env -f "$rel/compose.yaml" -f shared/compose.local.yaml "$@"; }
 q stop quetzal
-q up -d --no-build postgres                # its healthcheck needs the database being restored
-until q exec -T postgres pg_isready -q -U postgres < /dev/null; do sleep 2; done
-test "$(docker inspect -f '{{range .Mounts}}{{if .Name}}{{.Name}} {{end}}{{end}}' quetzal-postgres-1)" = "quetzal_quetzal-postgres "
-q exec -T postgres pg_restore --list < "$dump" > /dev/null
-q exec -T postgres dropdb -U postgres --force --if-exists quetzal < /dev/null
-q exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -c 'CREATE DATABASE quetzal OWNER quetzal' \
-  -c 'REVOKE ALL ON DATABASE quetzal FROM PUBLIC' < /dev/null
-q exec -T postgres pg_restore -U quetzal -d quetzal --no-owner \
-  --exit-on-error --single-transaction < "$dump"
+if grep -qx postgres <<< "$(q config --services)"; then
+  # Bundled: recreate the database as the superuser, then restore as quetzal.
+  q up -d --no-build postgres              # its healthcheck needs the database being restored
+  until q exec -T postgres pg_isready -q -U postgres < /dev/null; do sleep 2; done
+  test "$(docker inspect -f '{{range .Mounts}}{{if .Name}}{{.Name}} {{end}}{{end}}' quetzal-postgres-1)" = "quetzal_quetzal-postgres "
+  q exec -T postgres pg_restore --list < "$dump" > /dev/null
+  q exec -T postgres dropdb -U postgres --force --if-exists quetzal < /dev/null
+  q exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -c 'CREATE DATABASE quetzal OWNER quetzal' \
+    -c 'REVOKE ALL ON DATABASE quetzal FROM PUBLIC' < /dev/null
+  q exec -T postgres pg_restore -U quetzal -d quetzal --no-owner \
+    --exit-on-error --single-transaction < "$dump"
+else
+  # External: as quetzal, drop what it owns and load the dump in one transaction.
+  q run --rm --no-deps -T pgclient pg_restore --list < "$dump" > /dev/null
+  q run --rm --no-deps -T pgclient bash -c 'set -o pipefail
+    { echo "BEGIN; DROP OWNED BY CURRENT_USER;"; pg_restore --no-owner -f - && echo "COMMIT;"; } |
+      psql -X -q -o /dev/null -v ON_ERROR_STOP=1 "$QUETZAL_DATABASE_URL"' < "$dump"
+fi
 if [[ -e current ]]; then
   docker tag quetzal:rollback quetzal:local
   q up -d --no-build --wait --wait-timeout 120 quetzal
@@ -192,7 +274,9 @@ running when the deployment started, so it is the image of the release in
 To set it up on a new host, as the deploy user (in the `docker` group):
 
 1. `mkdir -m 700 -p ~/quetzal-service/{releases,shared/data,bin,backups}`.
-2. Write `shared/.env` (mode 0600, as under [State and upgrades](#state-and-upgrades))
+2. Write `shared/.env` (mode 0600, from `.env.example`, as under
+   [State and upgrades](#state-and-upgrades) and, for a shared server,
+   [Using an external PostgreSQL](#using-an-external-postgresql))
    and `shared/compose.local.yaml`:
    ```yaml
    services:
@@ -200,8 +284,8 @@ To set it up on a new host, as the deploy user (in the `docker` group):
        volumes:
          - /home/<user>/quetzal-service/shared/data:/data:Z
    ```
-3. Install `bin/quetzal` and `bin/backup` as described above, and a daily cron
-   for `bin/backup`.
+3. Install `bin/quetzal` as described above and `bin/backup` from
+   `deploy/quetzal-backup` (mode 0700), and a daily cron for `bin/backup`.
 4. Install `deploy/quetzal-deploy` as root-owned `/usr/local/sbin/quetzal-deploy`.
 5. Deploy the first revision once by hand:
    `git archive <rev> | ssh <host> SSH_ORIGINAL_COMMAND="deploy <rev>" /usr/local/sbin/quetzal-deploy`,

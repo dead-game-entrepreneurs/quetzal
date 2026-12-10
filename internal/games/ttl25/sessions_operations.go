@@ -274,7 +274,7 @@ func (s *sessionRegistry) update(peer prudp.Peer, pid uint32, args []byte) ([]by
 		}
 	}
 	room.fields = fields
-	room.state = binary.LittleEndian.Uint32(data[32:])
+	s.setState(&room, binary.LittleEndian.Uint32(data[32:]))
 	// The host observes native session membership. Backend participation can
 	// outlive a failed peer join, so its lower reported count is useful. A
 	// cached pre-departure count must not resurrect participants who left.

@@ -504,3 +504,23 @@ against a VM-local copy of the Ghidra project, refreshed with `sync.sh`), and
 the stub extractors `req.py`/`fmt.py`, which read a full decompile
 (`out/all_*.txt` concatenated). Strings are in `work/rsvpsp/strings.tsv`,
 extracted disc files in `disc/rsvpsp/`.
+
+## Stats
+
+What Rainbow Six Vegas reports in [`GET /api/v1/stats`](../../stats-api.md)
+([`online.go`](../../../internal/games/rsvpsp/online.go)):
+
+- `players_online`: accounts with a registered secure connection.
+  `players_in_lobbies`: those of them in a game's player list.
+- Lobbies: every hosted game. `state` is `playing` from the host's first
+  60/19, which the client sends at the first launch into the Unreal lobby; the
+  game stays listed and joinable in play, so it does not go back to
+  `waiting`. `started_at` is when the server received that first 60/19.
+- `players`: the game's player list (host first). `max_players`: 16, the
+  server's limit; the client sends 0 as the base maximum.
+- `game_type`: the seventh SparkGame u32, 1 Survival or 2 Team Survival.
+  `map`: the eighth, 2 Prison, 4 Bank or 5 Import/Export (both observed in
+  the captures above). Other values are raw (`"map 3"`).
+- `attributes`: none; the other SparkGame fields are not decoded.
+- Never published: the description (next-round games put the host's name in
+  it), stat records, StationURLs.

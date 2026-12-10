@@ -354,3 +354,23 @@ nonzero create mode and full-width u64 values. Native density consumer fixtures 
 counts and the exact conditional buffer. Outer construction/reset and
 transport append are mocked; no serializer is mocked. No retail connection
 success is claimed.
+
+## Stats
+
+What Test Drive Unlimited reports in [`GET /api/v1/stats`](../../stats-api.md)
+([`online.go`](../../../internal/games/tdu/online.go)):
+
+- `players_online`: distinct accounts with a registered secure (Quazal)
+  connection.
+- Lobbies: every session in the session master's snapshot, always `waiting`
+  with `started_at` `null`: race starts are peer operations the server does
+  not see.
+- `players` and `max_players`: the session's occupancy (owner reports and
+  reservations) and capacity. Membership lives in the native peers, not under
+  account IDs, so `players_in_lobbies` is the sum of occupancies, at most
+  `players_online`: an estimate, not a count of distinct accounts.
+- `game_type`: `FreeRide` for FreeRide sessions, `generic session` (the raw
+  kind) for edNet generic sessions such as races and Drive-In. `map`: `null`.
+- `attributes`: none; restriction numbers and legacy base fields are not
+  mapped to game modes.
+- Never published: session names, the game string, native owner addresses.

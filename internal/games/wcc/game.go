@@ -74,7 +74,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, authPort, securePort ui
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(gatherings.snapshot())
 	})
-	return game.Definition{Key: "wcc", Game: "wcc", UDPPorts: []int{int(authPort), int(securePort)}, HTTP: diagnostics, Mode: "accounts_experimental",
+	return game.Definition{Key: "wcc", Game: "wcc", Name: "World Championship Cards", Platform: "PS2", Stats: gatherings.stats, UDPPorts: []int{int(authPort), int(securePort)}, HTTP: diagnostics, Mode: "accounts_experimental",
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
 			if err := title.CheckSockets(sockets, authPort, securePort); err != nil {
 				return nil, err

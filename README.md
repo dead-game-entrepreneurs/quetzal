@@ -57,7 +57,10 @@ docker compose up -d --build --wait
 docker compose ps   # both services healthy
 ```
 
-Compose starts PostgreSQL and Quetzal. Quetzal uses host networking so it sees
+Compose starts PostgreSQL and Quetzal; to use a PostgreSQL server shared with
+other services instead, see
+[Using an external PostgreSQL](docs/deployment.md#using-an-external-postgresql).
+Quetzal uses host networking so it sees
 players' real addresses; on a host with several IPv4 addresses, set
 `QUETZAL_BIND` to the one it should use. Startup refuses overlapping ports and
 unknown game keys rather than guessing. [Deployment](docs/deployment.md) covers
@@ -103,7 +106,7 @@ Defaults for each enabled game (UDP unless noted; see
 25 to Life's default relay pool overlaps TDU's and WCC's ports: when running
 them together, move it (for example `QUETZAL_RELAY_FIRST_PORT=30400`,
 `QUETZAL_RELAY_LAST_PORT=30527`). Plus TCP 80 on your web server for the patch
-checks. PostgreSQL listens on loopback only.
+checks. The bundled PostgreSQL listens on loopback only.
 
 ### Relay
 
@@ -122,6 +125,10 @@ friends, clans, statistics and each game's keys live in PostgreSQL (the
 password-derived hash that works as the credential, so players should use a
 password unique to these games. Back up with `pg_dump`
 ([details](docs/deployment.md#state-and-upgrades)).
+
+`GET /api/v1/stats` on the HTTP port returns a public, read-only document of
+each enabled game's online players and open rooms, with their game type, map
+and settings but no names or addresses ([stats API](docs/stats-api.md)).
 
 Logs contain client IP addresses and account names, so keep them as private as
 the database; passwords, message text, keys and tickets are never logged

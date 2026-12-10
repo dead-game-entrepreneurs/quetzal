@@ -157,7 +157,7 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 		if !exists || room.owner != owner || !room.migrationUntil.IsZero() {
 			return ddl.AppendBool(nil, false), nil
 		}
-		room.state = state
+		s.setState(&room, state)
 		binary.LittleEndian.PutUint32(room.data.Payload[32:], state)
 		s.rooms[gid] = room
 		s.roomEvent("matchmaking room state changed", owner, gid, room)

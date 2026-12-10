@@ -95,7 +95,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key 
 	}
 	hooks.GameDisconnect = func(peer prudp.Peer, pid uint32) { community.disconnect(peer, pid); sessions.disconnect(peer, pid) }
 	router := routes(log, sessions, community, ranking)
-	return game.Definition{Key: "25tolife", Game: "25tolife", HTTPPaths: []string{"/TTL/", "/connectivity"}, ReservedUDP: reserved, UDPPorts: ports, HTTP: relayDiagnostics(PatchHandler(log), sessions.relay), Auxiliary: auxiliary, Mode: "accounts_experimental",
+	return game.Definition{Key: "25tolife", Game: "25tolife", Name: "25 to Life", Platform: "PS2", Stats: sessions.stats, HTTPPaths: []string{"/TTL/", "/connectivity"}, ReservedUDP: reserved, UDPPorts: ports, HTTP: relayDiagnostics(PatchHandler(log), sessions.relay), Auxiliary: auxiliary, Mode: "accounts_experimental",
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
 			// Plain raw/LZO wrapper, backend checksum seed 0xff. Only the
 			// secure endpoint sends keepalive PINGs.

@@ -15,6 +15,9 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/service"
 )
 
+// maxMembers is the server's join limit, the retail .uMaxPlayersMP.
+const maxMembers = 8
+
 type participant struct {
 	Port uint16
 	Peer uint64
@@ -143,7 +146,7 @@ func (s *sessions) handle(peer prudp.Peer, pid uint32, request rmc.Request) ([]b
 		if room.members[who] {
 			return ddl.AppendBool(nil, true), nil
 		}
-		if len(room.members) >= 8 {
+		if len(room.members) >= maxMembers {
 			return ddl.AppendBool(nil, false), nil
 		}
 		for member := range room.members {

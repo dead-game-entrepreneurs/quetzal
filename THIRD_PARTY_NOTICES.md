@@ -74,6 +74,10 @@ compiled into it, at the versions pinned in `go.mod` (`go version -m`):
 | golang.org/x/sync | v0.22.0 | BSD-3-Clause, with `PATENTS` grant | Copyright 2009 The Go Authors |
 | golang.org/x/text | v0.41.0 | BSD-3-Clause, with `PATENTS` grant | Copyright 2009 The Go Authors |
 
+Tests also use [github.com/santhosh-tekuri/jsonschema/v6](https://github.com/santhosh-tekuri/jsonschema)
+v6.0.3 (Apache License 2.0) to validate the stats document against its JSON
+Schema. It is not compiled into the image.
+
 ### MIT license text
 
 The MIT-licensed modules above use this text with their own copyright line:

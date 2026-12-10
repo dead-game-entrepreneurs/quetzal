@@ -174,3 +174,33 @@ original scoring formulas and every social/role transition. Unknown SDK methods
 fail explicitly; additional metadata does not establish a backend binding.
 No game executables, raw decompiler exports, player records or captures are
 included in this repository.
+
+## Stats
+
+What 25 to Life reports in [`GET /api/v1/stats`](../../stats-api.md)
+([`online.go`](../../../internal/games/ttl25/online.go)):
+
+- `players_online`: distinct accounts with a registered secure connection.
+  `players_in_lobbies`: those of them in any room's member list or hosting one.
+- Lobbies: each staging room (`TTLSession`), plus any `TTLRound` whose host has
+  no staging room. A round belongs to its host's staging room, the same link
+  the ranked-match check in `competition.go` uses; it is not listed separately.
+- `state`: `playing` while the host's round is in gathering state 2, the
+  active-round transition (observed; see [connectivity](connectivity.md)).
+  `started_at` is when the server saw that transition. No staging-room state
+  value has an established meaning, so a room without an active round is
+  `waiting`.
+- `players`: distinct member accounts plus the host. `max_players`: the room's
+  `maxPlayers` setting.
+- `game_type` and `map`: the raw `gameType` and `levelIndex` numbers
+  (`"game type 2"`, `"level 13"`). The names come from the client's query
+  strings (client code), but no table maps their values to the modes and maps
+  players see. The free-text `levelName` is never published, as in the
+  session diagnostics.
+- `attributes`, the room's numeric and boolean settings under the client's
+  field names (client code; units not established): `time_limit`, `private`,
+  and for staging rooms `score_limit`, `tag_limit`, `best_of_series`,
+  `ranked`, `players_respawn`, `friendly_fire`, `apprehension`,
+  `arcade_damage`, `self_damage`, `alternating_teams`.
+- Never published: the room description (it names the room), member join
+  messages, StationURLs.

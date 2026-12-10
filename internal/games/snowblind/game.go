@@ -107,6 +107,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 	transport.ImplicitPayloadSize = true
 	return game.Definition{
 		Key: "snowblind", Game: "snowblind", Bind: c.Bind.String(),
+		Name: "Project: Snowblind", Platform: "PS2", Stats: lobbies.snapshot,
 		UDPPorts:  []int{int(c.AuthPort), int(c.SecurePort)},
 		HTTPPaths: []string{"/psb1a/"}, HTTP: handler, Mode: "backend_experimental",
 		Auxiliary: auxiliary, ReservedUDP: c.RelayPool(),

@@ -350,3 +350,25 @@ pass. Stock-client captures now confirm seed-0 native peer framing. Browser
 discovery and a blocked-direct adaptive LAN join passed after correcting
 mixed probe introductions for a requester sharing the relay IP. The same relay carried a completed round and both clients’ full stats uploads.
 Same-IP hosting, host departure and Internet NAT remain unverified. See the [relay test guide](running.md#adaptive-relay).
+
+## Stats
+
+What Snowblind reports in [`GET /api/v1/stats`](../../stats-api.md)
+([`online.go`](../../../internal/games/snowblind/online.go)):
+
+- `players_online`: distinct accounts with a registered secure connection.
+  `players_in_lobbies`: those of them in a lobby's or round's member list.
+- Lobbies: each `BO3Match`. Its `BO3Round` gatherings (the round's `parent`)
+  are not listed separately.
+- `state`: `playing` while one of its rounds is in state 2, which round
+  creation `0x2314b0` sets once the native session launches (client code;
+  observed at retail). `started_at` is when the server saw that state.
+- `players`: distinct member accounts (the host joins its own lobby).
+  `max_players`: the lobby's capacity.
+- `game_type` and `map`: the raw `+0x3d` byte (`"game type 2"`) and `+0x44`
+  map ID (`"map 300"`). Both are candidates, per the table above; no value is
+  mapped to a name.
+- `attributes`: `mods`, the raw options word (`+0x3e`/`+0x3f`, bit meanings
+  not established), and `ranked`, true when a round is associated with
+  Ranking 1 (26/2).
+- Never published: the description, member join messages, StationURLs.

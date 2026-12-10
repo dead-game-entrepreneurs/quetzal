@@ -77,7 +77,7 @@ func ValidateTenants(c Config, defs []game.Definition) error {
 			}
 		}
 		for _, path := range def.HTTPPaths {
-			if !strings.HasPrefix(path, "/") || path == "/" || strings.ContainsAny(path, " {}?#%\t\r\n") || strings.HasPrefix(path, "/healthz") || strings.HasPrefix(path, "/games/") {
+			if !strings.HasPrefix(path, "/") || path == "/" || strings.ContainsAny(path, " {}?#%\t\r\n") || strings.HasPrefix(path, "/healthz") || strings.HasPrefix(path, "/games/") || reservedAPI(path) {
 				return fmt.Errorf("tenant %s has invalid HTTP path %q", def.Key, path)
 			}
 			for oldPath, oldKey := range paths {
@@ -89,4 +89,10 @@ func ValidateTenants(c Config, defs []game.Definition) error {
 		}
 	}
 	return nil
+}
+
+// reservedAPI reports whether a tenant path would claim or shadow the shared
+// /api/ namespace, which holds StatsPath.
+func reservedAPI(path string) bool {
+	return path == "/api" || strings.HasPrefix(path, "/api/")
 }

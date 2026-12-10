@@ -13,8 +13,8 @@ services. Startup validation rejects any overlap between enabled games.
 | --- | --- | --- |
 | Per-game ports below | UDP | Quazal authentication and secure servers, TDU's native transport |
 | Per-game relay pools below | UDP | the [peer relay](services/peerrelay.md), 128 ports per game that uses it |
-| 8082 | TCP | HTTP: `/healthz`, the patch endpoints and per-game diagnostics under `/games/<key>/` (`QUETZAL_HTTP_PORT`). Put it behind the web server that owns port 80 |
-| 55441 | TCP, loopback only | PostgreSQL (Compose, `QUETZAL_PG_PORT`) |
+| 8082 | TCP | HTTP: `/healthz`, `/api/v1/stats` ([stats API](stats-api.md)), the patch endpoints and per-game diagnostics under `/games/<key>/` (`QUETZAL_HTTP_PORT`). Put the patch paths behind the web server that owns port 80; read the stats over loopback, never through a public location |
+| 55441 | TCP, loopback only | The bundled PostgreSQL (Compose `postgres` profile, `QUETZAL_PG_PORT`); unused with an [external database](deployment.md#using-an-external-postgresql), such as a shared server on 55430 |
 
 | Game | Authentication | Secure | Other UDP | Relay pool | Port settings |
 | --- | --- | --- | --- | --- | --- |

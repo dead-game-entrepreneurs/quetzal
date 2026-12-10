@@ -281,6 +281,7 @@ func TestTenantPreflightPortAndHTTPBoundaries(t *testing.T) {
 		{{Key: "a", UDPPorts: []int{30200}}, {Key: "b", ReservedUDP: []game.PortRange{{First: 30200, Last: 30327}}}},
 		{{Key: "a", Bind: "0.0.0.0", UDPPorts: []int{8122}}, {Key: "b", Bind: "127.0.0.2", UDPPorts: []int{8122}}},
 		{{Key: "a", UDPPorts: []int{-1}}}, {{Key: "a", HTTPPaths: []string{"/healthz"}}}, {{Key: "a", HTTPPaths: []string{"/games/other/"}}},
+		{{Key: "a", HTTPPaths: []string{"/api/"}}}, {{Key: "a", HTTPPaths: []string{"/api/v1/stats"}}}, {{Key: "a", HTTPPaths: []string{"/api"}}},
 		{{Key: "a", HTTPPaths: []string{"/bad%zz"}}}, {{Key: "a", HTTPPaths: []string{"/TTL/"}}, {Key: "b", HTTPPaths: []string{"/TTL/sub/"}}},
 	} {
 		if err := ValidateTenants(cfg, defs); err == nil {

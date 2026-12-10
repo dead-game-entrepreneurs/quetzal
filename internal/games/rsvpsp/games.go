@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 
@@ -66,6 +67,8 @@ type match struct {
 	hostURLs []string
 	players  []uint32 // the host first, then joiners in order
 	started  bool     // set by the host's 60/19 (in play); still listed
+	// startedAt is the first 60/19, for /api/v1/stats.
+	startedAt time.Time
 	// joined distinguishes this round's participants from players carried
 	// over while their previous-round context is still closing. Those players
 	// must send 60/5 before their 60/12 can report results for the new round.
@@ -346,6 +349,9 @@ func (g *games) start(pid uint32, args []byte) ([]byte, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if m := g.byID[id]; m != nil && m.owner == pid {
+		if !m.started {
+			m.startedAt = time.Now()
+		}
 		m.started = true
 		g.log.Info("matchmaking match started", "room", id, "pid", pid, "players", m.players)
 	}

@@ -39,6 +39,8 @@ type room struct {
 	competition uint32
 	parent      uint32
 	report      *reportContext
+	// playingSince is when a round entered its active state (stats.go).
+	playingSince time.Time
 }
 type sessions struct {
 	mu        sync.Mutex
@@ -282,7 +284,7 @@ func (s *sessions) handle(p prudp.Peer, pid uint32, request rmc.Request) ([]byte
 		if err := s.reportState(room, state); err != nil {
 			return nil, err
 		}
-		room.data.State = state
+		room.setState(state)
 		return ddl.AppendBool(nil, true), nil
 	}
 	return nil, ddl.ErrMalformed
@@ -308,7 +310,10 @@ func (s *sessions) put(who owner, request rmc.Request) ([]byte, error) {
 		if err := s.reportState(room, g.State); err != nil {
 			return nil, err
 		}
+		state := g.State
+		g.State = room.data.State
 		room.data = g
+		room.setState(state)
 		if g.Kind == "BO3Match" {
 			room.capacity = g.MaxParticipants
 			room.updateCount()
