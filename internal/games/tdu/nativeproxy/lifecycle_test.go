@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -51,11 +52,12 @@ func TestOversizedBatchSendsNoPartialReply(t *testing.T) {
 func TestGenerationsSurviveWireIDReuseAndOwnersAreDroppedOnce(t *testing.T) {
 	removed := make(chan SessionInfo, 8)
 	seen := make(chan SessionInfo, 8)
-	var server *Server
+	// The callback runs on the server's goroutine, which starts before server is set.
+	var server atomic.Pointer[Server]
 	s, cancel, done := startServer(t, func(o *Options) {
 		o.OnDisconnect = func(info SessionInfo) {
-			if server != nil {
-				_ = server.Stats()
+			if s := server.Load(); s != nil {
+				_ = s.Stats()
 			}
 			removed <- info
 		}
@@ -64,7 +66,7 @@ func TestGenerationsSurviveWireIDReuseAndOwnersAreDroppedOnce(t *testing.T) {
 			return nil, nil
 		}}
 	})
-	server = s
+	server.Store(s)
 	first := handshake(t, s)
 	first.activate(t)
 	call := func(p *peer) SessionInfo {

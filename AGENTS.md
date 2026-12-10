@@ -67,10 +67,10 @@ QUETZAL_GO_NETWORK=1 scripts/go mod download
 scripts/go fmt ./...
 scripts/go vet ./...
 scripts/go test ./...
-scripts/test-postgres ./...                          # adds the PostgreSQL-backed tests
-QUETZAL_GO_IMAGE=golang:1.27.4 scripts/go test -race ./...   # local only; CI does not run it
 scripts/go mod tidy -diff
+scripts/test-postgres -race ./...   # disposable PostgreSQL and the race detector, ~5 minutes
 python3 tools/publication_audit.py --git
+scripts/compose-smoke               # builds and starts the real stack, every game
 ```
 
 A change to which service answers a call changes a routing golden. Regenerate
@@ -78,9 +78,10 @@ it with `scripts/go test ./tests/games/<pkg>/ -update` and review the diff;
 an unexpected change is a bug. Changes to `compose.yaml` or `.env.example`
 should still pass
 `POSTGRES_PASSWORD=ci-check QUETZAL_DB_PASSWORD=ci-check docker compose --env-file .env.example config --quiet`.
-CI ([.github/workflows/go.yml](.github/workflows/go.yml)) runs these checks except the race
-detector, and
-a passing push to `main` deploys and restarts the live server.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the equivalent, starting the
+real Compose stack with every game, and a passing push to `main` deploys and restarts the
+live server. `scripts/go test -race` needs cgo; use `scripts/test-postgres` or set
+`QUETZAL_GO_IMAGE=golang:1.27.4`.
 
 ## Documentation and security
 

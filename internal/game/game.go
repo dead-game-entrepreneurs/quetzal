@@ -41,9 +41,9 @@ type UDPService interface {
 // HTTPClient returns the ip and port log fields for an HTTP request's client
 // (docs/logging.md).
 func HTTPClient(r *http.Request) []any {
-	host, port, err := net.SplitHostPort(r.RemoteAddr)
+	addr, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return []any{"ip", r.RemoteAddr}
 	}
-	return []any{"ip", host, "port", port}
+	return []any{"ip", addr.Addr().Unmap().String(), "port", addr.Port()}
 }

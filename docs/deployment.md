@@ -100,7 +100,7 @@ online mode completely or reboot without loading a save state.
 ## Automatic deployment
 
 [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) runs when the
-"Go" workflow (tests and publication audit) succeeds on a push to `main`. In the
+"Test and audit" workflow ([`ci.yml`](../.github/workflows/ci.yml)) succeeds on a push to `main`. In the
 `production` environment (restricted to `main`) it streams `git archive` of that
 revision over SSH with a key that may run only
 [`deploy/quetzal-deploy`](../deploy/quetzal-deploy), the same procedure as
