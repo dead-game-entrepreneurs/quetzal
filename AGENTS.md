@@ -68,7 +68,7 @@ scripts/go fmt ./...
 scripts/go vet ./...
 scripts/go test ./...
 scripts/test-postgres ./...                          # adds the PostgreSQL-backed tests
-QUETZAL_GO_IMAGE=golang:1.27.4 scripts/go test -race ./...
+QUETZAL_GO_IMAGE=golang:1.27.4 scripts/go test -race ./...   # local only; CI does not run it
 scripts/go mod tidy -diff
 python3 tools/publication_audit.py --git
 ```
@@ -78,7 +78,8 @@ it with `scripts/go test ./tests/games/<pkg>/ -update` and review the diff;
 an unexpected change is a bug. Changes to `compose.yaml` or `.env.example`
 should still pass
 `POSTGRES_PASSWORD=ci-check QUETZAL_DB_PASSWORD=ci-check docker compose --env-file .env.example config --quiet`.
-CI ([.github/workflows/go.yml](.github/workflows/go.yml)) runs these checks, and
+CI ([.github/workflows/go.yml](.github/workflows/go.yml)) runs these checks except the race
+detector, and
 a passing push to `main` deploys and restarts the live server.
 
 ## Documentation and security

@@ -108,5 +108,5 @@ and argument size (`service.Router`).
 | --- | --- | --- | --- |
 | Native peer relay | A per-pair UDP relay for players who cannot reach each other directly. It proves both endpoint mappings and switches on after an alternate SYN in adaptive mode. | `25tolife`, `commandos`, `snowblind` | `service/peerrelay`; candidate policy in each game |
 | TDU native services | TDU's own encrypted master/proxy transport and its native SessionMaster, presence and directory services | `tdu` | `games/tdu/*` |
-| Title state | Each title's documents, keys and lock (`storage.Tenant`), committed before state is published in memory: PostgreSQL in production, or atomic private (0600) JSON files with `QUETZAL_STORAGE=files` | All | `storage`, `storage/postgres`, `storage/jsonfile` |
+| Title state | Each title's documents, keys and lock (`storage.Tenant`), committed before state is published in memory: PostgreSQL in production, or with `QUETZAL_STORAGE=files` atomic private (0600) files in the title's state directory (documents as `.json`, keys as `.key`, plus a `.lock` file) | All | `storage`, `storage/postgres`, `storage/jsonfile` |
 | Routing goldens | Black-box tests that record which service answers every protocol and method, per title | All | `tests/games/<package>`, `tests/support/quazaltest` |

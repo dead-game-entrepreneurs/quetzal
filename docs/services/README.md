@@ -76,9 +76,12 @@ BO3 protocols and TDU's native services. They use the shared
    25 to Life's is `ttl25`). Open the account store, build the router with the
    protocols the title calls, set the core hooks it needs and return the
    `game.Definition`.
-3. Register the key in `cmd/quetzal/main.go` (`titles`), with the suffix its
-   accounts take when another player already owns the name and, if the title
-   saved PIDs before accounts were shared, a `remap` function.
+3. Register the key in `cmd/quetzal/main.go` (`titles`), with its merge
+   suffix and, if the title saved PIDs before accounts were shared, a `remap`
+   function. When its accounts merge into the shared store, an account whose
+   name already exists there joins that shared account and keeps the shared
+   name and password; the suffix (`name_<suffix>`) applies only when another
+   account from the same title has already joined that shared account.
 4. Add `tests/games/<package>/routing_test.go` and generate its golden with
    `scripts/go test ./tests/games/<package>/ -update`.
 5. Add its settings to `.env.example` and `compose.yaml`, its DNS names to

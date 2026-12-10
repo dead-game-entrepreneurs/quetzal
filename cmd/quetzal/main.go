@@ -100,9 +100,9 @@ func runServer(ctx context.Context, cfg app.Config, log *slog.Logger) error {
 }
 
 // titles registers every adapter. Only enabled ones load their settings.
-// Each title also names the suffix its accounts take when another player
-// already owns the name in the shared store, and how its saved data is
-// re-keyed to shared PIDs (see openAccounts).
+// Each title also names the suffix an account takes when another of its
+// accounts already joined the shared account of that name, and how its saved
+// data is re-keyed to shared PIDs (see openAccounts).
 var titles = []struct {
 	key    string
 	suffix string

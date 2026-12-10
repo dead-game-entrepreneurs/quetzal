@@ -132,12 +132,17 @@ PostgreSQL, guarded by an advisory lock:
 With `QUETZAL_STORAGE=files` the same state lives in
 `QUETZAL_STATE_DIR/tenants/tdu/` (`principal.key`, `p2p.key`,
 `title-data.json` and the tenant's lock). TDU never shares keys with another
-title. Back up the database with `pg_dump`. A restart discards tickets,
+title. Back up the database with `pg_dump`; with `QUETZAL_STORAGE=files`, stop
+Quetzal and back up the whole state directory instead, since the keys, title data
+and shared accounts live there. A restart discards tickets,
 transport sessions, positions, reservations and replay windows; start a fresh
 client connection afterward.
 For a migration from the earlier standalone research server, stop it before
 copying its state files together into the TDU tenant directory. Do not merge them
 with 25 to Life's state or replace already-created tenant keys independently.
+With `QUETZAL_STORAGE=files` that copy is the whole migration; with PostgreSQL,
+then import the state directory as in
+[moving a standalone TDU installation](../../deployment.md#moving-a-standalone-tdu-research-installation).
 
 Set `QUETZAL_CAPTURE_DIR=/data/captures` for a private investigation. With both
 games enabled, recorder files live in `/data/captures/25tolife/` and
