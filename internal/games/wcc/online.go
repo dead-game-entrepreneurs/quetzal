@@ -12,17 +12,14 @@ import (
 func (s *registry) stats() game.Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	online := map[uint32]bool{}
-	for c := range s.live {
-		online[c.pid] = true
-	}
-	inRooms := map[uint32]bool{}
+	// players_online counts live sessions, one per registered connection.
+	inRooms := map[connection]bool{}
 	var lobbies []game.Lobby
 	for id, g := range s.gatherings {
 		players := g.memberPIDs()
-		for _, pid := range players {
-			if online[pid] {
-				inRooms[pid] = true
+		for c := range g.members {
+			if _, live := s.live[c]; live {
+				inRooms[c] = true
 			}
 		}
 		lobby := game.Lobby{ID: strconv.FormatUint(uint64(id), 10), Players: len(players), MaxPlayers: capacity(g),
@@ -39,5 +36,5 @@ func (s *registry) stats() game.Stats {
 		}
 		lobbies = append(lobbies, lobby)
 	}
-	return game.Stats{PlayersOnline: len(online), PlayersInLobbies: len(inRooms), Lobbies: lobbies}
+	return game.Stats{PlayersOnline: len(s.live), PlayersInLobbies: len(inRooms), Lobbies: lobbies}
 }

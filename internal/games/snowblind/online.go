@@ -26,18 +26,15 @@ func (r *room) setState(state uint32) {
 func (s *sessions) snapshot() game.Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	online := map[uint32]bool{}
-	for who := range s.peers {
-		online[who.pid] = true
-	}
-	inRooms := map[uint32]bool{}
+	// players_online counts live sessions, one per registered connection.
+	inRooms := map[owner]bool{}
 	var lobbies []game.Lobby
 	for id, r := range s.rooms {
 		players := map[uint32]bool{}
 		for who := range r.members {
 			players[who.pid] = true
-			if online[who.pid] {
-				inRooms[who.pid] = true
+			if _, live := s.peers[who]; live {
+				inRooms[who] = true
 			}
 		}
 		if r.data.Kind != "BO3Match" {
@@ -59,5 +56,5 @@ func (s *sessions) snapshot() game.Stats {
 		}
 		lobbies = append(lobbies, lobby)
 	}
-	return game.Stats{PlayersOnline: len(online), PlayersInLobbies: len(inRooms), Lobbies: lobbies}
+	return game.Stats{PlayersOnline: len(s.peers), PlayersInLobbies: len(inRooms), Lobbies: lobbies}
 }

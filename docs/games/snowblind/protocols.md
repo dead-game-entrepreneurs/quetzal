@@ -356,8 +356,9 @@ Same-IP hosting, host departure and Internet NAT remain unverified. See the [rel
 What Snowblind reports in [`GET /api/v1/stats`](../../stats-api.md)
 ([`online.go`](../../../internal/games/snowblind/online.go)):
 
-- `players_online`: distinct accounts with a registered secure connection.
-  `players_in_lobbies`: those of them in a lobby's or round's member list.
+- `players_online`: live sessions, one per registered secure connection. An
+  account may hold several at once, and each counts.
+  `players_in_lobbies`: those sessions in a lobby's or round's member list.
 - Lobbies: each `BO3Match`. Its `BO3Round` gatherings (the round's `parent`)
   are not listed separately.
 - `state`: `playing` while one of its rounds is in state 2, which round

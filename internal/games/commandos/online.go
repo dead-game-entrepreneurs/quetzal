@@ -15,18 +15,15 @@ var gameModes = map[byte]string{0: "Deathmatch", 1: "Team Deathmatch", 3: "Sabot
 func (s *sessions) stats() game.Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	online := map[uint32]bool{}
-	for who := range s.peers {
-		online[who.PID] = true
-	}
-	inRooms := map[uint32]bool{}
+	// players_online counts live sessions, one per registered connection.
+	inRooms := map[participant]bool{}
 	var lobbies []game.Lobby
 	for id, room := range s.rooms {
 		players := map[uint32]bool{}
 		for who := range room.members {
 			players[who.PID] = true
-			if online[who.PID] {
-				inRooms[who.PID] = true
+			if _, live := s.peers[who]; live {
+				inRooms[who] = true
 			}
 		}
 		mode, ok := gameModes[room.data.Mode]
@@ -36,5 +33,5 @@ func (s *sessions) stats() game.Stats {
 		lobbies = append(lobbies, game.Lobby{ID: strconv.FormatUint(uint64(id), 10), Players: len(players),
 			MaxPlayers: maxMembers, GameType: mode, Attributes: map[string]any{}})
 	}
-	return game.Stats{PlayersOnline: len(online), PlayersInLobbies: len(inRooms), Lobbies: lobbies}
+	return game.Stats{PlayersOnline: len(s.peers), PlayersInLobbies: len(inRooms), Lobbies: lobbies}
 }

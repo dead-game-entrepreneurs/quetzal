@@ -142,8 +142,9 @@ What Commandos Strike Force reports in
 [`GET /api/v1/stats`](../../stats-api.md)
 ([`online.go`](../../../internal/games/commandos/online.go)):
 
-- `players_online`: distinct accounts with a registered secure connection.
-  `players_in_lobbies`: those of them in a room's member list.
+- `players_online`: live sessions, one per registered secure connection. An
+  account may hold several at once, and each counts.
+  `players_in_lobbies`: those sessions in a room's member list.
 - Lobbies: every room, always `waiting` with `started_at` `null`: the host
   sets state 2 as soon as it registers, so no state marks a started match.
 - `players`: distinct member accounts (the host participates in its own

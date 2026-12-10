@@ -26,10 +26,6 @@ func (s *sessionRegistry) setState(room *sessionRecord, state uint32) {
 func (s *sessionRegistry) stats() game.Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	online := map[uint32]bool{}
-	for owner := range s.peers {
-		online[owner.pid] = true
-	}
 	// A round belongs to its host's staging room, as in competition.go.
 	staging := map[sessionOwner]bool{}
 	active := map[sessionOwner]sessionRecord{}
@@ -42,13 +38,17 @@ func (s *sessionRegistry) stats() game.Stats {
 			active[room.owner] = room
 		}
 	}
-	inRooms := map[uint32]bool{}
+	// players_online counts live sessions, one per registered connection.
+	inRooms := map[sessionOwner]bool{}
 	var lobbies []game.Lobby
 	for id, room := range s.rooms {
-		for _, pid := range roomPlayers(room) {
-			if online[pid] {
-				inRooms[pid] = true
+		for who := range room.members {
+			if _, live := s.peers[who]; live {
+				inRooms[who] = true
 			}
+		}
+		if _, live := s.peers[room.owner]; live {
+			inRooms[room.owner] = true
 		}
 		if room.data.Type == "TTLRound" && staging[room.owner] {
 			continue
@@ -59,7 +59,7 @@ func (s *sessionRegistry) stats() game.Stats {
 		}
 		lobbies = append(lobbies, lobby)
 	}
-	return game.Stats{PlayersOnline: len(online), PlayersInLobbies: len(inRooms), Lobbies: lobbies}
+	return game.Stats{PlayersOnline: len(s.peers), PlayersInLobbies: len(inRooms), Lobbies: lobbies}
 }
 
 // roomPlayers is a room's distinct members and its host.

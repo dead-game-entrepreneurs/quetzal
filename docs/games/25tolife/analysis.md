@@ -180,8 +180,10 @@ included in this repository.
 What 25 to Life reports in [`GET /api/v1/stats`](../../stats-api.md)
 ([`online.go`](../../../internal/games/ttl25/online.go)):
 
-- `players_online`: distinct accounts with a registered secure connection.
-  `players_in_lobbies`: those of them in any room's member list or hosting one.
+- `players_online`: live sessions, one per registered secure connection. The
+  core retires an account's older registration (`SingleRegistration`), so this
+  is also the number of accounts online.
+  `players_in_lobbies`: those sessions in any room's member list or hosting one.
 - Lobbies: each staging room (`TTLSession`), plus any `TTLRound` whose host has
   no staging room. A round belongs to its host's staging room, the same link
   the ranked-match check in `competition.go` uses; it is not listed separately.

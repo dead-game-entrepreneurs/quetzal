@@ -255,8 +255,10 @@ What World Championship Cards reports in
 [`GET /api/v1/stats`](../../stats-api.md)
 ([`online.go`](../../../internal/games/wcc/online.go)):
 
-- `players_online`: distinct accounts with a registered secure connection.
-  `players_in_lobbies`: those of them seated at a table.
+- `players_online`: live sessions, one per registered secure connection. The
+  core retires an account's older registration (`SingleRegistration`), so this
+  is also the number of accounts online.
+  `players_in_lobbies`: those sessions seated at a table.
 - Lobbies: every gathering, always `waiting`. No state value is documented,
   21/26 does not show a game started (the retail client sends an empty URL),
   and `zStarted` is host-supplied and unverified, so nothing reports

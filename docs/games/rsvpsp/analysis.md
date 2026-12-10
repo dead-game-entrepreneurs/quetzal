@@ -510,8 +510,10 @@ extracted disc files in `disc/rsvpsp/`.
 What Rainbow Six Vegas reports in [`GET /api/v1/stats`](../../stats-api.md)
 ([`online.go`](../../../internal/games/rsvpsp/online.go)):
 
-- `players_online`: accounts with a registered secure connection.
-  `players_in_lobbies`: those of them in a game's player list.
+- `players_online`: live sessions, one per registered secure connection. The
+  core retires an account's older registration (`SingleRegistration`), so this
+  is also the number of accounts online.
+  `players_in_lobbies`: those sessions whose account is in a game's player list.
 - Lobbies: every hosted game. `state` is `playing` from the host's first
   60/19, which the client sends at the first launch into the Unreal lobby; the
   game stays listed and joinable in play, so it does not go back to

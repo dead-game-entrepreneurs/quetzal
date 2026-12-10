@@ -40,11 +40,7 @@ func (p *onlineSet) disconnect(peer prudp.Peer, pid uint32) {
 func (p *onlineSet) count() int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	pids := map[uint32]bool{}
-	for _, pid := range p.conns {
-		pids[pid] = true
-	}
-	return len(pids)
+	return len(p.conns)
 }
 
 // stats reports native sessions as lobbies from their reported occupancy, which

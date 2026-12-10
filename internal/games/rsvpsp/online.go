@@ -35,6 +35,7 @@ func (g *games) stats() game.Stats {
 		}
 		lobbies = append(lobbies, lobby)
 	}
+	// One registration per account (SingleRegistration), so accounts are sessions.
 	return game.Stats{PlayersOnline: len(g.peers), PlayersInLobbies: len(inGames), Lobbies: lobbies}
 }
 

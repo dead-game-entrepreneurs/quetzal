@@ -5,12 +5,15 @@ import (
 	"testing"
 
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
+	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
 )
 
 // A lobby is playing once its round reaches state 2; the round itself is not
 // listed separately.
 func TestSnapshotMarksLobbyPlayingFromItsRound(t *testing.T) {
-	s, peers, _ := sessionFixture(t)
+	s, peers, urls := sessionFixture(t)
+	// A second live connection of the same account is a second session.
+	s.registered(prudp.Peer{ID: 99, LocalPort: 13016, Addr: peers[0].Addr}, 1000, urls[0])
 	id := createMatch(t, s, peers[0])
 	for i, p := range peers[:2] {
 		if !bytes.Equal(callMatch(t, s, p, uint32(1000+i), 21, 11, messageArgs(id, "")), []byte{1}) {
@@ -18,7 +21,7 @@ func TestSnapshotMarksLobbyPlayingFromItsRound(t *testing.T) {
 		}
 	}
 	waiting := s.snapshot()
-	if waiting.PlayersOnline != 3 || waiting.PlayersInLobbies != 2 || len(waiting.Lobbies) != 1 || waiting.Lobbies[0].Playing {
+	if waiting.PlayersOnline != 4 || waiting.PlayersInLobbies != 2 || len(waiting.Lobbies) != 1 || waiting.Lobbies[0].Playing {
 		t.Fatalf("before the round: %+v", waiting)
 	}
 	round := gathering{Kind: "Gathering", Gathering: ddl.Gathering{Description: "BO3Round", Policy: 1}}
