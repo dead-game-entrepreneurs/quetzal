@@ -54,7 +54,7 @@ address.
 | Traffic | Where | How to recognize it |
 | --- | --- | --- |
 | PRUDP (Quazal reliable UDP) | authentication and secure ports | v0 header: source and destination bytes whose high nibble is the stream type (3 for RMC, so `0x3?`), a type/flags byte (type in the low 3 bits: SYN, CONNECT, DATA, DISCONNECT, PING, USER, ACK), a session byte, a 32-bit signature, a 16-bit sequence, then a connection signature on SYN/CONNECT or a fragment byte on DATA; a trailing checksum byte seeded per game. `internal/protocol/prudp` implements it |
-| RMC calls | inside PRUDP DATA | after decryption: u32 length, protocol byte (top bit set on requests), call ID and method ID ([components](components.md)) |
+| RMC calls | inside PRUDP DATA | the DATA payload is unwrapped per the title's payload mode: `raw` carries the RMC record directly; `plain` (the default for most titles) starts with a selector byte, 0 before an uncompressed record and 1 before LZO1X-compressed data; `rc4` is the plain wrapper encrypted with RC4 under the SDK default key. The record is then a u32 length, a protocol byte (top bit set on requests), call ID and method ID ([components](components.md)) |
 | Relayed peer traffic | relay pools | the games' own peer packets, forwarded unchanged between the two proved endpoints |
 | TDU native transport | 8124, 8122 | Eden/edNet frames, encrypted per session ([TDU transport](games/tdu/transport.md)) |
 | HTTP | 8082 | plain HTTP from the web server's proxy |
