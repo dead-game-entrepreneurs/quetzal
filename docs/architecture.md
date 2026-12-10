@@ -3,7 +3,7 @@
 Quetzal replaces Quazal online services for unmodified retail clients. The
 retail-tested adapter targets 25 to Life on PS2; experimental TDU, World
 Championship Cards, Commandos Strike Force and Project: Snowblind PS2 adapters
-share the runtime.
+and a Rainbow Six Vegas PSP adapter share the runtime.
 Real-console compatibility is a design requirement; client patches and
 emulator-only changes are outside the project.
 The layout follows Angelware while keeping Quazal framing, service numbers,
@@ -26,7 +26,9 @@ cryptography and traversal independent from DemonWare.
 | `internal/service/health` | Health and Monitoring pings |
 | `internal/service/ranking` | The persistent bootstrap Ranking gathering |
 | `internal/service/peerrelay` | Shared native pair relay, endpoint proofs, adaptive activation and lifecycle |
-| `internal/storage/accounts` | Account persistence, name policy and account data schemas |
+| `internal/storage` | `storage.Tenant` (a title's documents, keys and lock) and the file-backed `storage.Dir` |
+| `internal/storage/accounts` | The shared accounts, name policy and account data schemas |
+| `internal/storage/postgres` | PostgreSQL schema and migrations, advisory locks and the one-time state import |
 | `internal/storage/jsonfile` | Atomic private state files |
 | `internal/games/ttl25` | Eidos records, matchmaking, social operations, statistics and native relay policy |
 | `internal/games/tdu` | TDU tenant composition, native transport, sessions/presence, peer admission and title data |
@@ -36,7 +38,7 @@ cryptography and traversal independent from DemonWare.
 | `internal/games/rsvpsp` | Rainbow Six Vegas (PSP) accounts, Spark profile records, hosted matches, friends and statistics |
 | `internal/state` | Private keys, state files and exclusive tenant locks |
 | `internal/capture` | Optional bounded packet recording |
-| `tests/` | Black-box tests; `tests/support/quazaltest` is a stock-client harness over UDP |
+| `tests/` | Black-box tests; `tests/support/quazaltest` is a stock-client harness over UDP, `tests/support/pgtest` a disposable PostgreSQL |
 
 [Components](components.md) maps every Quazal SDK component to its titles and
 package. [Services](services/README.md) explains how a title is composed: its
@@ -114,8 +116,8 @@ Tubisoft. It holds:
 Titles reach their storage through `storage.Tenant` (named documents, keys
 and an exclusive lock). `storage.Dir` keeps the same state in a directory of
 private files: 25 to Life at the state root, other titles under
-`tenants/<key>/`. It serves tests, `QUETZAL_STATE_DIR` development runs and
-the one-time import. In PostgreSQL mode, advisory locks replace the
+`tenants/<key>/`. It serves tests, development runs with
+`QUETZAL_STORAGE=files` (state in `QUETZAL_STATE_DIR`) and the one-time import. In PostgreSQL mode, advisory locks replace the
 directory locks. Stores keep their state in memory and commit each change
 (a document replace or an account row) before publishing it.
 
@@ -123,12 +125,12 @@ Titles that had their own `accounts.json` before accounts became global merge
 into the shared store once at startup (see
 [accounts](services/accounts.md#merging-title-accounts)).
 
-25 to Life account names, password-derived initial hashes, profiles and contact
-fields are private.
-`community.json` contains friendships, blocks, clan membership/roles, notices,
-preferences, statistics and report receipts. `ranking.json` stores the shared
-Nonladder ranking definition. The random `principal.key` persists across
-restarts. Private files use mode 0600 and the state directory uses mode 0700.
+Account names, password-derived initial hashes, profiles and contact fields
+are private. 25 to Life's `community` document holds friendships, blocks, clan
+membership/roles, notices, preferences, statistics and report receipts, and its
+`ranking` document the shared Nonladder ranking definition. Each title's random
+principal key persists across restarts. With file storage, private files use
+mode 0600 and the state directory mode 0700.
 
 Back up the database with `pg_dump`. No runtime data belongs in Git. See
 [deployment](deployment.md).
@@ -236,14 +238,16 @@ retail online entry or a completed race. See the
 Snowblind composes the shared auth/secure endpoint pair with plain PRUDP,
 checksum seed 0x02 and an explicit `ImplicitPayloadSize` transport option for
 its older SDK. Other adapters keep their existing DATA size field. Eidos
-account validation and the persistent bootstrap `RankingStore` are shared
-with 25 to Life; each title supplies its own ranking metadata and state path.
+account validation and the persistent bootstrap ranking (`ranking.Store`) are
+shared with 25 to Life; each title supplies its own ranking metadata and state
+document.
 The extracted 25 to Life ranking format remains compatible with existing files.
 
 Snowblind owns BO3Match lobby and BO3Round lifecycles, bounded search predicates,
-exact-connection URL authority, social codecs and ranking queries. Accounts,
-keys, BO3Stats metadata, friends, clans and report receipts live under
-`tenants/snowblind/`. Clan roles/notices/invitations persist independently from
+exact-connection URL authority, social codecs and ranking queries. Its keys,
+BO3Stats metadata, friends, clans and report receipts are Snowblind's own
+tenant state (in PostgreSQL, or under `tenants/snowblind/` with file storage);
+its players use the shared accounts. Clan roles/notices/invitations persist independently from
 transient online presence. Durable round/player receipts are the statistics
 source of truth: identical replays are idempotent, conflicts fail, and copied
 scoreboard rows cannot award another player. See the [stats contract](games/snowblind/stats.md).

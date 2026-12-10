@@ -56,11 +56,12 @@ and private profile fields.
 | Package | Role | Owns | Title supplies |
 | --- | --- | --- | --- |
 | [`service/rendezvous`](rendezvous.md) | Rendez-Vous core: authentication and secure servers | TicketGranting 10, SecureConnection 11, AccountManagement 25, NATTraversal 3, connection table, ticket book, reply cache, server calls | policy and hooks (`rendezvous.Options`) |
-| [`storage/accounts`](accounts.md) | Account persistence | `accounts.json`, name policy, account data records, the Eidos schema | name policy, data schema |
+| [`storage/accounts`](accounts.md) | Account persistence | the shared accounts (PostgreSQL rows, or `accounts.json` with file storage), name policy, account data records, the Eidos schema | name policy, data schema |
 | [`service/health`](health.md) | Health and Monitoring | PingDaemon 18/1, 19/1 | whether to register it |
-| [`service/ranking`](ranking.md) | Bootstrap Ranking gathering | `ranking.json`, MatchMaking 21/1, 21/18 and 21/24 for the Ranking record | description and name (`ranking.Spec`) |
+| [`service/ranking`](ranking.md) | Bootstrap Ranking gathering | the `ranking` document, MatchMaking 21/1, 21/18 and 21/24 for the Ranking record | description and name (`ranking.Spec`) |
 | [`service/peerrelay`](peerrelay.md) | Native peer relay (Quetzal addition) | relay pool, pair leases, endpoint proofs, forwarding | candidate ordering, admission, URL rewriting |
-| `storage/jsonfile` | State files | atomic private replacement | — |
+| `storage`, `storage/postgres` | Title state | each title's documents, keys and lock; the PostgreSQL schema, advisory locks and state import | — |
+| `storage/jsonfile` | State files (`QUETZAL_STORAGE=files`) | atomic private replacement | — |
 
 Title protocols stay in the game package because each title has its own
 records and rules: MatchMaking gatherings, Friends, Spark, the Eidos and
@@ -71,10 +72,18 @@ BO3 protocols and TDU's native services. They use the shared
 
 1. Find the access key, ports and payload wrapper on the disc. Pick a
    transport profile.
-2. Write `internal/games/<key>/game.go`. Open the account store, build the
-   router with the protocols the title calls, set the core hooks it needs and
-   return the `game.Definition`.
-3. Register the key in `cmd/quetzal/main.go` (`titles`).
-4. Add `tests/games/<key>/routing_test.go` and generate its golden with
-   `scripts/go test ./tests/games/<key>/ -update`. Then document the title
-   under `docs/games/<key>/`.
+2. Write `internal/games/<package>/game.go` (the package is usually the key;
+   25 to Life's is `ttl25`). Open the account store, build the router with the
+   protocols the title calls, set the core hooks it needs and return the
+   `game.Definition`.
+3. Register the key in `cmd/quetzal/main.go` (`titles`), with its merge
+   suffix and, if the title saved PIDs before accounts were shared, a `remap`
+   function. When its accounts merge into the shared store, an account whose
+   name already exists there joins that shared account and keeps the shared
+   name and password; the suffix (`name_<suffix>`) applies only when another
+   account from the same title has already joined that shared account.
+4. Add `tests/games/<package>/routing_test.go` and generate its golden with
+   `scripts/go test ./tests/games/<package>/ -update`.
+5. Add its settings to `.env.example` and `compose.yaml`, its DNS names to
+   `configs/<key>.dns.yaml`, and its rows to the README tables and
+   [components](../components.md). Document the title under `docs/games/<key>/`.
