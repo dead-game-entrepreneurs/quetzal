@@ -75,7 +75,8 @@ func (s *Service) signupWithData(state *peerState, args []byte) ([]byte, error) 
 	if err := s.options.ValidateAccountData(public, private); err != nil {
 		return nil, err
 	}
-	if _, err := s.options.Store.CreateWithData(s.options.Title, name, initial, contact, public, private); err != nil {
+	account, err := s.options.Store.CreateWithData(s.options.Title, name, initial, contact, public, private)
+	if err := s.accountCreated(state, name, account, err); err != nil {
 		return nil, err
 	}
 	return nil, nil

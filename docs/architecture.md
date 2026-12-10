@@ -278,8 +278,8 @@ match entry, including blocked-direct relay fallback and a same-IP relay join.
 Full rounds and Internet NAT coverage remain open; see the
 [run guide](games/commandos/running.md).
 
-JSON logs contain operational metadata. Packet-by-packet metadata uses debug
-logging; raw backend recording is disabled unless a capture directory is set.
+JSON logs follow [logging](logging.md): one info line per event, with client
+addresses and account names. Packet-by-packet metadata uses debug logging; raw backend recording is disabled unless a capture directory is set.
 `/healthz` reports all enabled tenants, modes and bound UDP endpoints without
 account fields. Each handler is mounted under `/games/{key}/`; 25 to Life also
 retains `/TTL/` and `/connectivity` for original retail routing and relay counters.

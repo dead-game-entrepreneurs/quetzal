@@ -45,6 +45,7 @@ func (s *Service) changePassword(state *peerState, args []byte) ([]byte, error) 
 	if err != nil {
 		return nil, err
 	}
+	s.options.Log.Info("password changed", append(state.peer.LogFields(), "pid", state.pid)...)
 	// The changing connection keeps its transport so this reply arrives; it
 	// can no longer register or call anything with the old credentials.
 	if state.registered && s.options.GameDisconnect != nil {

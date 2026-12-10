@@ -174,7 +174,7 @@ Matchmaking methods reached from game code (direct calls, up to three levels):
 
 Also served: 21/13, 15, 20, 22, 27, 28 and 50/1–4. 50/5
 `GetGatheringRelations` is declared but unmapped. Other methods fail and log
-`wcc unsupported rpc` with protocol and method, which is how field tests should
+`unsupported rpc` with protocol and method, which is how field tests should
 find gaps. Indirect (virtual) calls are not covered by this call-site survey.
 
 ## Gatherings

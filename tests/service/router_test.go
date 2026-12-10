@@ -32,7 +32,7 @@ func TestRouterPrefersMethodRoutesOverProtocolRoutes(t *testing.T) {
 			t.Fatalf("%d/%d -> %v %v", test.protocol, test.method, got, err)
 		}
 	}
-	if _, ok := logs.Find("example unsupported rpc", nil); ok {
+	if _, ok := logs.Find("unsupported rpc", map[string]any{"service": "example"}); ok {
 		t.Fatal("routed calls were logged as unsupported")
 	}
 }
@@ -49,12 +49,12 @@ func TestRouterRefusesAndLogsOnlyMetadata(t *testing.T) {
 		if !errors.Is(err, service.ErrUnsupported) {
 			t.Fatalf("%d/%d error %v", request.Protocol, request.Method, err)
 		}
-		record, ok := logs.Find("example unsupported rpc", map[string]any{"protocol": uint64(request.Protocol), "method": uint64(request.Method)})
+		record, ok := logs.Find("unsupported rpc", map[string]any{"service": "example", "protocol": uint64(request.Protocol), "method": uint64(request.Method)})
 		if !ok || record["bytes"] != int64(len(secret)) || record["pid"] != uint64(1001) {
 			t.Fatalf("refusal log %v", record)
 		}
 		// Only these fields: anything else could carry the arguments.
-		allowed := map[string]bool{"msg": true, "level": true, "protocol": true, "method": true, "pid": true, "bytes": true}
+		allowed := map[string]bool{"msg": true, "level": true, "service": true, "protocol": true, "method": true, "pid": true, "bytes": true}
 		for key := range record {
 			if !allowed[key] {
 				t.Fatalf("refusal log has field %q", key)
@@ -77,7 +77,7 @@ func TestRouterOtherErrorsAreNotRefusals(t *testing.T) {
 	if _, err := r.Serve(prudp.Peer{}, 1000, rmc.Request{Protocol: 21, Method: 1}); err != failure {
 		t.Fatalf("error %v", err)
 	}
-	if _, ok := logs.Find("example unsupported rpc", nil); ok {
+	if _, ok := logs.Find("unsupported rpc", map[string]any{"service": "example"}); ok {
 		t.Fatal("handler failure logged as unsupported")
 	}
 }

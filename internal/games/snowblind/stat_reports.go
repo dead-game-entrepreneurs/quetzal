@@ -199,7 +199,7 @@ func (s *sessions) summary(who owner, args []byte) ([]byte, error) {
 		return nil, err
 	}
 	s.reporting[who] = ctx
-	s.log.Info("stats summary saved", "gid", gid, "pid", who.pid, "records", len(rows))
+	s.log.Info("stats summary saved", "room", gid, "pid", who.pid, "records", len(rows))
 	return ddl.AppendBool(nil, true), nil
 }
 
@@ -215,6 +215,6 @@ func (s *sessions) personal(who owner, args []byte) ([]byte, error) {
 	if err := s.stats.personal(ctx, who.pid, values); err != nil {
 		return nil, err
 	}
-	s.log.Info("personal stats saved", "gid", ctx.gid, "pid", who.pid, "fields", len(values))
+	s.log.Info("personal stats saved", "room", ctx.gid, "pid", who.pid, "fields", len(values))
 	return []byte{}, nil // Native 101/4 has no application output fields.
 }

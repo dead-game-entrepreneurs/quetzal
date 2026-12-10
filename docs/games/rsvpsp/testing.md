@@ -65,9 +65,9 @@ Tested target: PPSSPP 1.19 or later. Setting names can differ between versions.
 ## What to look for in the log
 
 - Account creation: guest login (`pid 100`), registration, then
-  `quazal RPC completed` for `protocol 25`, `method 21`.
-- If creation fails, the `quazal RPC rejected` line gives the reason. A
-  profile-record rejection includes the record type and size, without
+  `account created` (or `rpc completed` for 25/21 at debug).
+- If creation fails, the `account refused` or `rpc rejected` line gives the
+  reason. A profile-record rejection includes the record type and size, without
   logging personal fields or secret answers.
 - Login: a 10/1 with the new name, a secure connection with its PID and
   registration.
@@ -90,7 +90,7 @@ Tested target: PPSSPP 1.19 or later. Setting names can differ between versions.
   `tenants/rsvpsp/stats.json`.
 - Creating a match starts with a public-URL probe from the game's own socket
   (`PRUDP USER request completed` at debug level, from port 1000).
-- `rsvpsp unsupported rpc` lines list the protocol, method and argument size
+- `unsupported rpc` lines list the protocol, method and argument size
   for calls the adapter does not answer yet, without logging payloads. A full
   match and its rounds produce none.
 

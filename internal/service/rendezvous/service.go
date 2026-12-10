@@ -35,6 +35,22 @@ const (
 	Secure
 )
 
+func (r Role) String() string {
+	switch r {
+	case Auth:
+		return "auth"
+	case Secure:
+		return "secure"
+	}
+	return fmt.Sprintf("role(%d)", uint8(r))
+}
+
+// loggedError is a refusal its handler already logged at info (docs/logging.md),
+// so Handle records the RPC at debug instead of logging it again.
+type loggedError struct{ error }
+
+func (e loggedError) Unwrap() error { return e.error }
+
 type Options struct {
 	Role         Role
 	PublicIP     netip.Addr
@@ -272,8 +288,11 @@ func (s *Service) Connect(_ context.Context, peer prudp.Peer, payload []byte) (p
 		state.connectReply = kerberos.ConnectReply(challenge.Nonce)
 	}
 	s.peers[key] = state
-	s.options.Log.Info("quazal connection established", "role", s.options.Role, "peer", peer.ID,
-		"remote", peer.Addr, "local_port", peer.LocalPort, "pid", state.pid, "guest", state.guest, "proof", state.proof)
+	if state.proof {
+		s.options.Log.Info("ticket accepted", append(peer.LogFields(), "role", s.options.Role.String(), "pid", state.pid, "guest", state.guest)...)
+	} else {
+		s.options.Log.Debug("rendezvous connection opened", append(peer.LogFields(), "role", s.options.Role.String())...)
+	}
 	return prudp.ConnectResult{Payload: append([]byte(nil), state.connectReply...)}, nil
 }
 
@@ -285,9 +304,13 @@ func (s *Service) Disconnect(peer prudp.Peer) {
 
 func (s *Service) disconnectLocked(peer prudp.Peer, reason string) {
 	if state := s.peers[peerKey(peer)]; state != nil {
-		s.options.Log.Info("quazal connection closed", "role", s.options.Role, "peer", peer.ID,
-			"remote", peer.Addr, "local_port", peer.LocalPort, "pid", state.pid, "cid", state.connectionID,
-			"registered", state.registered, "reason", reason)
+		// The transport already logs every closed connection; only server-side retirements add a line.
+		level := slog.LevelInfo
+		if reason == "transport disconnected" {
+			level = slog.LevelDebug
+		}
+		s.options.Log.Log(context.Background(), level, "session closed", append(peer.LogFields(), "role", s.options.Role.String(),
+			"pid", state.pid, "cid", state.connectionID, "registered", state.registered, "reason", reason)...)
 		if state.proof && state.registered && !state.guest && s.options.GameDisconnect != nil {
 			s.options.GameDisconnect(peer, state.pid)
 		}
@@ -328,27 +351,28 @@ func (s *Service) Handle(_ context.Context, peer prudp.Peer, wire []byte) ([][]b
 		return [][]byte{append([]byte(nil), old.reply...)}, nil
 	}
 	payload, err := s.dispatch(peer, state, request)
-	requestLog := s.options.Log.With(
-		"role", s.options.Role,
-		"peer", peer.ID,
-		"remote", peer.Addr,
-		"local_port", peer.LocalPort,
+	requestLog := s.options.Log.With(append(peer.LogFields(),
+		"role", s.options.Role.String(),
 		"pid", state.pid,
 		"cid", state.connectionID,
 		"protocol", request.Protocol,
 		"method", request.Method,
 		"call_id", request.CallID,
-	)
+	)...)
 	var reply []byte
 	if err != nil {
-		requestLog.Warn("quazal RPC rejected", "reason", err.Error())
+		if errors.As(err, new(loggedError)) {
+			requestLog.Debug("rpc rejected", "reason", err.Error())
+		} else {
+			requestLog.Warn("rpc rejected", "reason", err.Error())
+		}
 		reply = rmc.ErrorReply(request, rmc.GenericFailure)
 	} else {
 		reply, err = rmc.SuccessReply(request, payload)
 		if err != nil {
 			return nil, err
 		}
-		requestLog.Info("quazal RPC completed")
+		requestLog.Debug("rpc completed")
 	}
 	if len(state.order) >= 128 {
 		delete(state.cache, state.order[0])
@@ -410,14 +434,14 @@ func (s *Service) login(state *peerState, args []byte) ([]byte, error) {
 	guest := strings.EqualFold(name, s.options.Signup.Name)
 	_, err := s.options.Names.Canonical(name)
 	if !guest && err != nil {
-		return nil, accounts.ErrAccountName
+		return nil, s.loginRejected(state, name, accounts.ErrAccountName)
 	}
 	pid := accounts.GuestPID
 	key := s.guestKey
 	if !guest {
 		account, ok := s.options.Store.Lookup(name)
 		if !ok {
-			return nil, errors.New("account unavailable")
+			return nil, s.loginRejected(state, name, errors.New("account unavailable"))
 		}
 		pid = account.PID
 		key = kerberos.ExtendInitial(account.InitialKey, pid)
@@ -440,7 +464,25 @@ func (s *Service) login(state *peerState, args []byte) ([]byte, error) {
 	}
 	state.pid = pid
 	state.guest = guest
+	s.options.Log.Info("login accepted", append(state.peer.LogFields(), "pid", pid, "guest", guest)...)
 	return reply, nil
+}
+
+// loginRejected logs a refused login with the name as the client spelled it.
+// A wrong password is not visible here: it fails later, at the secure CONNECT.
+func (s *Service) loginRejected(state *peerState, name string, err error) error {
+	s.options.Log.Info("login rejected", append(state.peer.LogFields(), "user", name, "reason", err.Error())...)
+	return loggedError{err}
+}
+
+// accountCreated logs a 25/1 or 25/21 signup outcome; refusals carry the requested name.
+func (s *Service) accountCreated(state *peerState, name string, account accounts.Account, err error) error {
+	if err != nil {
+		s.options.Log.Info("account refused", append(state.peer.LogFields(), "user", name, "reason", err.Error())...)
+		return loggedError{err}
+	}
+	s.options.Log.Info("account created", append(state.peer.LogFields(), "pid", account.PID)...)
+	return nil
 }
 
 func (s *Service) purgeTicketsLocked(now time.Time) {
@@ -557,6 +599,7 @@ func (s *Service) register(peer prudp.Peer, state *peerState, args []byte) ([]by
 		}
 	}
 	state.registered = true
+	s.options.Log.Debug("station registered", append(peer.LogFields(), "pid", state.pid, "cid", state.connectionID, "guest", state.guest)...)
 	// This is the client's observed public StationURL. The scheme is title
 	// policy: prudps selects the ticket-manager connection factory on clients.
 	url := fmt.Sprintf("%s:/address=%s;port=%d;stream=3;sid=%d;PID=%d;CID=%d;type=2", s.options.RegisteredURLScheme, peer.Addr.Addr(), peer.Addr.Port(), peer.SourceStream&15, state.pid, state.connectionID)
@@ -583,7 +626,8 @@ func (s *Service) signup(state *peerState, args []byte) ([]byte, error) {
 	if !r.Done() {
 		return nil, errors.New("unsupported signup shape")
 	}
-	if _, err := s.options.Store.CreateWithContact(name, initial, contact); err != nil {
+	account, err := s.options.Store.CreateWithContact(name, initial, contact)
+	if err := s.accountCreated(state, name, account, err); err != nil {
 		return nil, err
 	}
 	w := &ddl.Writer{}

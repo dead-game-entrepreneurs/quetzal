@@ -195,11 +195,11 @@ func (s *registry) disconnect(peer prudp.Peer, pid uint32) {
 		}
 		if len(g.members) == 0 {
 			delete(s.gatherings, id)
-			s.log.Info("wcc gathering closed", "gid", id, "reason", "owner disconnected")
+			s.log.Info("matchmaking room removed", "room", id, "reason", "owner disconnected")
 			continue
 		}
 		g.orphanedUntil = s.now().Add(orphanGrace)
-		s.log.Info("wcc gathering awaiting migration", "gid", id, "participants", len(g.members))
+		s.log.Info("matchmaking host migration pending", "room", id, "participants", len(g.members))
 	}
 }
 
@@ -208,7 +208,7 @@ func (s *registry) pruneLocked() {
 	for id, g := range s.gatherings {
 		if !g.orphanedUntil.IsZero() && !now.Before(g.orphanedUntil) {
 			delete(s.gatherings, id)
-			s.log.Info("wcc gathering closed", "gid", id, "reason", "migration window expired")
+			s.log.Info("matchmaking room removed", "room", id, "reason", "migration window expired")
 		}
 	}
 }
@@ -276,7 +276,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 			return nil, ddl.ErrMalformed
 		}
 		if err := validateGathering(data); err != nil {
-			s.log.Warn("wcc gathering rejected", "pid", pid, "type", data.Type, "bytes", len(data.Payload))
+			s.log.Warn("matchmaking room registration rejected", "pid", pid, "type", data.Type, "bytes", len(data.Payload))
 			return nil, err
 		}
 		owned := 0
@@ -296,7 +296,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 		g := &gathering{owner: c, data: data, members: map[connection]string{}}
 		g.stamp(id, pid)
 		s.gatherings[id] = g
-		s.log.Info("wcc gathering registered", "gid", id, "pid", pid, "type", data.Type)
+		s.log.Info("matchmaking room registered", "room", id, "pid", pid, "type", data.Type)
 		return ddl.AppendU32(nil, id), nil
 	case 4: // UpdateGathering(any<Gathering>) -> bool
 		data := readAny(r, maxGatheringPayload)
@@ -390,7 +390,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 			return ddl.AppendBool(nil, false), nil
 		}
 		delete(s.gatherings, id)
-		s.log.Info("wcc gathering closed", "gid", id, "reason", "unregistered")
+		s.log.Info("matchmaking room removed", "room", id, "reason", "unregistered")
 		return ddl.AppendBool(nil, true), nil
 	case 11: // Participate(u32, String) -> bool
 		if g == nil {
@@ -403,7 +403,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 			return ddl.AppendBool(nil, false), nil
 		}
 		g.members[c] = text
-		s.log.Info("wcc participant joined", "gid", id, "pid", pid, "participants", len(g.members))
+		s.log.Info("matchmaking participant joined", "room", id, "pid", pid, "participants", len(g.members))
 		return ddl.AppendBool(nil, true), nil
 	case 12: // CancelParticipation(u32, String) -> bool
 		return ddl.AppendBool(nil, s.leaveLocked(c, id)), nil
@@ -458,7 +458,7 @@ func (s *registry) matchmaking(peer prudp.Peer, pid uint32, request rmc.Request)
 			return ddl.AppendBool(nil, false), nil
 		}
 		g.sessionURL = text
-		s.log.Info("wcc session launched", "gid", id, "pid", pid, "method", request.Method)
+		s.log.Info("matchmaking match started", "room", id, "pid", pid, "method", request.Method)
 		return ddl.AppendBool(nil, true), nil
 	case 28: // GetSessionURL(u32) -> bool, String
 		ok := g != nil && g.sessionURL != "" && (g.visible() || member)
@@ -497,7 +497,7 @@ func (s *registry) leaveLocked(c connection, id uint32) bool {
 	// whose last participant has left is finished, whoever still owns it.
 	if len(g.members) == 0 {
 		delete(s.gatherings, id)
-		s.log.Info("wcc gathering closed", "gid", id, "reason", "last participant left")
+		s.log.Info("matchmaking room removed", "room", id, "reason", "last participant left")
 	}
 	return true
 }
@@ -527,7 +527,7 @@ func (s *registry) migrateLocked(caller connection, id uint32, candidates []uint
 			g.sessionURL = ""
 			g.stamp(id, pid)
 			g.syncPlayers()
-			s.log.Info("wcc gathering migrated", "gid", id, "owner", pid)
+			s.log.Info("matchmaking host migrated", "room", id, "pid", pid)
 			s.notifyOwnershipLocked(g, caller, id, pid)
 			return true
 		}
@@ -557,7 +557,7 @@ func (s *registry) notifyOwnershipLocked(g *gathering, caller connection, gid, o
 			continue
 		}
 		s.calls = append(s.calls, rendezvous.ServerCall{Peer: live.peer, Protocol: 14, Method: 1, Args: args})
-		s.log.Info("wcc ownership notification queued", "gid", gid, "to", mc.pid, "owner", owner)
+		s.log.Info("ownership notification queued", "room", gid, "to", mc.pid, "owner", owner)
 	}
 }
 
@@ -751,7 +751,7 @@ func (s *registry) queueProbeLocked(prober, toward connection) {
 	}
 	s.lastProbe[key] = now
 	s.probes = append(s.probes, rendezvous.ProbeInstruction{Peer: source.peer, URL: target.url + ";RVCID=" + cid})
-	s.log.Info("wcc probe queued", "prober", prober.pid, "toward", toward.pid)
+	s.log.Info("probe queued", "prober", prober.pid, "toward", toward.pid)
 }
 
 // probeInstructions is drained by the secure transport, including on idle ticks.

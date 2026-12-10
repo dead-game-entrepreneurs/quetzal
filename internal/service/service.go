@@ -94,7 +94,7 @@ func (r *Router) Serve(peer prudp.Peer, pid uint32, request rmc.Request) ([]byte
 	}
 	// Field tests use this to find operations still to implement. Arguments
 	// can hold password hashes and private profile fields: log sizes only.
-	r.log.Warn(r.name+" unsupported rpc", "protocol", request.Protocol, "method", request.Method, "pid", pid, "bytes", len(request.Args))
+	r.log.Warn("unsupported rpc", "service", r.name, "protocol", request.Protocol, "method", request.Method, "pid", pid, "bytes", len(request.Args))
 	return nil, err
 }
 

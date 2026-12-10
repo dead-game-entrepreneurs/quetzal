@@ -83,7 +83,7 @@ func TestBrowseDiagnosticsExplainResultsWithoutFreeText(t *testing.T) {
 		switch event["msg"] {
 		case "matchmaking search completed":
 			found = true
-			if event["pid"] != float64(1050) || event["peer"] != float64(50) || event["call_id"] != float64(99) || event["total_rooms"] != float64(2) || event["matched_count"] != float64(1) {
+			if event["pid"] != float64(1050) || event["conn"] != float64(50) || event["call_id"] != float64(99) || event["total_rooms"] != float64(2) || event["matched_count"] != float64(1) {
 				t.Fatal("browse correlation or counts missing", event)
 			}
 			ids := event["returned_room_ids"].([]any)

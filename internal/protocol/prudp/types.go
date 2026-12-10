@@ -18,6 +18,13 @@ type Peer struct {
 	DestinationStream byte
 	ClientSession     byte
 }
+
+// LogFields are the connection fields every log line about this peer carries
+// (docs/logging.md): conn, ip, port and local_port.
+func (p Peer) LogFields() []any {
+	return []any{"conn", p.ID, "ip", p.Addr.Addr().String(), "port", p.Addr.Port(), "local_port", p.LocalPort}
+}
+
 type ConnectResult struct{ Payload []byte }
 type Handler interface {
 	Connect(context.Context, Peer, []byte) (ConnectResult, error)

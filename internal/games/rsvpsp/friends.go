@@ -160,7 +160,7 @@ func (s *social) friends(pid uint32, request rmc.Request) ([]byte, bool, error) 
 		return nil, true, ddl.ErrMalformed
 	}
 	if target == 0 || target == pid || s.games.name(target) == "" {
-		s.games.log.Info("rsvpsp friend request refused", "method", request.Method, "pid", pid, "target", target)
+		s.games.log.Info("friend request refused", "method", request.Method, "pid", pid, "target", target)
 		return ddl.AppendBool(nil, false), true, nil
 	}
 	s.mu.Lock()
@@ -216,7 +216,7 @@ func (s *social) friends(pid uint32, request rmc.Request) ([]byte, bool, error) 
 	if event >= 0 {
 		s.games.notifyPlayer(target, pid, eventFriend, pid, uint32(event), s.games.name(pid))
 	}
-	s.games.log.Info("rsvpsp friends", "method", request.Method, "pid", pid, "target", target, "ok", ok, "event", event)
+	s.games.log.Info("friends", "method", request.Method, "pid", pid, "target", target, "ok", ok, "event", event)
 	return ddl.AppendBool(nil, ok), true, nil
 }
 

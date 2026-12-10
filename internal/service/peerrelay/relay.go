@@ -173,7 +173,7 @@ func (r *Relay) Offer(gid uint32, a, b Identity, direct string) []string {
 						conn.Close()
 					}
 				}
-				r.log.Warn("native relay allocation failed", "reason", err.Error())
+				r.log.Warn("relay allocation failed", "reason", err.Error())
 				return r.unavailable(direct)
 			}
 		}
@@ -188,7 +188,7 @@ func (r *Relay) Offer(gid uint32, a, b Identity, direct string) []string {
 			r.wg.Add(1)
 			go r.read(p, i)
 		}
-		r.log.Info("native relay candidate", "gid", gid, "connector", a.Owner.PID, "host", b.Owner.PID, "port_a", conns[0].LocalAddr().(*net.UDPAddr).Port, "port_b", conns[1].LocalAddr().(*net.UDPAddr).Port, "mode", r.cfg.Mode)
+		r.log.Info("relay candidate", "room", gid, "connector", a.Owner.PID, "host", b.Owner.PID, "port_a", conns[0].LocalAddr().(*net.UDPAddr).Port, "port_b", conns[1].LocalAddr().(*net.UDPAddr).Port, "mode", r.cfg.Mode)
 	}
 	if r.cfg.Mode == "relay" {
 		return []string{p.urls[remote]}
@@ -235,7 +235,7 @@ func (r *Relay) activate(p *relayPair, source int, reason string) {
 	if len(r.instructions) < 128 {
 		r.instructions = append(r.instructions, rendezvous.ProbeInstruction{Peer: p.identities[1-source].Peer, URL: p.urls[source]})
 	}
-	r.log.Info("native relay activated", "gid", p.key.gid, "connector", p.identities[source].Owner.PID, "host", p.identities[1-source].Owner.PID, "reason", reason)
+	r.log.Info("relay activated", "room", p.key.gid, "connector", p.identities[source].Owner.PID, "host", p.identities[1-source].Owner.PID, "reason", reason)
 }
 
 func (r *Relay) RequestProbe(caller Owner, url string) {
@@ -365,7 +365,7 @@ func (r *Relay) receive(p *relayPair, destination int, from netip.AddrPort, wire
 				return
 			}
 			if !m.proved {
-				r.log.Info("native relay mapping proved", "gid", p.key.gid, "pid", p.identities[source].Owner.PID, "source", from.String())
+				r.log.Info("relay mapping proved", "room", p.key.gid, "pid", p.identities[source].Owner.PID, "source", from.String())
 			}
 			m.proved = true
 			r.flush(p, now)
@@ -375,7 +375,7 @@ func (r *Relay) receive(p *relayPair, destination int, from netip.AddrPort, wire
 			return
 		}
 		if !p.active && m.sent.IsZero() {
-			r.log.Info("native relay reachability probe", "gid", p.key.gid, "pid", p.identities[source].Owner.PID, "active", false)
+			r.log.Info("relay reachability probe", "room", p.key.gid, "pid", p.identities[source].Owner.PID, "active", false)
 		}
 		r.send(p, destination, from, probePacket(1, p.identities[destination].CID, body[5:]))
 		if !m.proved || m.address != from {
@@ -444,7 +444,7 @@ func (r *Relay) remove(p *relayPair, reason string) {
 		}
 	}
 	r.instructions = out
-	r.log.Info("native relay released", "gid", p.key.gid, "reason", reason, "active", p.active, "packets", p.packets, "bytes", p.bytes)
+	r.log.Info("relay released", "room", p.key.gid, "reason", reason, "active", p.active, "packets", p.packets, "bytes", p.bytes)
 }
 func (r *Relay) RemoveParticipant(owner Owner, gid uint32) {
 	if r == nil {
@@ -464,7 +464,7 @@ func (r *Relay) RemoveParticipant(owner Owner, gid uint32) {
 						}
 					}
 					r.instructions = out
-					r.log.Info("native relay draining", "gid", p.key.gid, "seconds", relayDrain.Seconds())
+					r.log.Info("relay draining", "room", p.key.gid, "seconds", relayDrain.Seconds())
 				}
 			} else {
 				r.remove(p, "participation ended")
@@ -502,7 +502,7 @@ func (r *Relay) tick() {
 			}
 		}
 		if p.active && now.Sub(p.reported) >= 10*time.Second {
-			r.log.Info("native relay traffic", "gid", p.key.gid, "packets", p.packets, "bytes", p.bytes)
+			r.log.Debug("relay traffic", "room", p.key.gid, "packets", p.packets, "bytes", p.bytes)
 			p.reported = now
 		}
 	}

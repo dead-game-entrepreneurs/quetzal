@@ -52,8 +52,8 @@ PC's LAN address. Check `http://<address>:8082/healthz` lists UDP 30280/30281.
 
 ## 4. What to send back
 
-- Server log lines from the session, especially any `wcc unsupported rpc`,
-  `wcc gathering rejected` or `quazal RPC rejected`.
+- Server log lines from the session, especially any `unsupported rpc`,
+  `matchmaking room registration rejected` or `rpc rejected`.
 - The game's on-screen error text and the step where it appeared.
 - If nothing reaches the server at all, say so: that points to DNS/DNAS or the
   transport (checksum seed 0x2b, PRUDP header), not matchmaking.

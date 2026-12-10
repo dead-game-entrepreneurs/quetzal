@@ -87,7 +87,7 @@ func (s *Service) requestProbes(peer prudp.Peer, state *peerState, args []byte) 
 		other.probes[id] = now.Add(10 * time.Second)
 		s.outbound = append(s.outbound, prudp.OutboundMessage{Peer: target, Payload: wire})
 	}
-	s.options.Log.Info("quazal probe initiation queued", "pid", state.pid, "targets", len(targets))
+	s.options.Log.Info("probe initiation queued", "pid", state.pid, "targets", len(targets))
 	return nil, nil
 }
 
@@ -171,7 +171,7 @@ func (s *Service) probeResponse(peer prudp.Peer, wire []byte) ([][]byte, error) 
 		return nil, ddl.ErrMalformed
 	}
 	delete(state.probes, r.CallID)
-	s.options.Log.Info("quazal probe initiation acknowledged", "pid", state.pid, "success", r.Success, "expired", !s.options.Now().Before(expiry))
+	s.options.Log.Info("probe initiation acknowledged", "pid", state.pid, "success", r.Success, "expired", !s.options.Now().Before(expiry))
 	return nil, nil
 }
 

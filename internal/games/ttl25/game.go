@@ -110,12 +110,12 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key 
 // Retail compatibility still requires a game test.
 func PatchHandler(log *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		event := "http_unhandled"
+		event := "http unhandled"
 		if r.URL.Path == "/TTL/final-version.txt" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
-			event = "patch_check"
+			event = "patch check"
 		}
-		log.Info(event, "game", "25tolife", "remote", r.RemoteAddr, "host", r.Host,
-			"method", r.Method, "path", r.URL.Path, "status", http.StatusNotFound)
+		log.Info(event, append(game.HTTPClient(r), "host", r.Host,
+			"method", r.Method, "path", r.URL.Path, "status", http.StatusNotFound)...)
 		w.Header().Set("Content-Length", "0")
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNotFound)

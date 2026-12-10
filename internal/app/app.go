@@ -214,7 +214,7 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 					return fmt.Errorf("tenant %s capture: %w", key, err)
 				}
 			}
-			log.Debug("udp_packet", "direction", direction, "tenant", key, "game", key, "local", local.String(), "remote", remote.String(), "bytes", len(wire))
+			log.Debug("udp packet", "direction", direction, "game", key, "local", local.String(), "ip", remote.Addr().String(), "port", remote.Port(), "bytes", len(wire))
 			return nil
 		}
 		if t.def.NewServices != nil {

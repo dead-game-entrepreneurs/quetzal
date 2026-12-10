@@ -125,7 +125,7 @@ func (c *community) statistics(peer prudp.Peer, pid uint32, request rmc.Request)
 			// Retail can finish a round without building a local personal row.
 			// Acknowledge its empty list without inventing or clearing statistics.
 			if c.sessions.log != nil {
-				c.sessions.log.Info("statistics personal report skipped", "pid", pid, "peer", peer.ID,
+				c.sessions.log.Info("statistics personal report skipped", "pid", pid, "conn", peer.ID,
 					"local_port", peer.LocalPort, "accepted", true, "reason", "empty personal vector")
 			}
 			if ranked {
@@ -288,8 +288,8 @@ func (c *community) gatheringReport(peer prudp.Peer, pid uint32, args []byte) ([
 	key, members, host, ok := c.sessions.reportAuthority(peer, pid, gid)
 	result := func(accepted bool, reason string, mismatches int) ([]byte, error) {
 		if c.sessions.log != nil {
-			c.sessions.log.Info("statistics gathering report", "pid", pid, "peer", peer.ID,
-				"local_port", peer.LocalPort, "gid", gid, "entries", n, "host", host,
+			c.sessions.log.Info("statistics gathering report", "pid", pid, "conn", peer.ID,
+				"local_port", peer.LocalPort, "room", gid, "entries", n, "host", host,
 				"caller_in_report", seen[pid], "accepted", accepted, "reason", reason,
 				"non_authoritative_mismatches", mismatches)
 		}

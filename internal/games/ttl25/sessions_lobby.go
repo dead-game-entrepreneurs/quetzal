@@ -125,8 +125,8 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 			return ddl.AppendU32(nil, 0), nil
 		}
 		list := s.participantURLsFor(owner, gid, room)
-		s.logger().Info("matchmaking participant URLs returned", "pid", pid, "peer", peer.ID,
-			"gid", gid, "url_count", len(list), "participants", len(uniqueMembers(room)),
+		s.logger().Info("matchmaking participant URLs returned", "pid", pid, "conn", peer.ID,
+			"room", gid, "url_count", len(list), "participants", len(uniqueMembers(room)),
 			"caller_is_member", roomMember(room, pid))
 		b := ddl.AppendU32(nil, uint32(len(list)))
 		for _, u := range list {
@@ -135,8 +135,8 @@ func (s *sessionRegistry) lobby(peer prudp.Peer, pid uint32, request rmc.Request
 		return b, nil
 	case 26, 27:
 		if !exists || !s.updateHost(owner, gid, room, request.Method, text) {
-			s.logger().Warn("matchmaking host update rejected", "pid", pid, "peer", peer.ID,
-				"gid", gid, "method", request.Method, "room_exists", exists, "url_empty", text == "")
+			s.logger().Warn("matchmaking host update rejected", "pid", pid, "conn", peer.ID,
+				"room", gid, "method", request.Method, "room_exists", exists, "url_empty", text == "")
 			return ddl.AppendBool(nil, false), nil
 		}
 		return ddl.AppendBool(nil, true), nil

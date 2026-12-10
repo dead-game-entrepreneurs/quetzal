@@ -335,6 +335,18 @@ func (s *Store) LookupPID(pid uint32) (Account, bool) {
 	return Account{}, false
 }
 
+// NameOf returns the account name for a PID, without copying the account (for log fields).
+func (s *Store) NameOf(pid uint32) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, account := range s.accounts {
+		if account.PID == pid {
+			return account.Name, true
+		}
+	}
+	return "", false
+}
+
 // UpdateData replaces one title's profile records.
 func (s *Store) UpdateData(title string, pid uint32, public, private ddl.AnyData) error {
 	if !ValidData(&public) || !ValidData(&private) {

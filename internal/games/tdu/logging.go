@@ -38,7 +38,8 @@ func traceNativeRequest(ctx context.Context, log *slog.Logger, info nativeproxy.
 		return
 	}
 	requestLog := log.With(
-		"remote", info.Remote,
+		"ip", info.Remote.Addr().String(),
+		"port", info.Remote.Port(),
 		"session", info.ID,
 		"generation", info.Generation,
 		"logical_port", destination.Port(),
