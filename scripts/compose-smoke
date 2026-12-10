@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Start the real Compose stack with every game enabled and check that each one
 # comes up: /healthz lists its UDP listeners and the patch endpoints answer.
-# Used by CI (.github/workflows/ci.yml); safe to run locally (own project name and ports).
+# Used by CI (.github/workflows/ci.yml). Each run has its own project, image tag
+# and empty data directory. Quetzal uses host networking, so stop any other
+# Quetzal stack on this machine first: they would share UDP ports.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export POSTGRES_PASSWORD=ci-check QUETZAL_DB_PASSWORD=ci-check
@@ -12,9 +14,33 @@ export QUETZAL_RELAY_FIRST_PORT=30400 QUETZAL_RELAY_LAST_PORT=30527
 export QUETZAL_PG_PORT=${QUETZAL_PG_PORT:-55449} QUETZAL_HTTP_PORT=${QUETZAL_HTTP_PORT:-18082}
 QUETZAL_UID=$(id -u) QUETZAL_GID=$(id -g)
 export QUETZAL_UID QUETZAL_GID
-mkdir -p -m 700 data
-compose=(docker compose -f compose.yaml --project-name quetzal-ci --env-file .env.example)
-trap '"${compose[@]}" logs --no-color quetzal | tail -50; "${compose[@]}" down --volumes' EXIT
+
+for port in 30120 30121 13015 13016 30280 30281 30060 30061 30200 30201 8124 8122 30380 30381; do
+  if ss -Hlun "sport = :$port" | grep -q .; then
+    echo "UDP port $port is in use; stop the other Quetzal stack first." >&2
+    exit 1
+  fi
+done
+
+project=quetzal-smoke-$$
+work=$(mktemp -d)
+mkdir -m 700 "$work/data"
+# A smoke-only image tag (deployments use quetzal:local) and an empty /data.
+cat > "$work/compose.smoke.yaml" <<EOF
+services:
+  quetzal:
+    image: $project:local
+    volumes:
+      - $work/data:/data:Z
+EOF
+compose=(docker compose -f compose.yaml -f "$work/compose.smoke.yaml" --project-name "$project" --env-file .env.example)
+cleanup() {
+  "${compose[@]}" logs --no-color quetzal | tail -50
+  "${compose[@]}" down --volumes --rmi local
+  docker image rm "$project:local" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
 "${compose[@]}" up -d --build --wait --wait-timeout 180
 base=http://127.0.0.1:$QUETZAL_HTTP_PORT
 health=$(curl -fsS "$base/healthz")
