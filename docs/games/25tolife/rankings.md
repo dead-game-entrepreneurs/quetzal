@@ -15,7 +15,7 @@ selling the software and related services. It is not plain MIT. Quetzal's Go
 implementation models the original FAQ and recovered executable behavior;
 the public schema/documentation was also consulted. This source acknowledgment
 is not a complete implementation-similarity audit. See the repository-wide
-[provenance and licensing review](../../../THIRD_PARTY.md) for its scope and
+[provenance and licensing review](../../../THIRD_PARTY_NOTICES.md) for its scope and
 limits; acknowledgment does not replace the applicable upstream terms.
 
 ## Rating calculation

@@ -5,6 +5,5 @@
 !cmd/**
 !internal/
 !internal/**
-!third_party/
-!third_party/licenses/
-!third_party/licenses/Go-LICENSE.txt
+!LICENSE
+!THIRD_PARTY_NOTICES.md
