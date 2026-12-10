@@ -15,8 +15,11 @@ export QUETZAL_PG_PORT=${QUETZAL_PG_PORT:-55449} QUETZAL_HTTP_PORT=${QUETZAL_HTT
 QUETZAL_UID=$(id -u) QUETZAL_GID=$(id -g)
 export QUETZAL_UID QUETZAL_GID
 
+command -v ss >/dev/null || { echo 'ss (iproute2) is required to check the UDP ports.' >&2; exit 1; }
 for port in 30120 30121 13015 13016 30280 30281 30060 30061 30200 30201 8124 8122 30380 30381; do
-  if ss -Hlun "sport = :$port" | grep -q .; then
+  # Assigned on its own line so a failing ss stops the script (set -e) instead of passing.
+  listening=$(ss -Hlun "sport = :$port")
+  if [[ -n $listening ]]; then
     echo "UDP port $port is in use; stop the other Quetzal stack first." >&2
     exit 1
   fi
