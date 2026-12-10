@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Start the real Compose stack with every game enabled and check that each one
+# comes up: /healthz lists its UDP listeners and the patch endpoints answer.
+# Used by CI (.github/workflows/ci.yml); safe to run locally (own project name and ports).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export POSTGRES_PASSWORD=ci-check QUETZAL_DB_PASSWORD=ci-check
+export QUETZAL_BIND=127.0.0.1 QUETZAL_PUBLIC_IP=192.0.2.10
+export QUETZAL_GAMES=25tolife,snowblind,wcc,commandos,tdu,rsvpsp
+# 25 to Life's default relay pool overlaps TDU's and WCC's ports.
+export QUETZAL_RELAY_FIRST_PORT=30400 QUETZAL_RELAY_LAST_PORT=30527
+export QUETZAL_PG_PORT=${QUETZAL_PG_PORT:-55449} QUETZAL_HTTP_PORT=${QUETZAL_HTTP_PORT:-18082}
+QUETZAL_UID=$(id -u) QUETZAL_GID=$(id -g)
+export QUETZAL_UID QUETZAL_GID
+mkdir -p -m 700 data
+compose=(docker compose -f compose.yaml --project-name quetzal-ci --env-file .env.example)
+trap '"${compose[@]}" logs --no-color quetzal | tail -50; "${compose[@]}" down --volumes' EXIT
+"${compose[@]}" up -d --build --wait --wait-timeout 180
+base=http://127.0.0.1:$QUETZAL_HTTP_PORT
+health=$(curl -fsS "$base/healthz")
+for game in ${QUETZAL_GAMES//,/ }; do
+  jq -e --arg g "$game" '.tenants[] | select(.tenant == $g and (.udp | length) > 0)' <<<"$health" >/dev/null ||
+    { echo "$game is missing from /healthz: $health" >&2; exit 1; }
+done
+test "$(curl -s -o /dev/null -w '%{http_code}' "$base/TTL/final-version.txt")" = 404
+curl -fsS "$base/psb1a/scea.txt" | grep -q '/psb1a/disabled'
+echo 'Compose startup passed for every game.'

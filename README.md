@@ -140,16 +140,17 @@ scripts/go fmt ./...
 scripts/go vet ./...
 scripts/go mod tidy -diff
 scripts/go test ./...
-scripts/test-postgres ./...                          # adds the PostgreSQL-backed tests
-QUETZAL_GO_IMAGE=golang:1.27.4 scripts/go test -race ./...   # the race detector needs cgo
+scripts/test-postgres -race ./...   # PostgreSQL and the race detector, as CI runs them
 python3 tools/publication_audit.py --git
+scripts/compose-smoke               # builds and starts the real stack, every game
 ```
 
 Black-box tests live in `tests/`, including a UDP client harness
 (`tests/support/quazaltest`) and per-game routing goldens that pin which service
 answers every protocol and method; unit tests sit next to the code. CI checks
-formatting and tidy module files, runs vet, the whole suite against PostgreSQL,
-the build, the Compose configuration and the publication audit. A push to `main`
+formatting and tidy module files, runs vet and the whole suite against
+PostgreSQL with the race detector, runs the publication audit, builds the image
+and starts the real Compose stack with every game enabled. A push to `main`
 that passes it is deployed automatically, which restarts the server
 ([automatic deployment](docs/deployment.md#automatic-deployment)).
 
