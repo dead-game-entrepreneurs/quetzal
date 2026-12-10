@@ -47,10 +47,8 @@ func (p *onlineSet) count() int {
 	return len(pids)
 }
 
-// stats reports native sessions as lobbies. Membership lives in the native
-// peers, so players come from the host's reported occupancy and the number in
-// lobbies is their sum, at most the players online. Nothing marks a race as
-// started. See the Stats section of docs/games/tdu/sessionmaster.md.
+// stats reports native sessions as lobbies from their reported occupancy, which
+// also estimates players in lobbies (docs/games/tdu/sessionmaster.md#stats).
 func stats(online *onlineSet, sessions *sessionmaster.Service) game.Stats {
 	out := game.Stats{PlayersOnline: online.count()}
 	if sessions == nil {

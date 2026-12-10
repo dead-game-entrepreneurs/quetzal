@@ -7,9 +7,8 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/ddl"
 )
 
-// stats lists every gathering as a waiting table: no state value or tail flag
-// is established as "game started". The Stats section of
-// docs/games/wcc/analysis.md lists the fields; strPassword is never read.
+// stats lists every gathering as waiting and never reads strPassword
+// (docs/games/wcc/analysis.md#stats).
 func (s *registry) stats() game.Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()

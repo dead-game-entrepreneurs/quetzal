@@ -21,9 +21,8 @@ func (r *room) setState(state uint32) {
 	r.data.State = state
 }
 
-// snapshot lists each BO3Match lobby, playing while one of its rounds is
-// active. The Stats section of docs/games/snowblind/protocols.md lists the
-// fields.
+// snapshot lists each BO3Match lobby, playing while one of its rounds is active
+// (docs/games/snowblind/protocols.md#stats).
 func (s *sessions) snapshot() game.Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()

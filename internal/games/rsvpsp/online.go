@@ -14,9 +14,8 @@ var (
 	sparkMaps  = map[uint32]string{2: "Prison", 4: "Bank", 5: "Import/Export"}
 )
 
-// stats lists every hosted game, playing from the host's first 60/19. The
-// description, which carries the host's name, is skipped. See the Stats
-// section of docs/games/rsvpsp/analysis.md.
+// stats lists every hosted game, playing from the host's first 60/19, and skips
+// the description (it names the host); see docs/games/rsvpsp/analysis.md#stats.
 func (g *games) stats() game.Stats {
 	g.mu.Lock()
 	defer g.mu.Unlock()

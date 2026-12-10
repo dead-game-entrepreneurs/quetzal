@@ -21,9 +21,8 @@ func (s *sessionRegistry) setState(room *sessionRecord, state uint32) {
 	room.state = state
 }
 
-// stats lists each staging room (TTLSession) as a lobby, playing while its
-// host's round is active, plus any round without one. The Stats section of
-// docs/games/25tolife/analysis.md lists the fields.
+// stats lists staging rooms, playing while the host's round is active, and any
+// round without one (docs/games/25tolife/analysis.md#stats).
 func (s *sessionRegistry) stats() game.Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Daily backup of a deployed Quetzal's database: installed as ~/quetzal-service/bin/backup and run
-# from cron (docs/deployment.md#automatic-deployment). Keeps the fourteen newest archives in
-# backups/<timestamp>/quetzal.dump, from the bundled database or the external one in shared/.env.
+# Daily cron backup of either database mode into backups/<timestamp>/quetzal.dump, keeping fourteen:
+# installed as ~/quetzal-service/bin/backup (docs/deployment.md#automatic-deployment).
 set -euo pipefail
 
 base=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)

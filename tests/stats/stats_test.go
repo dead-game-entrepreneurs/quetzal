@@ -1,6 +1,5 @@
-// Package stats_test checks GET /api/v1/stats (docs/stats-api.md) end to end:
-// players sign in and host over UDP, and the document is read over HTTP from
-// the running server.
+// Package stats_test checks GET /api/v1/stats end to end: players host over UDP
+// and the document is read from the running server (docs/services/stats.md).
 package stats_test
 
 import (
@@ -133,10 +132,8 @@ func host(t *testing.T, endpoints []netip.AddrPort) {
 	pair := [2]netip.AddrPort{endpoints[0], endpoints[1]}
 	alpha, _ := quazaltest.Player(t, pair, transport, players[0], quazaltest.Password(players[0]), 7)
 	bravo, _ := quazaltest.Player(t, pair, transport, players[1], quazaltest.Password(players[1]), 8)
-	// Gathering header (min 1, max 16), room name, level name, then levelIndex
-	// 13, gameType 2, timeLimit 240, scoreLimit 50, tagLimit, bestOfSeries,
-	// maxPlayers 16, reservedPlayers, totalConnectedPlayers and nine flags
-	// (friendlyFire set).
+	// Gathering header, names, then levelIndex 13, gameType 2, timeLimit 240 and the
+	// other settings with maxPlayers 16, then nine flags with friendlyFire set.
 	var body []byte
 	for _, v := range []uint32{0, 0, 0, 1 | 16<<16, 7, 0, 16, 0} {
 		body = ddl.AppendU32(body, v)

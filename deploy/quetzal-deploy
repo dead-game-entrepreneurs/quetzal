@@ -58,9 +58,8 @@ compose() {
     -f "$dir/compose.yaml" -f "$base/shared/compose.local.yaml" "$@"
 }
 
-# Whether a release runs the bundled database under shared/.env (COMPOSE_PROFILES). Otherwise
-# Quetzal uses QUETZAL_DATABASE_URL, which these helpers reach with a throwaway client container
-# (the pgclient service) logged in as the quetzal role (docs/deployment.md).
+# Whether a release runs the bundled database under shared/.env; otherwise these helpers reach
+# QUETZAL_DATABASE_URL through the throwaway pgclient container as the quetzal role.
 bundled() {
   local services
   services=$(compose "$1" config --services) || return 2
@@ -131,9 +130,8 @@ start_postgres() {
   return 1
 }
 
-# Puts the database back to a dump, as the manual restore in docs/deployment.md does. The quetzal
-# role cannot recreate an external database, so it drops everything it owns there and restores
-# in one transaction, committed only if the whole dump was read.
+# Puts the database back to a dump, as the manual restore in docs/deployment.md does (externally:
+# drop what the quetzal role owns and restore in one transaction, committed only if all of it loaded).
 restore_dump() {
   local dir=$1 dump=$2
   compose "$dir" stop quetzal || return 1

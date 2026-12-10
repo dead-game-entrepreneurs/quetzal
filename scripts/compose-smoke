@@ -4,10 +4,8 @@
 # Used by CI (.github/workflows/ci.yml). Each run has its own project, image tag
 # and empty data directory. Quetzal uses host networking, so stop any other
 # Quetzal stack on this machine first: they would share UDP ports.
-#
-# --external leaves the bundled database out (COMPOSE_PROFILES=) and points
-# Quetzal at a separate PostgreSQL container set up like a shared server: a
-# quetzal role without CREATEDB owning its own database.
+# --external drops the bundled database for a separate PostgreSQL set up like
+# the shared server (a quetzal role without CREATEDB owning its database).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 external=false

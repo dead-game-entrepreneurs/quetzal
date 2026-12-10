@@ -10,10 +10,8 @@ import (
 // (docs/games/commandos/matchmaking.md).
 var gameModes = map[byte]string{0: "Deathmatch", 1: "Team Deathmatch", 3: "Sabotage"}
 
-// stats lists every room as waiting: the host sets state 2 as soon as it
-// registers, so no state marks a started match. The free-text name and detail
-// arrays are never read. See the Stats section of
-// docs/games/commandos/matchmaking.md.
+// stats lists every room as waiting (state 2 is set at creation) and never reads
+// the free-text arrays; see docs/games/commandos/matchmaking.md#stats.
 func (s *sessions) stats() game.Stats {
 	s.mu.Lock()
 	defer s.mu.Unlock()
