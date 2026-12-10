@@ -84,6 +84,8 @@ BO3 protocols and TDU's native services. They use the shared
    account from the same title has already joined that shared account.
 4. Add `tests/games/<package>/routing_test.go` and generate its golden with
    `scripts/go test ./tests/games/<package>/ -update`.
-5. Add its settings to `.env.example` and `compose.yaml`, its DNS names to
-   `configs/<key>.dns.yaml`, and its rows to the README tables and
-   [components](../components.md). Document the title under `docs/games/<key>/`.
+5. Add its settings to `.env.example` and `compose.yaml`, its ports to
+   [ports](../ports.md), its DNS names to `configs/<key>.dns.yaml`, and its rows
+   to the README tables and [components](../components.md). Add its key and
+   ports to `scripts/compose-smoke`, which CI runs. Document the title under
+   `docs/games/<key>/`, with a relay assessment if players can host.

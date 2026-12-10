@@ -1,8 +1,6 @@
-# Quetzal
+<p align="center"><img src="docs/images/quetzal-logo.png" alt="Quetzal" width="480"></p>
 
-<p align="center">
-  <img src="docs/assets/quetzal-logo.png" alt="Quetzal" width="480">
-</p>
+# Quetzal
 
 An open implementation of Quazal's Rendez-Vous online services, so unmodified
 games built on the Quazal SDK can sign in and play online again.
@@ -26,6 +24,8 @@ not a new server.
 - [Services](docs/services/README.md): the shared Rendez-Vous core, accounts, health, ranking and the peer relay
 - [Architecture](docs/architecture.md): how titles compose services, and adding a title
 - [Deployment](docs/deployment.md): configuration, PostgreSQL, backups, upgrades and automatic deployment
+- [Ports and packet identification](docs/ports.md)
+- [Logging](docs/logging.md)
 - Per-game notes: `docs/games/<key>/`
 
 ## Supported games
@@ -88,8 +88,8 @@ requests `/psb1a/scea.txt` (proxy `/psb1a/` to Quetzal's HTTP listener, port
 
 ### Ports to open
 
-Defaults for each enabled game (UDP unless noted; each game's guide lists
-overrides):
+Defaults for each enabled game (UDP unless noted; see
+[docs/ports.md](docs/ports.md) for overrides and neighbouring services):
 
 | Game | Sign-in and services | Relay pool |
 | --- | --- | --- |
@@ -153,6 +153,9 @@ PostgreSQL with the race detector, runs the publication audit, builds the image
 and starts the real Compose stack with every game enabled. A push to `main`
 that passes it is deployed automatically, which restarts the server
 ([automatic deployment](docs/deployment.md#automatic-deployment)).
+Pull requests are reviewed by CodeRabbit (`.coderabbit.yaml`); adding a game or
+changing its peer connectivity needs a relay assessment, as described in
+[Adding a title](docs/services/README.md#adding-a-title).
 
 Research tools for analysing your own discs are under `tools/` and
 `ghidra/scripts/` ([research notes](docs/research.md)). No disc images,
@@ -162,7 +165,10 @@ executables, decompiler exports, captures or account state are distributed.
 
 Quetzal builds on earlier revival work, notably the PSHome-MultiServer
 contributors' Quazal implementation and michal-kapala's 25tl-rdv research.
-[THIRD_PARTY.md](THIRD_PARTY.md) records what was consulted, what was reused
-and the licensing notes for each. Quetzal is an independent compatibility
-project, unaffiliated with Quazal, Ubisoft, Eidos, Atari or the games'
-publishers.
+Quetzal is an independent compatibility project, unaffiliated with Quazal,
+Ubisoft, Eidos, Atari or the games' publishers.
+
+## License
+
+Original project code is licensed under **GPLv3**. Referenced code and the Go
+modules shipped in the image keep their [third-party notices](THIRD_PARTY_NOTICES.md).

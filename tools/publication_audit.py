@@ -18,8 +18,8 @@ from pathlib import Path
 import re
 import subprocess
 
-PUBLIC_DIRS = ("cmd", "internal", "tests", "scripts", "tools", "ghidra", "configs", "docs", "deploy", "third_party", ".github")
-PUBLIC_FILES = ("README.md", "AGENTS.md", "CLAUDE.md", "THIRD_PARTY.md", "LICENSE", "compose.yaml",
+PUBLIC_DIRS = ("cmd", "internal", "tests", "scripts", "tools", "ghidra", "configs", "docs", "deploy", ".github")
+PUBLIC_FILES = ("README.md", "AGENTS.md", "CLAUDE.md", "THIRD_PARTY_NOTICES.md", "LICENSE", ".coderabbit.yaml", "compose.yaml",
                 "Dockerfile", ".dockerignore", ".gitignore", ".env.example", "go.mod", "go.sum")
 PATTERNS = {
     "private-key material": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----"),
@@ -73,7 +73,7 @@ def inspect(path: Path, relative: str = "") -> list[tuple[int, str]]:
     if (lowered.endswith(FORBIDDEN_SUFFIXES) or ".sqlite" in lowered or lowered.endswith(".db")
             or lowered in ("id_rsa", "id_ed25519") or lowered.startswith(".env") and lowered != ".env.example"):
         return [(0, "private/runtime artifact filename")]
-    if relative.startswith("docs/assets/") and lowered.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
+    if relative.startswith("docs/images/") and lowered.endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
         return []  # project artwork, reviewed by hand
     if path.is_symlink():
         return [(0, "symlink requires separate review")]

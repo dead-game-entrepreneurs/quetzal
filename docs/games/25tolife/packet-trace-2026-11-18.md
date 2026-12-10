@@ -38,13 +38,13 @@ Times below are UTC. Host and survivor refer to distinct authenticated clients.
 
 The source path is:
 
-1. [`sessionRegistry.extension`](../internal/games/ttl25/sessions_extension.go)
+1. [`sessionRegistry.extension`](../../../internal/games/ttl25/sessions_extension.go)
    deletes the owner's gathering on `50/1`, even with remaining participants.
    `finishRound` retains reporting authority only for `TTLRound`, so it does not
    preserve this `TTLSession`.
-2. [`sessionRegistry.operation`](../internal/games/ttl25/sessions_operations.go)
+2. [`sessionRegistry.operation`](../../../internal/games/ttl25/sessions_operations.go)
    returns `false` plus empty `AnyData` for a missing `21/21` lookup.
-3. [`sessionRegistry.lobby`](../internal/games/ttl25/sessions_lobby.go)
+3. [`sessionRegistry.lobby`](../../../internal/games/ttl25/sessions_lobby.go)
    treats `21/26` and `21/27` identically: existing room, original owner connection,
    and a nonempty valid URL are required. The captured operation fails all three
    requirements. Merely retaining the room would not make this request succeed.
@@ -78,14 +78,14 @@ without an ACK. Both carried direct endpoints, not relay endpoints.
 | 20:19:04.193 | 20:18:22.953 | 41.24 seconds | New handshake at 20:20:57.488. |
 | 20:40:25.013 | 20:38:57.280 | 87.73 seconds | No later received packet in the snapshot. |
 
-[`requestProbes`](../internal/service/rendezvous/nat.go) and the title's
-[`probeTargets`](../internal/games/ttl25/connectivity.go) authorize registered
+[`requestProbes`](../../../internal/service/rendezvous/nat.go) and the title's
+[`probeTargets`](../../../internal/games/ttl25/connectivity.go) authorize registered
 connections and published room membership. They do not require recent inbound
 activity. The transport's default idle lifetime is 120 seconds, so a silent
 connection can remain eligible for an introduction.
 
 The reliable transport retries every 500 ms, up to five retries after the initial
-send. [`Server.expire`](../internal/protocol/prudp/server.go) then drops an exhausted
+send. [`Server.expire`](../../../internal/protocol/prudp/server.go) then drops an exhausted
 connection; `drop` calls the service disconnect hook, which removes session
 membership and owned rooms. The code predicts this cleanup, but the old console
 logs are unavailable to verify the precise drop timestamp in this incident.
@@ -127,6 +127,6 @@ rooms indefinitely would not establish correct migration behavior. Stock console
 compatibility remains required; this investigation used no client patches.
 
 The subsequent server repair is documented in
-[host migration and stale sessions](games/25tolife/host-migration.md). The trace
+[host migration and stale sessions](host-migration.md). The trace
 above describes the pre-repair incident and the diagnostic reproduction, not
 the current implementation.

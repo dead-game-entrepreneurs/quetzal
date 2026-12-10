@@ -423,7 +423,7 @@ redacted protocol/method and the observed game behavior instead.
 
 Connection-close reasons and 25 to Life room/search summaries also identify
 which filters excluded a room and which room IDs were returned. See
-[hosted diagnostics](observability.md) for event names and correlation fields.
+[logging](logging.md#diagnostic-events) for event names and correlation fields.
 
 ## 25 to Life connection modes
 

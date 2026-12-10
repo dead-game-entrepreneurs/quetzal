@@ -12,7 +12,7 @@ as an implementation reference. Credit to GitHubProUser67 and its contributors.
 The earlier blanket statement that no implementation code was copied has been
 withdrawn: the available provenance records establish consultation, not a
 complete comparison of potentially adapted logic. See the repository-wide
-[acknowledgments and licensing notes](../../../THIRD_PARTY.md).
+[acknowledgments and licensing notes](../../../THIRD_PARTY_NOTICES.md).
 
 [PSHome-MultiServer](https://github.com/GitHubProUser67/PSHome-MultiServer) exposes
 separate Quazal and Eden/edNet components. The inspected snapshot is commit

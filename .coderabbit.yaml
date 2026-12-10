@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+language: en-US
+
+reviews:
+  profile: assertive
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+  auto_approvals:
+    enabled: false
+  path_instructions:
+    - path: "**/*.go"
+      instructions: |
+        Follow docs/architecture.md. Flag concrete correctness, compatibility,
+        security, and test gaps. Prefer idiomatic Go, clear ownership, small
+        consumer-side interfaces, wrapped errors where context matters, bounded
+        I/O, and cancellation and cleanup on every exit path. Check races and
+        lock order, including the Rendez-Vous service lock, the shared ticket
+        book and the account store. Keep shared behavior in
+        internal/service/<name> and internal/protocol, and title records,
+        rules and policy in internal/games/<key>; shared packages must not
+        import a concrete game or check a title's key.
+        Flag new or edited handwritten code comments longer than two lines; put
+        longer protocol rationale in docs/games/<key>/ and link to it.
+    - path: "{cmd/**,internal/**}"
+      instructions: |
+        Check input and frame bounds, ticket-proven account and room authority
+        (never a client-claimed PID or address), guest restrictions, and safe
+        defaults. Logging follows docs/logging.md: client IPs and account names
+        are expected in logs, one info line per meaningful event with the same
+        event name in every game, packet flows at debug; flag passwords or
+        hashes, RMC arguments, message text, profile fields, keys or tickets in
+        logs, code or fixtures. For persistence changes, check parameterized
+        queries, migrations, transaction boundaries, advisory-lock fencing and
+        retried writes.
+    - path: "{tests/**,internal/**/*_test.go,cmd/**/*_test.go}"
+      instructions: |
+        Black-box suites that use only a package's public API belong in tests/
+        mirroring the source path; only tests of unexported internals stay next
+        to the code. Use synthetic accounts and frames. A change to which
+        service answers a call must update the routing golden in tests/games/,
+        and an unexpected golden change is a bug.
+    - path: "{internal/title/**,internal/service/peerrelay/**,internal/service/rendezvous/nat.go,internal/games/**,compose.yaml,.env.example,README.md,docs/games/**,docs/services/peerrelay.md,docs/ports.md}"
+      instructions: |
+        Titles that let players host must support Internet play through NAT,
+        including carrier-grade NAT, through the peer relay. Relay modes are
+        relay (forced), adaptive (a relay candidate next to the direct path)
+        and direct; direct is acceptable only as an explicit operator override
+        for LAN testing, never as a default. Distinguish direct play, a relay
+        candidate offered before handoff, client-driven fallback within an
+        attempt, and traffic actually relayed. A relay listener, a successful
+        probe, or a mode named adaptive establishes no fallback by itself:
+        check the StationURLs the client consumes and evidence from traces,
+        client code or focused tests, including a working-direct and a
+        blocked-direct case when fallback is claimed. For forwarding changes,
+        check admitted peers, source and destination ports, shared public IPs
+        and CGNAT, expiry, and failure cleanup. Relay pools and listener ports
+        follow docs/ports.md.
+    - path: "{.env.example,compose.yaml,Dockerfile,deploy/**,.github/workflows/**,scripts/**}"
+      instructions: |
+        Check that changed settings agree across code, Compose, .env.example,
+        docs/ports.md, docs/deployment.md and the README. Client-facing
+        examples use documentation addresses (192.0.2.0/24, 198.51.100.0/24,
+        203.0.113.0/24). Check loopback-only database exposure, least
+        privilege, credential handling, and isolation of test stacks from live
+        services.
+  pre_merge_checks:
+    custom_checks:
+      - name: Relay support and evidence
+        mode: warning
+        instructions: |
+          Apply this check when the PR adds a title or changes the peer
+          handoff, NAT traversal, or relay behavior; pass other changes as not
+          applicable. For an applicable PR, look for a relay assessment in its
+          description or the title's docs/games/<key>/ notes. Pass when the
+          title has no player hosting, or uses the peer relay with relay or
+          adaptive as its default. Require working-direct and blocked-direct
+          outcomes, or an explicit pending test status, for fallback claims.
+          If relaying is infeasible, require the client limitation and a
+          limited Internet-play status. Fail if the assessment is missing, a
+          player-hosted title defaults to direct, or the claims exceed the
+          evidence. Name the title and what is missing.
+  tools:
+    golangci-lint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    semgrep:
+      enabled: true
+    trivy:
+      enabled: true
+    actionlint:
+      enabled: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: "docs/architecture.md"
+        applyTo: "internal/**"
+      - files: "docs/logging.md"
+        applyTo: "{cmd/**,internal/**}"
+      - files: "docs/ports.md"
+        applyTo: "{internal/title/**,internal/service/peerrelay/**,compose.yaml,.env.example}"
