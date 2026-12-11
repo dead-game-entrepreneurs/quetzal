@@ -135,3 +135,28 @@ migration behavior. The Commandos adapter still restricts URL updates to the
 original host and deletes the room on host departure. Recover and validate its
 member, host and owner transitions before enabling migration. Direct match entry
 and relay joining have separate retail coverage in the [run guide](running.md).
+
+## Stats
+
+What Commandos Strike Force reports in
+[`GET /api/v1/stats`](../../stats-api.md)
+([`online.go`](../../../internal/games/commandos/online.go)):
+
+- `players_online`: live sessions, one per registered secure connection. An
+  account may hold several at once, and each counts.
+  `players_in_lobbies`: those sessions in a room's member list.
+- Lobbies: every room, always `waiting` with `started_at` `null`: the host
+  sets state 2 as soon as it registers, so no state marks a started match.
+- `players`: distinct member accounts (the host participates in its own
+  room). `max_players`: 8, the server's join limit and the retail
+  `.uMaxPlayersMP`. The base maximum is not a capacity (the client writes its
+  player count there).
+- `game_type`: the `+0x30` mode named as the description-prefix builder
+  `0x456080` encodes it: 0 Deathmatch, 1 Team Deathmatch, 3 Sabotage (client
+  code; modes 0 and 1 observed at retail). Other values are raw (`"mode 2"`).
+- `map`: `null`. The map sits in the free-text `+0x54` detail string, which
+  is never published; no map number is known.
+- `attributes`: none. The description prefix's open/private and
+  friendly-fire letters are not mapped to values.
+- Never published: the description (it carries the game name), the `+0x34`
+  and `+0x54` strings, StationURLs.

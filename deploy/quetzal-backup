@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Daily cron backup of either database mode into backups/<timestamp>/quetzal.dump, keeping fourteen:
+# installed as ~/quetzal-service/bin/backup (docs/deployment.md#automatic-deployment).
+set -euo pipefail
+
+base=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+umask 077
+# As in deploy/quetzal-deploy: a shared/.env without COMPOSE_PROFILES predates the profile.
+if ! grep -q '^COMPOSE_PROFILES=' "$base/shared/.env"; then
+  export COMPOSE_PROFILES=postgres
+fi
+q() {
+  docker compose --project-name quetzal --env-file "$base/shared/.env" \
+    -f "$base/current/compose.yaml" -f "$base/shared/compose.local.yaml" "$@"
+}
+# Waits for a running deployment, which may be restoring the database.
+exec 9>"$base/shared/deployment.lock"
+flock -w 900 9
+
+services=$(q config --services)
+archive=$base/backups/$(date -u +%Y%m%dT%H%M%SZ)
+partial=$archive.partial
+trap 'rm -rf "$partial"' EXIT
+install -d -m 0700 "$base/backups" "$partial"
+if grep -qx postgres <<< "$services"; then
+  q exec -T postgres pg_dump -U quetzal -d quetzal -Fc > "$partial/quetzal.dump"
+  q exec -T postgres pg_restore --list < "$partial/quetzal.dump" > /dev/null
+else
+  # A throwaway client container logged in with Quetzal's own URL and password.
+  q run --rm --no-deps -T pgclient sh -c 'exec pg_dump -Fc "$QUETZAL_DATABASE_URL"' \
+    < /dev/null > "$partial/quetzal.dump"
+  q run --rm --no-deps -T pgclient pg_restore --list < "$partial/quetzal.dump" > /dev/null
+fi
+mv -- "$partial" "$archive"
+{ ls -d "$base"/backups/[0-9]*T*Z 2>/dev/null || true; } | sort | head -n -14 | xargs -r rm -rf --
+echo "Backed up to $archive/quetzal.dump"

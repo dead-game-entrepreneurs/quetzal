@@ -157,8 +157,16 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 		return ip[:], nil
 	})
 	router.AllowGuest(104, 1)
+	online := newOnlineSet()
 	hooks := rendezvous.Options{RegisteredURLScheme: "prudps",
-		GameRegistered: links.Registered, GameDisconnect: links.Disconnect,
+		GameRegistered: func(peer prudp.Peer, pid uint32, url string) {
+			online.registered(peer, pid)
+			links.Registered(peer, pid, url)
+		},
+		GameDisconnect: func(peer prudp.Peer, pid uint32) {
+			online.disconnect(peer, pid)
+			links.Disconnect(peer, pid)
+		},
 		GameConnectionURLs: links.ConnectionURLs, GameProbe: links.Probe, GameProbeInstructions: links.ProbeInstructions}
 	diagnostics := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/connectivity" {
@@ -175,7 +183,8 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"game": "tdu", "status": "backend_experimental", "sessions": sessionCount, "players": playerCount, "peer_connectivity": "native_direct", "retail_validated": false})
 	})
-	return game.Definition{Key: "tdu", Game: "tdu", Bind: c.Bind.String(), UDPPorts: []int{int(c.AuthPort), int(c.SecurePort), int(c.MasterPort), int(c.ProxyPort)}, HTTP: diagnostics, Mode: "backend_experimental",
+	return game.Definition{Key: "tdu", Game: "tdu", Name: "Test Drive Unlimited", Platform: "PS2",
+		Stats: func() game.Stats { return stats(online, sessions) }, Bind: c.Bind.String(), UDPPorts: []int{int(c.AuthPort), int(c.SecurePort), int(c.MasterPort), int(c.ProxyPort)}, HTTP: diagnostics, Mode: "backend_experimental",
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
 			if len(sockets) != 4 {
 				return nil, errors.New("TDU requires four app-bound UDP sockets")

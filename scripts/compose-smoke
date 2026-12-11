@@ -4,13 +4,28 @@
 # Used by CI (.github/workflows/ci.yml). Each run has its own project, image tag
 # and empty data directory. Quetzal uses host networking, so stop any other
 # Quetzal stack on this machine first: they would share UDP ports.
+# --external drops the bundled database for a separate PostgreSQL set up like
+# the shared server (a quetzal role without CREATEDB owning its database).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+external=false
+case ${1:-} in
+  '') ;;
+  --external) external=true ;;
+  *) echo "usage: $0 [--external]" >&2; exit 2 ;;
+esac
 # Start from the example settings only: an operator's QUETZAL_* overrides (a
 # per-game bind, public IP or port) must not reach the test stack.
 pg_port=${QUETZAL_PG_PORT:-55449} http_port=${QUETZAL_HTTP_PORT:-18082}
 while read -r name; do unset "$name"; done < <(compgen -e | grep '^QUETZAL_')
-export POSTGRES_PASSWORD=ci-check QUETZAL_DB_PASSWORD=ci-check
+unset COMPOSE_PROFILES POSTGRES_PASSWORD
+if $external; then
+  # A password with URL syntax characters checks that it travels outside the URL.
+  export COMPOSE_PROFILES= QUETZAL_DB_PASSWORD='ci/ext@check#1'
+  export QUETZAL_DATABASE_URL="postgres://quetzal@127.0.0.1:$pg_port/quetzal?sslmode=disable"
+else
+  export POSTGRES_PASSWORD=ci-check QUETZAL_DB_PASSWORD=ci-check
+fi
 export QUETZAL_BIND=127.0.0.1 QUETZAL_PUBLIC_IP=192.0.2.10
 export QUETZAL_GAMES=25tolife,snowblind,wcc,commandos,tdu,rsvpsp
 # 25 to Life's default relay pool overlaps TDU's and WCC's ports.
@@ -45,10 +60,37 @@ cleanup() {
   "${compose[@]}" logs --no-color quetzal | tail -50
   "${compose[@]}" down --volumes --rmi local
   docker image rm "$project:local" >/dev/null 2>&1 || true
+  if $external; then docker rm -f "$project-external" >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
+if $external; then
+  docker run -d --name "$project-external" -e POSTGRES_PASSWORD=ci-superuser \
+    -p "127.0.0.1:$pg_port:5432" postgres:18 >/dev/null
+  for _ in {1..60}; do
+    docker exec "$project-external" pg_isready -q -h 127.0.0.1 -U postgres && break
+    sleep 1
+  done
+  docker exec -i "$project-external" psql -q -v ON_ERROR_STOP=1 -U postgres \
+    -v password="$QUETZAL_DB_PASSWORD" <<'SQL'
+CREATE ROLE quetzal LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'password';
+CREATE DATABASE quetzal OWNER quetzal;
+REVOKE CONNECT, TEMPORARY ON DATABASE quetzal FROM PUBLIC;
+SQL
+fi
 "${compose[@]}" up -d --build --wait --wait-timeout 180
+if $external; then
+  services=$(docker ps -a --filter "label=com.docker.compose.project=$project" \
+    --format '{{.Label "com.docker.compose.service"}}')
+  test "$services" = quetzal || { echo "Expected only the quetzal service, got: $services" >&2; exit 1; }
+  test "$(docker exec "$project-external" psql -U postgres -d quetzal -Atc \
+    "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname = 'quetzal_migrations'")" = quetzal
+  # The throwaway client that backups and restores use reaches the same database.
+  "${compose[@]}" run --rm --no-deps -T pgclient sh -c 'exec pg_dump -Fc "$QUETZAL_DATABASE_URL"' \
+    < /dev/null > "$work/quetzal.dump"
+  contents=$("${compose[@]}" run --rm --no-deps -T pgclient pg_restore --list < "$work/quetzal.dump")
+  grep -q 'TABLE public quetzal_migrations' <<<"$contents"
+fi
 base=http://127.0.0.1:$QUETZAL_HTTP_PORT
 health=$(curl -fsS "$base/healthz")
 for game in ${QUETZAL_GAMES//,/ }; do
@@ -57,4 +99,12 @@ for game in ${QUETZAL_GAMES//,/ }; do
 done
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/TTL/final-version.txt")" = 404
 curl -fsS "$base/psb1a/scea.txt" | grep -q '/psb1a/disabled'
-echo 'Compose startup passed for every game.'
+stats=$(curl -fsS "$base/api/v1/stats")
+jq -e --arg games "$QUETZAL_GAMES" '.schema == "revival-stats/v1" and .service == "quetzal" and
+  ([.games[].slug] | join(",")) == $games' <<<"$stats" >/dev/null ||
+  { echo "Unexpected /api/v1/stats: $stats" >&2; exit 1; }
+if $external; then
+  echo 'Compose startup passed for every game with an external PostgreSQL.'
+else
+  echo 'Compose startup passed for every game.'
+fi

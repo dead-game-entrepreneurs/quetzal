@@ -248,3 +248,27 @@ Helpers in `work/wcc/tools/`:
 The Ghidra project was analysed on Windows (`ghidra/wcc.gpr`). On Linux,
 Ghidra's launcher splits `-D` options at spaces, so run it from a path without
 spaces (the helpers use a `~/q` symlink).
+
+## Stats
+
+What World Championship Cards reports in
+[`GET /api/v1/stats`](../../stats-api.md)
+([`online.go`](../../../internal/games/wcc/online.go)):
+
+- `players_online`: live sessions, one per registered secure connection. The
+  core retires an account's older registration (`SingleRegistration`), so this
+  is also the number of accounts online.
+  `players_in_lobbies`: those sessions seated at a table.
+- Lobbies: every gathering, always `waiting`. No state value is documented,
+  21/26 does not show a game started (the retail client sends an empty URL),
+  and `zStarted` is host-supplied and unverified, so nothing reports
+  `playing` and `started_at` stays `null`.
+- `players`: distinct seated accounts. `max_players`: the base maximum (16
+  when zero, at most 64), as the server enforces it.
+- `game_type`: the raw `gameRules` byte (`"game rules 3"`); only War has been
+  tested and no value is mapped to a name. `map`: `null` (a card game).
+- `attributes`: `gathering_class` (`WCCGathering`, `WackyGathering` or
+  `ChatGathering`, from the DDL), and for card tables the DDL tail fields
+  `eye_toy_only`, `timeout`, `private`, `rating` and `tournament` (raw
+  values, from the DDL; only `numPlayers` is confirmed in captures).
+- Never published: the description, `strPassword`, member join messages.

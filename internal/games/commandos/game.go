@@ -68,7 +68,7 @@ func Definition(log *slog.Logger, c Config, key kerberos.Key) (game.Definition, 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"game": "commandos", "status": "backend_experimental", "sessions": lobbies.count(), "payload_mode": c.PayloadMode, "retail_validated": false, "peer_connectivity": c.RelayMode, "relay": lobbies.relay.Snapshot()})
 	})
-	return game.Definition{Key: "commandos", Game: "commandos", Bind: c.Bind.String(), UDPPorts: []int{int(c.AuthPort), int(c.SecurePort)}, HTTP: diagnostics, Mode: "backend_experimental", Auxiliary: auxiliary, ReservedUDP: c.RelayPool(),
+	return game.Definition{Key: "commandos", Game: "commandos", Name: "Commandos Strike Force", Platform: "PS2", Stats: lobbies.stats, Bind: c.Bind.String(), UDPPorts: []int{int(c.AuthPort), int(c.SecurePort)}, HTTP: diagnostics, Mode: "backend_experimental", Auxiliary: auxiliary, ReservedUDP: c.RelayPool(),
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
 			if err := title.CheckSockets(sockets, c.AuthPort, c.SecurePort); err != nil {
 				return nil, err

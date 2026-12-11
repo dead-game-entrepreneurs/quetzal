@@ -62,6 +62,7 @@ and private profile fields.
 | [`service/peerrelay`](peerrelay.md) | Native peer relay (Quetzal addition) | relay pool, pair leases, endpoint proofs, forwarding | candidate ordering, admission, URL rewriting |
 | `storage`, `storage/postgres` | Title state | each title's documents, keys and lock; the PostgreSQL schema, advisory locks and state import | — |
 | `storage/jsonfile` | State files (`QUETZAL_STORAGE=files`) | atomic private replacement | — |
+| [`app` stats](stats.md) | Public stats document (Quetzal addition) | `GET /api/v1/stats`, its schema limits and the reserved `/api/` paths | name, platform and a live snapshot (`game.Definition.Stats`) |
 
 Title protocols stay in the game package because each title has its own
 records and rules: MatchMaking gatherings, Friends, Spark, the Eidos and
@@ -78,7 +79,8 @@ BO3 protocols and TDU's native services. They use the shared
    `game.Definition`.
 3. Register the key in `cmd/quetzal/main.go` (`titles`), with its merge
    suffix and, if the title saved PIDs before accounts were shared, a `remap`
-   function. When its accounts merge into the shared store, an account whose
+   function. Set the definition's `Name`, `Platform` and `Stats` hook
+   ([stats](stats.md)). When its accounts merge into the shared store, an account whose
    name already exists there joins that shared account and keeps the shared
    name and password; the suffix (`name_<suffix>`) applies only when another
    account from the same title has already joined that shared account.
