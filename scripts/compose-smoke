@@ -16,7 +16,7 @@ case ${1:-} in
 esac
 # Start from the example settings only: an operator's QUETZAL_* overrides (a
 # per-game bind, public IP or port) must not reach the test stack.
-pg_port=${QUETZAL_PG_PORT:-55449} http_port=${QUETZAL_HTTP_PORT:-18082}
+pg_port=${QUETZAL_PG_PORT:-55449} http_port=${QUETZAL_HTTP_PORT:-18082} stats_port=${QUETZAL_STATS_PORT:-18132}
 while read -r name; do unset "$name"; done < <(compgen -e | grep '^QUETZAL_')
 unset COMPOSE_PROFILES POSTGRES_PASSWORD
 if $external; then
@@ -30,7 +30,7 @@ export QUETZAL_BIND=127.0.0.1 QUETZAL_PUBLIC_IP=192.0.2.10
 export QUETZAL_GAMES=25tolife,snowblind,wcc,commandos,tdu,rsvpsp
 # 25 to Life's default relay pool overlaps TDU's and WCC's ports.
 export QUETZAL_RELAY_FIRST_PORT=30400 QUETZAL_RELAY_LAST_PORT=30527
-export QUETZAL_PG_PORT=$pg_port QUETZAL_HTTP_PORT=$http_port
+export QUETZAL_PG_PORT=$pg_port QUETZAL_HTTP_PORT=$http_port QUETZAL_STATS_PORT=$stats_port
 QUETZAL_UID=$(id -u) QUETZAL_GID=$(id -g)
 export QUETZAL_UID QUETZAL_GID
 
@@ -99,7 +99,9 @@ for game in ${QUETZAL_GAMES//,/ }; do
 done
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/TTL/final-version.txt")" = 404
 curl -fsS "$base/psb1a/scea.txt" | grep -q '/psb1a/disabled'
-stats=$(curl -fsS "$base/api/v1/stats")
+# The stats document is on the loopback stats listener only, not the public one.
+test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/stats")" = 404
+stats=$(curl -fsS "http://127.0.0.1:$QUETZAL_STATS_PORT/api/v1/stats")
 jq -e --arg games "$QUETZAL_GAMES" '.schema == "revival-stats/v1" and .service == "quetzal" and
   ([.games[].slug] | join(",")) == $games' <<<"$stats" >/dev/null ||
   { echo "Unexpected /api/v1/stats: $stats" >&2; exit 1; }

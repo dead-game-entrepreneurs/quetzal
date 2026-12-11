@@ -71,7 +71,7 @@ func server(t *testing.T) (string, map[string][]netip.AddrPort) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	cfg := app.Config{Bind: "127.0.0.1", PublicIP: quazaltest.Loopback}
+	cfg := app.Config{Bind: "127.0.0.1", PublicIP: quazaltest.Loopback, StatsBind: "127.0.0.1"}
 	go func() { done <- app.RunTenants(ctx, cfg, []game.Definition{ttl, cs}, logs.Logger()) }()
 	t.Cleanup(func() {
 		cancel()
@@ -87,7 +87,7 @@ func server(t *testing.T) (string, map[string][]netip.AddrPort) {
 	var base string
 	for deadline := time.Now().Add(3 * time.Second); base == ""; time.Sleep(10 * time.Millisecond) {
 		if record, ok := logs.Find("ready", nil); ok {
-			base = "http://" + record["http"].(string)
+			base = "http://" + record["stats"].(string) // /healthz and the stats document
 		} else if time.Now().After(deadline) {
 			t.Fatal("server not ready")
 		}
