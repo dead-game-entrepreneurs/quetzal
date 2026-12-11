@@ -1,13 +1,15 @@
 # Stats document
 
-`GET /api/v1/stats` on the HTTP listener (`QUETZAL_HTTP_PORT`, beside
+`GET /api/v1/stats` on the loopback stats listener (`QUETZAL_STATS_BIND`,
+default `127.0.0.1`, and `QUETZAL_STATS_PORT`, default 18130, beside
 `/healthz`) returns the revival-stats/v1 document every revival service
 serves: each enabled title's players online and open lobbies, with their game
 type, map and settings, and no names or addresses. [The stats API](../stats-api.md)
 is the shared contract, copied verbatim from the other services' spec, and
 [`tests/stats/testdata/stats-v1.schema.json`](../../tests/stats/testdata/stats-v1.schema.json)
-its schema. Read it over loopback; never route it through a public web server
-location.
+its schema. The public HTTP listener (`QUETZAL_HTTP_PORT`), which serves the
+games' patch paths, answers 404 for it. Never route the stats listener through
+a public web server location.
 
 ## How Quetzal builds it
 

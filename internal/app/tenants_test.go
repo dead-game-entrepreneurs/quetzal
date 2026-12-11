@@ -19,7 +19,7 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 )
 
-type readyHandler struct{ ready chan string }
+type readyHandler struct{ ready, stats chan string }
 
 func (h readyHandler) Enabled(context.Context, slog.Level) bool { return true }
 func (h readyHandler) Handle(_ context.Context, r slog.Record) error {
@@ -27,6 +27,9 @@ func (h readyHandler) Handle(_ context.Context, r slog.Record) error {
 		r.Attrs(func(a slog.Attr) bool {
 			if a.Key == "http" {
 				h.ready <- a.Value.String()
+			}
+			if a.Key == "stats" && h.stats != nil {
+				h.stats <- a.Value.String()
 			}
 			return true
 		})
@@ -41,14 +44,15 @@ type runningTenants struct {
 	done   chan struct{}
 	err    error
 	http   string
+	stats  string
 }
 
 func launchTenants(t *testing.T, cfg Config, defs []game.Definition) *runningTenants {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &runningTenants{cancel: cancel, done: make(chan struct{})}
-	ready := make(chan string, 1)
-	go func() { h.err = RunTenants(ctx, cfg, defs, slog.New(readyHandler{ready})); close(h.done) }()
+	ready, statsReady := make(chan string, 1), make(chan string, 1)
+	go func() { h.err = RunTenants(ctx, cfg, defs, slog.New(readyHandler{ready, statsReady})); close(h.done) }()
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -63,6 +67,7 @@ func launchTenants(t *testing.T, cfg Config, defs []game.Definition) *runningTen
 	select {
 	case address := <-ready:
 		h.http = "http://" + address
+		h.stats = "http://" + <-statsReady
 	case <-h.done:
 		t.Fatalf("startup: %v", h.err)
 	case <-time.After(3 * time.Second):

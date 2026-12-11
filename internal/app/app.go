@@ -22,8 +22,13 @@ import (
 )
 
 type Config struct {
-	Bind       string
-	HTTPPort   int
+	Bind     string
+	HTTPPort int
+	// StatsBind and StatsPort are the loopback listener for /healthz and the
+	// stats document (QUETZAL_STATS_BIND, QUETZAL_STATS_PORT; port 0 turns it
+	// off). An empty StatsBind turns it off; port 0 then picks a free port.
+	StatsBind  string
+	StatsPort  int
 	CaptureDir string
 	PublicIP   netip.Addr
 	StateDir   string
@@ -35,7 +40,7 @@ type Config struct {
 }
 
 func LoadConfig() (Config, error) {
-	c := Config{Bind: "127.0.0.1", HTTPPort: 8082, StateDir: "data/state", Games: []string{"25tolife"}}
+	c := Config{Bind: "127.0.0.1", HTTPPort: 8082, StatsBind: "127.0.0.1", StatsPort: 18130, StateDir: "data/state", Games: []string{"25tolife"}}
 	if s := os.Getenv("QUETZAL_BIND"); s != "" {
 		c.Bind = s
 	}
@@ -45,6 +50,22 @@ func LoadConfig() (Config, error) {
 			return c, fmt.Errorf("invalid QUETZAL_HTTP_PORT %q", s)
 		}
 		c.HTTPPort = p
+	}
+	if s := os.Getenv("QUETZAL_STATS_BIND"); s != "" {
+		if a, err := netip.ParseAddr(s); err != nil || !a.Is4() {
+			return c, fmt.Errorf("QUETZAL_STATS_BIND must be an IPv4 address")
+		}
+		c.StatsBind = s
+	}
+	if s := os.Getenv("QUETZAL_STATS_PORT"); s != "" {
+		p, err := strconv.Atoi(s)
+		if err != nil || p < 0 || p > 65535 {
+			return c, fmt.Errorf("invalid QUETZAL_STATS_PORT %q", s)
+		}
+		c.StatsPort = p
+		if p == 0 {
+			c.StatsBind = ""
+		}
 	}
 	if s := os.Getenv("QUETZAL_CAPTURE_DIR"); s != "" {
 		c.CaptureDir = s
@@ -101,6 +122,14 @@ func LoadConfig() (Config, error) {
 
 func (c Config) HTTPAddress() string { return net.JoinHostPort(c.Bind, strconv.Itoa(c.HTTPPort)) }
 
+// StatsAddress is the stats listener's address, or "" when it is off.
+func (c Config) StatsAddress() string {
+	if c.StatsBind == "" {
+		return ""
+	}
+	return net.JoinHostPort(c.StatsBind, strconv.Itoa(c.StatsPort))
+}
+
 // Run preserves the single-tenant API for existing adapters and callers.
 func Run(ctx context.Context, c Config, def game.Definition, log *slog.Logger) error {
 	return RunTenants(ctx, c, []game.Definition{def}, log)
@@ -120,8 +149,8 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 	var httpHandlers sync.WaitGroup
 	var httpAdmission sync.Mutex
 	httpStopping := false
-	var httpServer *http.Server
-	var httpListener net.Listener
+	var httpServer, statsServer *http.Server
+	var httpListener, statsListener net.Listener
 	var recorders []*capture.Recorder
 	for _, def := range defs {
 		services = append(services, def.Auxiliary...)
@@ -141,6 +170,12 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 		}
 		if httpListener != nil {
 			_ = httpListener.Close()
+		}
+		if statsServer != nil {
+			_ = statsServer.Close()
+		}
+		if statsListener != nil {
+			_ = statsListener.Close()
 		}
 		for _, conn := range sockets {
 			_ = conn.Close()
@@ -193,6 +228,11 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 	if err != nil {
 		return fmt.Errorf("HTTP listener: %w", err)
 	}
+	if address := c.StatsAddress(); address != "" {
+		if statsListener, err = net.Listen("tcp4", address); err != nil {
+			return fmt.Errorf("stats listener: %w", err)
+		}
+	}
 	for i := range tenants {
 		t := &tenants[i]
 		var recorder *capture.Recorder
@@ -235,7 +275,7 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 		}
 	}
 	// Sized for every producer, including failures that arrive during cleanup.
-	errCh := make(chan error, len(services)+1)
+	errCh := make(chan error, len(services)+2)
 	mux := http.NewServeMux()
 	type healthTenant struct {
 		Key    string   `json:"tenant"`
@@ -277,33 +317,49 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 			mux.Handle("/", handler)
 		}
 	}
-	// /api/ belongs to the shared service even beside a single tenant's "/".
-	mux.Handle("/api/", http.NotFoundHandler())
-	mux.Handle(StatsPath, statsHandler(defs, time.Now))
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+	healthz := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(health)
-	})
-	trackedHTTP := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		httpAdmission.Lock()
-		if httpStopping {
+	}
+	// /api/ belongs to the shared service even beside a single tenant's "/".
+	// The stats document is served only on the loopback stats listener.
+	mux.Handle("/api/", http.NotFoundHandler())
+	mux.HandleFunc("GET /healthz", healthz)
+	statsMux := http.NewServeMux()
+	statsMux.Handle(StatsPath, statsHandler(defs, time.Now))
+	statsMux.HandleFunc("GET /healthz", healthz)
+	tracked := func(h http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			httpAdmission.Lock()
+			if httpStopping {
+				httpAdmission.Unlock()
+				http.Error(w, "server stopping", http.StatusServiceUnavailable)
+				return
+			}
+			httpHandlers.Add(1)
 			httpAdmission.Unlock()
-			http.Error(w, "server stopping", http.StatusServiceUnavailable)
-			return
-		}
-		httpHandlers.Add(1)
-		httpAdmission.Unlock()
-		defer httpHandlers.Done()
-		mux.ServeHTTP(w, r)
-	})
-	httpServer = &http.Server{Handler: trackedHTTP, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+			defer httpHandlers.Done()
+			h.ServeHTTP(w, r)
+		})
+	}
+	newServer := func(h http.Handler) *http.Server {
+		return &http.Server{Handler: tracked(h), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	}
+	httpServer = newServer(mux)
+	statsAddress := "off"
+	if statsListener != nil {
+		statsServer = newServer(statsMux)
+		statsAddress = statsListener.Addr().String()
+		wg.Add(1)
+		go func() { defer wg.Done(); errCh <- statsServer.Serve(statsListener) }()
+	}
 	wg.Add(1)
 	go func() { defer wg.Done(); errCh <- httpServer.Serve(httpListener) }()
 	for _, service := range services {
 		wg.Add(1)
 		go func(s game.UDPService) { defer wg.Done(); errCh <- s.Serve(ctx) }(service)
 	}
-	log.Info("ready", "tenants", health.Tenants, "http", httpListener.Addr().String(), "bind", c.Bind, "capture_dir", c.CaptureDir)
+	log.Info("ready", "tenants", health.Tenants, "http", httpListener.Addr().String(), "stats", statsAddress, "bind", c.Bind, "capture_dir", c.CaptureDir)
 	select {
 	case <-ctx.Done():
 		return ctx.Err()

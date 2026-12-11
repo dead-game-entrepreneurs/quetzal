@@ -12,16 +12,32 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 )
 
-// A single tenant also mounts its handler at "/", which must not shadow the
-// stats document.
-func TestStatsServedBesideSingleTenantCatchAll(t *testing.T) {
+// The stats document is served on the loopback stats listener only; a single
+// tenant's "/" on the public listener must not serve it either.
+func TestStatsServedOnlyOnStatsListener(t *testing.T) {
 	def := game.Definition{Key: "solo", Name: "Solo", Platform: "PS2",
 		HTTP: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "tenant") }),
 		Stats: func() game.Stats {
 			return game.Stats{PlayersOnline: 1}
 		}}
-	h := launchTenants(t, Config{Bind: "127.0.0.1"}, []game.Definition{def})
-	response, err := http.Get(h.http + StatsPath)
+	h := launchTenants(t, Config{Bind: "127.0.0.1", StatsBind: "127.0.0.1"}, []game.Definition{def})
+	public, err := http.Get(h.http + StatsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public.Body.Close()
+	if public.StatusCode != http.StatusNotFound {
+		t.Fatalf("public listener status %d", public.StatusCode)
+	}
+	health, err := http.Get(h.stats + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	health.Body.Close()
+	if health.StatusCode != http.StatusOK {
+		t.Fatalf("stats listener /healthz status %d", health.StatusCode)
+	}
+	response, err := http.Get(h.stats + StatsPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +53,7 @@ func TestStatsServedBesideSingleTenantCatchAll(t *testing.T) {
 	if doc.Service != "quetzal" || len(doc.Games) != 1 || doc.Games[0].Slug != "solo" || doc.Games[0].PlayersOnline != 1 {
 		t.Fatalf("document %+v", doc)
 	}
-	post, err := http.Post(h.http+StatsPath, "text/plain", strings.NewReader("x"))
+	post, err := http.Post(h.stats+StatsPath, "text/plain", strings.NewReader("x"))
 	if err != nil {
 		t.Fatal(err)
 	}

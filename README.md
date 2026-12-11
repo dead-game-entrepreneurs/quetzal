@@ -126,7 +126,8 @@ password-derived hash that works as the credential, so players should use a
 password unique to these games. Back up with `pg_dump`
 ([details](docs/deployment.md#state-and-upgrades)).
 
-`GET /api/v1/stats` on the HTTP port returns a public, read-only document of
+`GET /api/v1/stats` on the loopback stats listener (`127.0.0.1:18130`,
+`QUETZAL_STATS_BIND` and `QUETZAL_STATS_PORT`) returns a public, read-only document of
 each enabled game's online players and open rooms, with their game type, map
 and settings but no names or addresses ([stats API](docs/stats-api.md)).
 
