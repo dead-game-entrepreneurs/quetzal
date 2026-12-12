@@ -47,6 +47,9 @@ done
 project=quetzal-smoke-$$
 work=$(mktemp -d)
 mkdir -m 700 "$work/data"
+# A throwaway admin token, mounted read-only as docs/deployment.md#admin-api does.
+(umask 077; openssl rand -hex 32 > "$work/admin-token")
+export QUETZAL_ADMIN_TOKEN_FILE=/run/secrets/quetzal-admin-token
 # A smoke-only image tag (deployments use quetzal:local) and an empty /data.
 cat > "$work/compose.smoke.yaml" <<EOF
 services:
@@ -54,6 +57,7 @@ services:
     image: $project:local
     volumes:
       - $work/data:/data:Z
+      - $work/admin-token:/run/secrets/quetzal-admin-token:ro,Z
 EOF
 compose=(docker compose -f compose.yaml -f "$work/compose.smoke.yaml" --project-name "$project" --env-file .env.example)
 cleanup() {
@@ -105,6 +109,21 @@ stats=$(curl -fsS "http://127.0.0.1:$QUETZAL_STATS_PORT/api/v1/stats")
 jq -e --arg games "$QUETZAL_GAMES" '.schema == "revival-stats/v1" and .service == "quetzal" and
   ([.games[].slug] | join(",")) == $games' <<<"$stats" >/dev/null ||
   { echo "Unexpected /api/v1/stats: $stats" >&2; exit 1; }
+# The admin API: loopback listener only, token required, and 25 to Life's
+# message of the day stored in PostgreSQL.
+admin=http://127.0.0.1:$QUETZAL_STATS_PORT/api/admin/v1
+test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/admin/v1/capabilities")" = 404
+test "$(curl -s -o /dev/null -w '%{http_code}' "$admin/capabilities")" = 401
+auth=(-H "Authorization: Bearer $(cat "$work/admin-token")")
+capabilities=$(curl -fsS "${auth[@]}" "$admin/capabilities")
+jq -e '.schema == "revival-admin/v1" and ([.games[].slug] | join(",")) == "25tolife" and
+  .games[0].features.news.kind == "motd"' <<<"$capabilities" >/dev/null ||
+  { echo "Unexpected /api/admin/v1/capabilities: $capabilities" >&2; exit 1; }
+curl -fsS "${auth[@]}" -H 'X-Revival-Actor: smoke@example.test' -X PUT --data '{"body":"Smoke test"}' \
+  "$admin/games/25tolife/news/default" >/dev/null
+news=$(curl -fsS "${auth[@]}" "$admin/games/25tolife/news")
+jq -e '.items[0].id == "default" and .items[0].body == "Smoke test" and .items[0].updated_by == "smoke@example.test"' \
+  <<<"$news" >/dev/null || { echo "Unexpected news list: $news" >&2; exit 1; }
 if $external; then
   echo 'Compose startup passed for every game with an external PostgreSQL.'
 else

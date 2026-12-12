@@ -22,6 +22,8 @@ type stateBackend interface {
 	// accounts locks and opens the shared account store.
 	accounts(log *slog.Logger) (*accounts.Store, func(), error)
 	tenant(key string) storage.Tenant
+	// news is a tenant's news items (docs/admin-api.md).
+	news(key string) storage.News
 	// lock takes a tenant's exclusive lock.
 	lock(key string) (func(), error)
 	close()
@@ -58,6 +60,9 @@ func (f files) accounts(log *slog.Logger) (*accounts.Store, func(), error) {
 
 func (f files) tenant(key string) storage.Tenant { return storage.Dir(tenantStateDir(f.root, key)) }
 
+// News needs PostgreSQL to persist; file storage keeps it until exit.
+func (files) news(string) storage.News { return storage.NewMemoryNews() }
+
 // The state root's lock, taken for the account store, also covers 25 to Life.
 func (f files) lock(key string) (func(), error) {
 	if tenantStateDir(f.root, key) == f.root {
@@ -84,6 +89,7 @@ func (d database) accounts(*slog.Logger) (*accounts.Store, func(), error) {
 }
 
 func (d database) tenant(key string) storage.Tenant { return d.db.Tenant(key) }
+func (d database) news(key string) storage.News     { return d.db.News(key) }
 func (d database) lock(key string) (func(), error)  { return d.db.Tenant(key).Lock() }
 func (d database) close()                           { d.db.Close() }
 

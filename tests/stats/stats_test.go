@@ -41,7 +41,6 @@ var (
 // its base URL and each title's UDP endpoints from /healthz.
 func server(t *testing.T) (string, map[string][]netip.AddrPort) {
 	t.Helper()
-	t.Setenv("QUETZAL_TTL_MOTD_FILE", "")
 	root := t.TempDir()
 	store, err := accounts.OpenGlobal(filepath.Join(root, "accounts.json"))
 	if err != nil {
@@ -58,7 +57,7 @@ func server(t *testing.T) (string, map[string][]netip.AddrPort) {
 		}
 	}
 	logs := &quazaltest.Logs{}
-	ttl, err := ttl25.DefinitionOn(logs.Logger(), quazaltest.Loopback, storage.Dir(filepath.Join(root, "ttl")), quazaltest.Key(), store, make([]int, len(ttl25.Ports)))
+	ttl, err := ttl25.DefinitionOn(logs.Logger(), quazaltest.Loopback, storage.Dir(filepath.Join(root, "ttl")), quazaltest.Key(), store, nil, make([]int, len(ttl25.Ports)))
 	if err != nil {
 		t.Fatal(err)
 	}

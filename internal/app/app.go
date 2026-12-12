@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dead-game-entrepreneurs/quetzal/internal/admin"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/capture"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 )
@@ -35,8 +36,11 @@ type Config struct {
 	// DatabaseURL selects PostgreSQL storage (QUETZAL_DATABASE_URL). Empty
 	// keeps state in StateDir, which needs QUETZAL_STORAGE=files.
 	DatabaseURL string
-	LogLevel    slog.Level
-	Games       []string
+	// AdminToken is read from QUETZAL_ADMIN_TOKEN_FILE; without it the admin
+	// API on the stats listener answers 404 (docs/admin-api.md).
+	AdminToken admin.Token
+	LogLevel   slog.Level
+	Games      []string
 }
 
 func LoadConfig() (Config, error) {
@@ -67,6 +71,11 @@ func LoadConfig() (Config, error) {
 			c.StatsBind = ""
 		}
 	}
+	token, err := admin.LoadToken(os.Getenv("QUETZAL_ADMIN_TOKEN_FILE"))
+	if err != nil {
+		return c, err
+	}
+	c.AdminToken = token
 	if s := os.Getenv("QUETZAL_CAPTURE_DIR"); s != "" {
 		c.CaptureDir = s
 	}
@@ -328,6 +337,9 @@ func RunTenants(ctx context.Context, c Config, defs []game.Definition, log *slog
 	statsMux := http.NewServeMux()
 	statsMux.Handle(StatsPath, statsHandler(defs, time.Now))
 	statsMux.HandleFunc("GET /healthz", healthz)
+	adminAPI := adminHandler(c.AdminToken, defs, log)
+	statsMux.Handle(admin.Base, adminAPI)
+	statsMux.Handle(admin.Base+"/", adminAPI)
 	tracked := func(h http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			httpAdmission.Lock()

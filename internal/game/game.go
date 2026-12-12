@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/netip"
 	"time"
+
+	"github.com/dead-game-entrepreneurs/quetzal/internal/admin"
 )
 
 // Observe records a complete raw UDP datagram, scoped to the owning tenant.
@@ -23,7 +25,10 @@ type Definition struct {
 	Name, Platform string
 	// Stats snapshots the title's live players and lobbies under its own locks,
 	// without storage calls. Nil reports nobody online.
-	Stats       func() Stats
+	Stats func() Stats
+	// Admin is what the title offers the admin API (docs/admin-api.md);
+	// the zero value offers nothing.
+	Admin       admin.Features
 	Bind        string
 	ReservedUDP []PortRange
 	// HTTPPaths are original retail/diagnostic paths owned by this tenant.

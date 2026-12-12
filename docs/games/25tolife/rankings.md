@@ -98,22 +98,31 @@ Criminal/Law Enforcement wins. These are distinct from skill stars and numbers.
 ## Message of the day
 
 `101/38` accepts an SDK locale string and returns an SDK message string.
-By default the message is `Welcome to Quetzal. Have fun!`. To customize it:
+The messages live in PostgreSQL (`news_items`, game `25tolife`) and are
+edited through the [admin API](../../admin-api.md) as the `news` feature, kind
+`motd` ([`motd.go`](../../../internal/games/ttl25/motd.go); see
+[admin API](../../services/admin.md)). There is one message per locale key:
+`default` (shown to every language without its own message) and `english`,
+`french`, `german`, `spanish` and `italian`.
 
-1. Copy `configs/25tolife.motd.json` to `data/resources/25tolife.motd.json`.
-2. Set `QUETZAL_TTL_MOTD_FILE=/data/resources/25tolife.motd.json` for Compose
-   (use the real local path when running the binary directly).
-3. Restart once to select that file. Later file edits are read on the next
-   MOTD request, so announcements can change without disconnecting players.
+Each `101/38` request reads the stored messages, so an edit applies to the
+next request without a restart or disconnecting anyone. The client's locale is
+case-insensitive, and standard tags such as `en-US` and `fr-FR` match
+`english` and `french`. The player sees their locale's message, else
+`default`, else the built-in `Welcome to Quetzal. Have fun!`. Deleting a
+language's message falls back to `default`; deleting `default` falls back to
+the built-in welcome. If the database cannot be read, the request logs
+`motd read failed` at `warn` and sends the built-in welcome.
 
-The JSON maps locales to messages. Names are case-insensitive; standard tags
-such as `en-US` and `fr-FR` match English and French. Unknown locales fall back
-to `default`, then English, then the built-in message. Messages are bounded to
-1024 UTF-8 bytes, files to 16 KiB and locale count to 32. Duplicate normalized
-locales, malformed JSON, NULs and unsupported control characters are rejected.
-Bad startup files fail configuration; a bad live edit logs a warning and keeps
-the last valid messages. Client reconnect/refresh is needed to request a new
-message already cached by the game.
+A message is at most 1024 UTF-8 bytes (and so at most 1024 characters), keeps
+line breaks, and may contain no control characters other than line feed,
+carriage return and tab; the API trims surrounding whitespace, turns `\r\n`
+into `\n` and refuses an empty message. The game takes the SDK string and
+converts it to its own bounded text form (below); which characters beyond
+ASCII the menu font draws is not yet verified, so the descriptor advertises
+`utf-8`. A client that already shows a message needs to re-enter online mode to
+request a new one (below). With `QUETZAL_STORAGE=files` (development) the
+messages are kept in memory only and are lost on restart.
 
 ### Message disappears after leaving a room
 

@@ -31,6 +31,7 @@ Events logged at `info`:
 - Statistics and social: stats and match reports saved; friend requests; game-specific records.
 - NAT and relay: probe instructions queued and acknowledged; `relay candidate`, `relay activated`, `relay mapping proved`, `relay released`.
 - HTTP: `patch check` and `http unhandled` for the games' patch endpoints.
+- Admin API: `admin change` for every write through `/api/admin/v1` (`actor`, the hub account; `game`, `feature`, `action` and `id`). The message text is never logged. A failed storage call is `admin request failed` at `error`; 25 to Life's `motd read failed` is at `warn`.
 
 ## Fields
 

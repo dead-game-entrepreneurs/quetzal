@@ -22,7 +22,7 @@ All **39 title methods** are implemented. Friends, blocks, invitations, clans,
 roles, notices, preferences, statistics and report receipts persist atomically
 in private `data/state/community.json`. Presence, room participants, invitations
 and URLs follow live connections. Text checking accepts nonblank, noncontrol
-text; MOTD supports localized, reloadable announcements (see [configuration](rankings.md#message-of-the-day)). Account retrieval returns stored
+text; the MOTD is a localized message edited through the admin API (see [message of the day](rankings.md#message-of-the-day)). Account retrieval returns stored
 profile/contact data, or unset defaults for an account without a saved profile.
 Personal fields are never reconstructed from captures.
 

@@ -5,6 +5,8 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -97,5 +99,41 @@ func TestStatsDocumentEnforcesSchemaLimits(t *testing.T) {
 	}
 	if waiting.State != "waiting" || waiting.StartedAt != nil || waiting.MaxPlayers != nil || waiting.Players != 0 || waiting.GameType != nil || waiting.Map != nil {
 		t.Fatalf("waiting lobby %+v", waiting)
+	}
+}
+
+// The admin API, like the stats document, is only on the stats listener.
+func TestAdminServedOnlyOnStatsListener(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "admin-token")
+	if err := os.WriteFile(path, []byte(strings.Repeat("t", 32)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("QUETZAL_ADMIN_TOKEN_FILE", path)
+	t.Setenv("QUETZAL_STORAGE", "files")
+	c, err := LoadConfig()
+	if err != nil || !c.AdminToken.Enabled() {
+		t.Fatal("token not loaded", err)
+	}
+	def := game.Definition{Key: "solo", HTTP: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "tenant") })}
+	h := launchTenants(t, Config{Bind: "127.0.0.1", StatsBind: "127.0.0.1", AdminToken: c.AdminToken}, []game.Definition{def})
+	for base, want := range map[string]int{h.http: http.StatusNotFound, h.stats: http.StatusOK} {
+		r, _ := http.NewRequest(http.MethodGet, base+"/api/admin/v1/capabilities", nil)
+		r.Header.Set("Authorization", "Bearer "+strings.Repeat("t", 32))
+		response, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(response.Body)
+		response.Body.Close()
+		if response.StatusCode != want {
+			t.Fatalf("%s: %d %s", base, response.StatusCode, body)
+		}
+		if want == http.StatusOK && string(body) != `{"schema":"revival-admin/v1","service":"quetzal","games":[]}`+"\n" {
+			t.Fatalf("capabilities without features: %s", body)
+		}
+	}
+	t.Setenv("QUETZAL_ADMIN_TOKEN_FILE", filepath.Join(t.TempDir(), "missing"))
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("a missing token file was accepted")
 	}
 }
