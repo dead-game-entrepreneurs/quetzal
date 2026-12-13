@@ -63,6 +63,7 @@ and private profile fields.
 | `storage`, `storage/postgres` | Title state | each title's documents, keys and lock; the PostgreSQL schema, advisory locks and state import | — |
 | `storage/jsonfile` | State files (`QUETZAL_STORAGE=files`) | atomic private replacement | — |
 | [`app` stats](stats.md) | Public stats document (Quetzal addition) | `GET /api/v1/stats`, its schema limits and the reserved `/api/` paths | name, platform and a live snapshot (`game.Definition.Stats`) |
+| [`admin`](admin.md) | Revival admin API (Quetzal addition) | `/api/admin/v1`: token, actor, routing, errors and the `admin change` log | its features (`game.Definition.Admin`): descriptor, rules and how the game reads the items |
 
 Title protocols stay in the game package because each title has its own
 records and rules: MatchMaking gatherings, Friends, Spark, the Eidos and

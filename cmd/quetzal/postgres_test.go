@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dead-game-entrepreneurs/quetzal/internal/admin"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/games/snowblind"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/state"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage/postgres"
@@ -123,4 +124,28 @@ func TestEmptyDatabaseRefusesToStartOverEarlierState(t *testing.T) {
 		t.Fatal("refused the imported database:", err)
 	}
 	closeTenants()
+}
+
+// With PostgreSQL, 25 to Life's message of the day is stored in the database
+// and survives a restart.
+func TestMessageOfDayPersistsInPostgres(t *testing.T) {
+	cfg := testTenantsConfig(t)
+	cfg.DatabaseURL = pgtest.URL(t)
+	defs, closeTenants, err := buildTenants(cfg, testLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := defs[0].Admin.News.Put("default", admin.NewsInput{Body: "Stored"}, "editor@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	closeTenants()
+	defs, closeTenants, err = buildTenants(cfg, testLog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeTenants()
+	items, err := defs[0].Admin.News.List()
+	if err != nil || len(items) != 1 || items[0].Body != "Stored" || *items[0].UpdatedBy != "editor@example.test" {
+		t.Fatalf("after restart: %+v %v", items, err)
+	}
 }

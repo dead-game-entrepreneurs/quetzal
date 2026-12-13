@@ -7,9 +7,9 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"os"
 	"time"
 
+	"github.com/dead-game-entrepreneurs/quetzal/internal/admin"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/game"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/kerberos"
 	"github.com/dead-game-entrepreneurs/quetzal/internal/protocol/prudp"
@@ -27,14 +27,15 @@ var Ports = []int{30120, 30121, 10100, 10105, 10110}
 const ChecksumSeed = 0xff
 
 // st holds the title's documents; a nil shared store opens the title's own
-// accounts (standalone use and tests).
-func Definition(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key kerberos.Key, shared *accounts.Store, connectivity ...RelayConfig) (game.Definition, error) {
-	return DefinitionOn(log, publicIP, st, key, shared, Ports, connectivity...)
+// accounts (standalone use and tests). news holds the message of the day; nil
+// keeps it in memory.
+func Definition(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key kerberos.Key, shared *accounts.Store, news storage.News, connectivity ...RelayConfig) (game.Definition, error) {
+	return DefinitionOn(log, publicIP, st, key, shared, news, Ports, connectivity...)
 }
 
 // DefinitionOn is Definition on other ports, in Ports order (0 binds an
 // ephemeral port, as tests do).
-func DefinitionOn(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key kerberos.Key, shared *accounts.Store, ports []int, connectivity ...RelayConfig) (game.Definition, error) {
+func DefinitionOn(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key kerberos.Key, shared *accounts.Store, news storage.News, ports []int, connectivity ...RelayConfig) (game.Definition, error) {
 	if len(ports) != len(Ports) {
 		return game.Definition{}, fmt.Errorf("25 to Life needs %d ports", len(Ports))
 	}
@@ -71,10 +72,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key 
 	if err != nil {
 		return game.Definition{}, err
 	}
-	community.motd, err = loadMessageOfDay(os.Getenv("QUETZAL_TTL_MOTD_FILE"), log)
-	if err != nil {
-		return game.Definition{}, fmt.Errorf("MOTD: %w", err)
-	}
+	community.motd = newMessageOfDay(news, log)
 	sessions.name = community.accountName
 	hooks := rendezvous.Options{ValidateAccountData: ValidateAccountData, SingleRegistration: true,
 		GameProbe: sessions.probeTargets, GameConnectionURLs: sessions.connectionURLs, GameStatus: community.status}
@@ -96,6 +94,7 @@ func DefinitionOn(log *slog.Logger, publicIP netip.Addr, st storage.Tenant, key 
 	hooks.GameDisconnect = func(peer prudp.Peer, pid uint32) { community.disconnect(peer, pid); sessions.disconnect(peer, pid) }
 	router := routes(log, sessions, community, ranking)
 	return game.Definition{Key: "25tolife", Game: "25tolife", Name: "25 to Life", Platform: "PS2", Stats: sessions.stats, HTTPPaths: []string{"/TTL/", "/connectivity"}, ReservedUDP: reserved, UDPPorts: ports, HTTP: relayDiagnostics(PatchHandler(log), sessions.relay), Auxiliary: auxiliary, Mode: "accounts_experimental",
+		Admin: admin.Features{News: community.motd},
 		NewServices: func(sockets []*net.UDPConn, observe game.Observe) ([]game.UDPService, error) {
 			// Plain raw/LZO wrapper, backend checksum seed 0xff. Only the
 			// secure endpoint sends keepalive PINGs.

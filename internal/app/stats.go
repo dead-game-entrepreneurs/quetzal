@@ -71,13 +71,8 @@ func statsHandler(defs []game.Definition, now func() time.Time) http.Handler {
 func buildStats(defs []game.Definition, now time.Time) statsDocument {
 	doc := statsDocument{Schema: "revival-stats/v1", Service: statsService, GeneratedAt: now.UTC().Format(time.RFC3339), Games: []statsGame{}}
 	for _, def := range defs {
-		entry := statsGame{Slug: def.Key, Name: def.Name, Platform: def.Platform, Lobbies: []statsLobby{}}
-		if entry.Name == "" {
-			entry.Name = def.Key
-		}
-		if entry.Platform == "" {
-			entry.Platform = "unknown"
-		}
+		name, platform := titleLabel(def)
+		entry := statsGame{Slug: def.Key, Name: name, Platform: platform, Lobbies: []statsLobby{}}
 		if def.Stats != nil {
 			stats := def.Stats()
 			entry.PlayersOnline = max(stats.PlayersOnline, 0)
@@ -94,6 +89,18 @@ func buildStats(defs []game.Definition, now time.Time) statsDocument {
 		doc.Games = append(doc.Games, entry)
 	}
 	return doc
+}
+
+// titleLabel is a title's name and platform, defaulting to its key and "unknown".
+func titleLabel(def game.Definition) (name, platform string) {
+	name, platform = def.Name, def.Platform
+	if name == "" {
+		name = def.Key
+	}
+	if platform == "" {
+		platform = "unknown"
+	}
+	return name, platform
 }
 
 // statsLobbyOf enforces the schema's limits, so a title cannot publish an

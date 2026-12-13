@@ -107,18 +107,18 @@ var titles = []struct {
 	key    string
 	suffix string
 	remap  func(dir, backup string, old *accounts.Store, m accounts.Remap) error
-	build  func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error)
+	build  func(cfg app.Config, dir string, st storage.Tenant, news storage.News, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error)
 }{
-	{"25tolife", "ttl", nil, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	{"25tolife", "ttl", nil, func(cfg app.Config, dir string, st storage.Tenant, news storage.News, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		relay, err := ttl25.LoadRelayConfig(cfg.Bind, cfg.PublicIP)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("relay: %w", err)
 		}
-		return ttl25.Definition(log, cfg.PublicIP, st, key, store, relay)
+		return ttl25.Definition(log, cfg.PublicIP, st, key, store, news, relay)
 	}},
 	{"tdu", "tdu", func(dir, backup string, _ *accounts.Store, m accounts.Remap) error {
 		return titledata.Remap(storage.File(filepath.Join(backup, "title-data.json")), storage.File(filepath.Join(dir, "title-data.json")), m)
-	}, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	}, func(cfg app.Config, dir string, st storage.Tenant, news storage.News, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := tdu.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
@@ -126,10 +126,10 @@ var titles = []struct {
 		config.Accounts, config.Storage = store, st
 		return tdu.Definition(log, config, key)
 	}},
-	{"wcc", "wcc", nil, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	{"wcc", "wcc", nil, func(cfg app.Config, dir string, st storage.Tenant, news storage.News, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		return wcc.Definition(log, cfg.PublicIP, st, key, store)
 	}},
-	{"commandos", "csf", nil, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	{"commandos", "csf", nil, func(cfg app.Config, dir string, st storage.Tenant, news storage.News, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := commandos.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
@@ -137,7 +137,7 @@ var titles = []struct {
 		config.Accounts, config.Storage = store, st
 		return commandos.Definition(log, config, key)
 	}},
-	{"snowblind", "psb", snowblind.Remap, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	{"snowblind", "psb", snowblind.Remap, func(cfg app.Config, dir string, st storage.Tenant, news storage.News, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		config, err := snowblind.LoadConfig(cfg.Bind, cfg.PublicIP, dir)
 		if err != nil {
 			return game.Definition{}, fmt.Errorf("config: %w", err)
@@ -145,7 +145,7 @@ var titles = []struct {
 		config.Accounts, config.Storage = store, st
 		return snowblind.Definition(log, config, key)
 	}},
-	{"rsvpsp", "rsv", rsvpsp.Remap, func(cfg app.Config, dir string, st storage.Tenant, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
+	{"rsvpsp", "rsv", rsvpsp.Remap, func(cfg app.Config, dir string, st storage.Tenant, news storage.News, log *slog.Logger, key kerberos.Key, store *accounts.Store) (game.Definition, error) {
 		return rsvpsp.Definition(log, cfg.PublicIP, st, key, store)
 	}},
 }
@@ -235,7 +235,7 @@ func startTenants(ctx context.Context, cfg app.Config, log *slog.Logger, lost fu
 			return defs, cleanup, fmt.Errorf("tenant %s state: %w", key, err)
 		}
 		tenantLog := log.With("game", key)
-		def, err := titles[titleIndex(key)].build(cfg, tenantStateDir(cfg.StateDir, key), st, tenantLog, principal, store)
+		def, err := titles[titleIndex(key)].build(cfg, tenantStateDir(cfg.StateDir, key), st, backend.news(key), tenantLog, principal, store)
 		if err != nil {
 			return defs, cleanup, fmt.Errorf("tenant %s: %w", key, err)
 		}

@@ -415,3 +415,71 @@ func (db *DB) Lock(name string) (func(), error) {
 		delete(db.held, name)
 	}, nil
 }
+
+// News is a title's news items in news_items (docs/admin-api.md).
+func (db *DB) News(game string) storage.News { return news{db, game} }
+
+type news struct {
+	db   *DB
+	game string
+}
+
+func (n news) List() ([]storage.NewsItem, error) {
+	ctx, cancel := op()
+	defer cancel()
+	rows, err := n.db.pool.Query(ctx, `SELECT id, locale, published, body, updated_at, updated_by FROM news_items WHERE game = $1 ORDER BY id`, n.game)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []storage.NewsItem
+	for rows.Next() {
+		var item storage.NewsItem
+		var published *time.Time
+		var by *string
+		if err := rows.Scan(&item.ID, &item.Locale, &published, &item.Body, &item.UpdatedAt, &by); err != nil {
+			return nil, err
+		}
+		if published != nil {
+			item.Published = *published
+		}
+		if by != nil {
+			item.UpdatedBy = *by
+		}
+		list = append(list, item)
+	}
+	return list, rows.Err()
+}
+
+func (n news) Put(item storage.NewsItem) (storage.NewsItem, error) {
+	ctx, cancel := op()
+	defer cancel()
+	var published *time.Time
+	if !item.Published.IsZero() {
+		day := item.Published
+		published = &day
+	}
+	var by *string
+	if item.UpdatedBy != "" {
+		by = &item.UpdatedBy
+	}
+	err := n.db.write(ctx, func(q querier) error {
+		return q.QueryRow(ctx, `INSERT INTO news_items (game, id, locale, published, body, updated_by) VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (game, id) DO UPDATE SET locale = excluded.locale, published = excluded.published, body = excluded.body,
+			updated_at = now(), updated_by = excluded.updated_by RETURNING updated_at`,
+			n.game, item.ID, item.Locale, published, item.Body, by).Scan(&item.UpdatedAt)
+	})
+	return item, err
+}
+
+func (n news) Delete(id string) (bool, error) {
+	ctx, cancel := op()
+	defer cancel()
+	var found bool
+	err := n.db.write(ctx, func(q querier) error {
+		tag, err := q.Exec(ctx, `DELETE FROM news_items WHERE game = $1 AND id = $2`, n.game, id)
+		found = tag.RowsAffected() > 0
+		return err
+	})
+	return found, err
+}

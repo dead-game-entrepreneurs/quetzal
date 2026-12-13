@@ -130,6 +130,10 @@ password unique to these games. Back up with `pg_dump`
 `QUETZAL_STATS_BIND` and `QUETZAL_STATS_PORT`) returns a public, read-only document of
 each enabled game's online players and open rooms, with their game type, map
 and settings but no names or addresses ([stats API](docs/stats-api.md)).
+The same listener serves the revival admin API under `/api/admin/v1`, which
+Revival Hub uses to edit 25 to Life's message of the day. It is off unless
+`QUETZAL_ADMIN_TOKEN_FILE` names a token file
+([admin API](docs/services/admin.md), [setup](docs/deployment.md#admin-api)).
 
 Logs contain client IP addresses and account names, so keep them as private as
 the database; passwords, message text, keys and tickets are never logged

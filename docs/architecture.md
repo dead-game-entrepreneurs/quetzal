@@ -26,7 +26,8 @@ cryptography and traversal independent from DemonWare.
 | `internal/service/health` | Health and Monitoring pings |
 | `internal/service/ranking` | The persistent bootstrap Ranking gathering |
 | `internal/service/peerrelay` | Shared native pair relay, endpoint proofs, adaptive activation and lifecycle |
-| `internal/storage` | `storage.Tenant` (a title's documents, keys and lock) and the file-backed `storage.Dir` |
+| `internal/admin` | The revival admin API on the loopback stats listener: token, actor, routing and logging; titles supply the features ([admin](services/admin.md)) |
+| `internal/storage` | `storage.Tenant` (a title's documents, keys and lock), the file-backed `storage.Dir` and `storage.News` (news items) |
 | `internal/storage/accounts` | The shared accounts, name policy and account data schemas |
 | `internal/storage/postgres` | PostgreSQL schema and migrations, advisory locks and the one-time state import |
 | `internal/storage/jsonfile` | Atomic private state files |
@@ -111,7 +112,11 @@ Tubisoft. It holds:
   exact bytes each title validates, so the retail-tested game logic is
   unchanged; a title can move to its own tables later;
 - **each title's keys** (`tenant_keys`): its service principal key and TDU's
-  peer key.
+  peer key;
+- **news items** (`news_items`): messages of the day and news posts that
+  games show, per game key, edited through the [admin API](services/admin.md)
+  (25 to Life's message of the day so far). `storage.News` reaches them; with
+  `QUETZAL_STORAGE=files` they are kept in memory only.
 
 Titles reach their storage through `storage.Tenant` (named documents, keys
 and an exclusive lock). `storage.Dir` keeps the same state in a directory of

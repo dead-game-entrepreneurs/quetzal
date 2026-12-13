@@ -23,7 +23,8 @@ fixes are out of scope.
 | `internal/service` | `service.Router`, which dispatches a title's protocols |
 | `internal/service/rendezvous` | The core: protocols 10, 11, 25 and 3, tickets, registrations, server calls |
 | `internal/service/{health,ranking,peerrelay}` | Shared Health/Monitoring, the bootstrap Ranking gathering, the peer relay |
-| `internal/storage` | `storage.Tenant` (documents, keys, lock) and the file-backed `storage.Dir` |
+| `internal/admin` | The revival admin API (`docs/admin-api.md`) on the stats listener; a title adds features through `game.Definition.Admin` |
+| `internal/storage` | `storage.Tenant` (documents, keys, lock), the file-backed `storage.Dir` and `storage.News` |
 | `internal/storage/accounts` | The shared account store, name rules and per-title account data |
 | `internal/storage/postgres` | PostgreSQL schema (`migrations/`), advisory locks and the state import |
 | `internal/games/<key>` | One package per title (25 to Life is `ttl25`): its records, rooms, social and stats rules, relay policy |

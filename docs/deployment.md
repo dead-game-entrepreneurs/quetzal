@@ -297,6 +297,56 @@ To set it up on a new host, as the deploy user (in the `docker` group):
    `QUETZAL_KNOWN_HOSTS` (the host's verified `known_hosts` lines),
    `QUETZAL_RACK_HOST` and `QUETZAL_RACK_USER`.
 
+## Admin API
+
+Revival Hub edits 25 to Life's message of the day through the
+[admin API](services/admin.md) on the loopback stats listener. It is off
+until `QUETZAL_ADMIN_TOKEN_FILE` names a token file inside the container.
+Generate the token on the host, without printing it, and keep it beside
+`shared/.env` (`~/quetzal-service` on a deployed host; any private path
+otherwise):
+
+```sh
+cd ~/quetzal-service
+(umask 077 && openssl rand -hex 32 > shared/admin-token)
+```
+
+The file must be readable by `QUETZAL_UID`; the hub reads the same file (its
+entry for Quetzal names this path and `http://127.0.0.1:18130`), so if the hub
+runs as another user, give that user read access through a shared group and
+mode 0640 rather than making the file world-readable. Mount it read-only in
+`shared/compose.local.yaml` (Compose merges this with the `data` mount by
+target path):
+
+```yaml
+services:
+  quetzal:
+    volumes:
+      - /home/<user>/quetzal-service/shared/data:/data:Z
+      - /home/<user>/quetzal-service/shared/admin-token:/run/secrets/quetzal-admin-token:ro,z
+```
+
+and add `QUETZAL_ADMIN_TOKEN_FILE=/run/secrets/quetzal-admin-token` to
+`shared/.env`. The lowercase `z` shares the SELinux label with the hub; hosts
+without SELinux ignore it. Then recreate the container
+(`bin/quetzal up -d --no-build --wait quetzal`; a deploy does the same). A
+missing or short token file stops Quetzal with `configuration invalid`.
+Without the variable the API answers 404, as before. To change the token,
+write a new file the same way, restart Quetzal and update the hub.
+
+Check it from the host without echoing the token:
+
+```sh
+curl -fsS -H "Authorization: Bearer $(cat shared/admin-token)" http://127.0.0.1:18130/api/admin/v1/capabilities
+```
+
+The message of the day used to come from a JSON file
+(`QUETZAL_TTL_MOTD_FILE`). That setting is gone and no longer read: remove it
+from `shared/.env` with the file it named, and re-enter the text through the
+hub (or a `PUT` to `/api/admin/v1/games/25tolife/news/default`) after the
+first deployment with the admin API. Until then players see the built-in
+welcome.
+
 ## Selecting games and reserving ports
 
 `QUETZAL_GAMES` defaults to `25tolife`. Set it to `tdu` or `25tolife,tdu` to

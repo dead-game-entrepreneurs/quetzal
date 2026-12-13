@@ -11,16 +11,14 @@ import (
 	"github.com/dead-game-entrepreneurs/quetzal/internal/storage"
 )
 
-// definition builds 25 to Life on ephemeral ports, without a deployment's
-// MOTD file.
+// definition builds 25 to Life on ephemeral ports.
 func definition(t *testing.T, logs *quazaltest.Logs, dir string) []netip.AddrPort {
 	t.Helper()
-	t.Setenv("QUETZAL_TTL_MOTD_FILE", "")
 	log := quazaltest.Discard()
 	if logs != nil {
 		log = logs.Logger()
 	}
-	def, err := ttl25.DefinitionOn(log, quazaltest.Loopback, storage.Dir(dir), quazaltest.Key(), nil, make([]int, len(ttl25.Ports)))
+	def, err := ttl25.DefinitionOn(log, quazaltest.Loopback, storage.Dir(dir), quazaltest.Key(), nil, nil, make([]int, len(ttl25.Ports)))
 	if err != nil {
 		t.Fatal(err)
 	}

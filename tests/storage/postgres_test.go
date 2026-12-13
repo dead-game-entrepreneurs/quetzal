@@ -321,3 +321,45 @@ func TestImportedContactWithNULStillLoads(t *testing.T) {
 		t.Fatalf("contact %q", got.Contact)
 	}
 }
+
+func TestNewsRoundTrip(t *testing.T) {
+	db := pgtest.Open(t)
+	ttl, other := db.News("25tolife"), db.News("snowblind")
+	if items, err := ttl.List(); err != nil || len(items) != 0 {
+		t.Fatalf("empty: %v %v", items, err)
+	}
+	day := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	first, err := ttl.Put(storage.NewsItem{ID: "default", Body: "Hello\nthere", UpdatedBy: "editor@example.test"})
+	if err != nil || first.UpdatedAt.IsZero() {
+		t.Fatal(first, err)
+	}
+	if _, err := ttl.Put(storage.NewsItem{ID: "french", Locale: "french", Published: day, Body: "Salut"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Put(storage.NewsItem{ID: "default", Body: "Other title"}); err != nil {
+		t.Fatal(err)
+	}
+	replaced, err := ttl.Put(storage.NewsItem{ID: "default", Body: "Replaced", UpdatedBy: "second@example.test"})
+	if err != nil || replaced.UpdatedAt.Before(first.UpdatedAt) {
+		t.Fatal(replaced, err)
+	}
+	items, err := ttl.List()
+	if err != nil || len(items) != 2 {
+		t.Fatal(items, err)
+	}
+	if d := items[0]; d.ID != "default" || d.Locale != "" || d.Body != "Replaced" || !d.Published.IsZero() || d.UpdatedBy != "second@example.test" {
+		t.Fatalf("default %+v", d)
+	}
+	if f := items[1]; f.ID != "french" || f.Locale != "french" || !f.Published.Equal(day) || f.UpdatedBy != "" {
+		t.Fatalf("french %+v", f)
+	}
+	if found, err := ttl.Delete("french"); err != nil || !found {
+		t.Fatal(found, err)
+	}
+	if found, err := ttl.Delete("french"); err != nil || found {
+		t.Fatal("second delete", found, err)
+	}
+	if items, _ := other.List(); len(items) != 1 || items[0].Body != "Other title" {
+		t.Fatalf("other title's news %+v", items)
+	}
+}
