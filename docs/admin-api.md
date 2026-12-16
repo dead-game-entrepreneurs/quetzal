@@ -75,7 +75,7 @@ Any non-2xx answer has this body:
 | Field | Meaning |
 | --- | --- |
 | `schema` | Always `revival-admin/v1`. |
-| `service` | As in the stats contract: `quetzal`, `reopenedspy`, … |
+| `service` | As in the stats contract: `quetzal`, `renwspy`, … |
 | `games[]` | Every enabled game that has at least one feature. `slug`, `name` and `platform` match the stats contract's. |
 | `features` | One object per feature the game supports. A game lists only what its module implements. |
 
